@@ -136,7 +136,7 @@ extension WandApp {
         }
 
         FileHandle.standardError.write(Data((
-            "wand --record: draw gestures with the configured "
+            "wand cast --record: draw gestures with the configured "
             + "trigger button (\(cfg.trigger.button.rawValue) mouse, "
             + "minStrokePx=\(cfg.recognition.minStrokePx)). Ctrl-C to exit.\n"
         ).utf8))
