@@ -43,7 +43,7 @@ final class ConfigWatcher: @unchecked Sendable {
             guard armAttemptsRemaining > 0 else {
                 Log.line("config: no file at \(path) after polling — "
                          + "watcher stopped. Create the file and run "
-                         + "`wand --reload` to pick it up.")
+                         + "`wand daemon --reload` to pick it up.")
                 return
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
