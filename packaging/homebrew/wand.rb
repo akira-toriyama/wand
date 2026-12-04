@@ -28,8 +28,28 @@ class Wand < Formula
 
     app = prefix/"Wand.app"
     (app/"Contents/MacOS").mkpath
+    (app/"Contents/Resources").mkpath
     cp "Info.plist", app/"Contents/Info.plist"
     cp ".build/release/wand", app/"Contents/MacOS/wand"
+
+    # SwiftPM resource bundles: sill_ThemeKit.bundle, which ThemeKitUI
+    # brings in; the row context menu uses ThemeKitUI. A glyph lookup
+    # without the bundle ends in the fatalError of SwiftPM's generated
+    # Bundle.module accessor: no path the accessor tries holds the
+    # bundle in an installed keg. sill checks the sealed
+    # Contents/Resources first; at the app root, codesign rejects the
+    # bundle as unsealed contents. Must precede codesign so the seal
+    # covers it.
+    Dir[".build/release/*.bundle"].each { |b| cp_r b, app/"Contents/Resources" }
+
+    # Info.plist's CFBundleIconFile = Wand.
+    cp "assets/Wand.icns", app/"Contents/Resources/Wand.icns" if File.exist?("assets/Wand.icns")
+
+    # Stamp the release version, as package.sh does from the tag: a
+    # tarball has no tag, and the committed Info.plist value is only a
+    # fallback.
+    system "/usr/libexec/PlistBuddy", "-c",
+           "Set :CFBundleShortVersionString #{version}", app/"Contents/Info.plist"
 
     # Ship the signing helper under share/ so users can recover the
     # persistent-TCC path later via `brew reinstall`, without needing to
@@ -123,12 +143,16 @@ class Wand < Formula
 
   test do
     assert_path_exists prefix/"Wand.app/Contents/MacOS/wand"
+    assert_path_exists prefix/"Wand.app/Contents/Resources/sill_ThemeKit.bundle"
     # `config --validate` touches no event tap / AX — safe in the test
-    # sandbox. It needs a config with the mandatory [failsafe] block
-    # (a missing block is a fatal error by design), so seed one under
-    # the test HOME.
+    # sandbox. wand finds ~ through CoreFoundation, which reads
+    # CFFIXED_USER_HOME and ignores the HOME that brew sets to testpath:
+    # without the override, wand looks in the user's own
+    # ~/.config/wand, not in the seeded file. A config file must hold
+    # the [failsafe] block; without it, validation exits 2 by design.
     (testpath/".config/wand").mkpath
     (testpath/".config/wand/config.toml").write "[failsafe]\n"
+    ENV["CFFIXED_USER_HOME"] = testpath.to_s
     system bin/"wand", "config", "--validate"
   end
 end
