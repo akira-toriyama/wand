@@ -37,6 +37,17 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$PLIST" "$APP/Contents/Info.plist"
 cp .build/release/wand "$APP/Contents/MacOS/wand"   # = CFBundleExecutable
 
+# SwiftPM resource bundles (sill_ThemeKit.bundle: sill's vendored SVG
+# icons, linked through ThemeKitUI). An icon lookup that finds the
+# bundle nowhere ends in the fatalError of SwiftPM's generated
+# Bundle.module accessor. sill looks in the sealed Contents/Resources
+# first; the app root is no option — codesign rejects unsealed contents
+# there. Must precede codesign so the seal covers the bundle. `(N)`:
+# without it zsh aborts the script when a build produces no bundle.
+for b in .build/release/*.bundle(N); do
+  ditto "$b" "$APP/Contents/Resources/${b:t}"
+done
+
 # Stamp the bundle's marketing version: the committed Info.plist value is
 # only a fallback for a tag-less tarball build, and it said 4.0.0 while
 # the tags stood at v10.0.0 — measured 2026-09-25, the v10.1.0 draft's
