@@ -27,14 +27,16 @@ extension WandApp {
     ///   3 — signing identity missing (run setup-signing-cert.sh first)
     static func runResign() -> Never {
         guard let appPath = findWandApp() else {
-            FileHandle.standardError.write(Data((
-                "wand: no Wand.app found at "
-                + "/opt/homebrew/Cellar/wand/*/, /Applications, "
-                + "or ~/Applications.\n"
-                + "        install via "
-                + "`brew install akira-toriyama/tap/wand` or "
-                + "package locally first.\n"
-            ).utf8))
+            // One literal, not a `+` chain: as a 6-literal chain this
+            // message exceeded Swift 6.4.2's type-checker limit and
+            // failed the build.
+            FileHandle.standardError.write(Data("""
+                wand: no Wand.app found at /opt/homebrew/Cellar/wand/*/, \
+                /Applications, or ~/Applications.
+                        install via `brew install akira-toriyama/tap/wand` \
+                or package locally first.
+
+                """.utf8))
             exit(2)
         }
         print("wand: detected Wand.app at \(appPath)")
@@ -46,7 +48,7 @@ extension WandApp {
                 "wand: no '\(identity)' identity in your login keychain.\n"
                 + "        run once:\n"
                 + "          \(setupHint)\n"
-                + "          wand --resign\n"
+                + "          wand daemon --resign\n"
             ).utf8))
             exit(3)
         }
