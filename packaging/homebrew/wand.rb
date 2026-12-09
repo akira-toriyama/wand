@@ -32,16 +32,6 @@ class Wand < Formula
     cp "Info.plist", app/"Contents/Info.plist"
     cp ".build/release/wand", app/"Contents/MacOS/wand"
 
-    # SwiftPM resource bundles: sill_ThemeKit.bundle, which ThemeKitUI
-    # brings in; the row context menu uses ThemeKitUI. A glyph lookup
-    # without the bundle ends in the fatalError of SwiftPM's generated
-    # Bundle.module accessor: no path the accessor tries holds the
-    # bundle in an installed keg. sill checks the sealed
-    # Contents/Resources first; at the app root, codesign rejects the
-    # bundle as unsealed contents. Must precede codesign so the seal
-    # covers it.
-    Dir[".build/release/*.bundle"].each { |b| cp_r b, app/"Contents/Resources" }
-
     # Info.plist's CFBundleIconFile = Wand.
     cp "assets/Wand.icns", app/"Contents/Resources/Wand.icns" if File.exist?("assets/Wand.icns")
 
@@ -143,7 +133,6 @@ class Wand < Formula
 
   test do
     assert_path_exists prefix/"Wand.app/Contents/MacOS/wand"
-    assert_path_exists prefix/"Wand.app/Contents/Resources/sill_ThemeKit.bundle"
     # `config --validate` touches no event tap / AX — safe in the test
     # sandbox. wand finds ~ through CoreFoundation, which reads
     # CFFIXED_USER_HOME and ignores the HOME that brew sets to testpath:

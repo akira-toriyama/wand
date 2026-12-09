@@ -37,16 +37,14 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$PLIST" "$APP/Contents/Info.plist"
 cp .build/release/wand "$APP/Contents/MacOS/wand"   # = CFBundleExecutable
 
-# SwiftPM resource bundles (sill_ThemeKit.bundle: sill's vendored SVG
-# icons, linked through ThemeKitUI). An icon lookup that finds the
-# bundle nowhere ends in the fatalError of SwiftPM's generated
-# Bundle.module accessor. sill looks in the sealed Contents/Resources
-# first; the app root is no option — codesign rejects unsealed contents
-# there. Must precede codesign so the seal covers the bundle. `(N)`:
-# without it zsh aborts the script when a build produces no bundle.
-for b in .build/release/*.bundle(N); do
-  ditto "$b" "$APP/Contents/Resources/${b:t}"
-done
+# No SwiftPM resource bundle goes into the app: since sill 9.0.0 no
+# dependency builds one. Don't copy .build/release/*.bundle here. SwiftPM
+# leaves a bundle that an earlier build produced in the build dir, and CI
+# restores that dir from its cache: measured 2026-12-09, the glob put
+# sill 8.9.2's sill_ThemeKit.bundle into the Wand.app of a build dir that
+# had built v10.1.3 before. If a dependency ships a bundle again, copy
+# that one by name into Contents/Resources before codesign (the app root
+# is no option: codesign rejects unsealed contents there).
 
 # Stamp the bundle's marketing version: the committed Info.plist value is
 # only a fallback for a tag-less tarball build, and it said 4.0.0 while
