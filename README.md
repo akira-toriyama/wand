@@ -408,7 +408,10 @@ wand --version, -V
 
 Exit codes: `0` success, `1` the command failed (an invalid config, a
 failed `--doctor` check, an unusable items file), `2` usage error, `3`
-no daemon running (or, for `cast --record`, one that is). Each domain
+no daemon running (or, for `cast --record`, one that is). Only one daemon
+runs at a time: it holds `/tmp/wand.lock` while it runs, and a second
+`wand` exits `1` naming the pid that has it; that lock is also how every
+client verb finds the daemon, however it was started. Each domain
 takes exactly **one** verb; anything else (two verbs, a flag the verb
 doesn't take, an unknown flag) exits `2` with one line naming the
 problem, a `did you mean …?` hint where one fits, and the help to read.

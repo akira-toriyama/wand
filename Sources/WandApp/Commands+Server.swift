@@ -2,6 +2,7 @@
 // overlay + tome + failsafe wiring, then the AppKit run loop.
 
 import AppKit
+import DaemonKit
 import Foundation
 import FileWatch
 import WandCore
@@ -11,6 +12,19 @@ extension WandApp {
 
     @MainActor
     static func runServer() -> Never {
+        // Become THE daemon before anything a second one would fight over
+        // (the event taps, the failsafe key, the status file): hold
+        // /tmp/wand.lock for the life of the process (sill DaemonKit).
+        // While another wand daemon holds it, this one exits 1 and says
+        // which pid has it.
+        do {
+            try link.claim(trace: { log.line("daemon-link: \($0)") })
+        } catch {
+            log.line("wand: \(error) — exiting")
+            FileHandle.standardError.write(Data("wand: \(error)\n".utf8))
+            exit(1)
+        }
+
         // Refresh the taplo schema sidecar next to the user config so
         // editor completion / validation just works (idempotent; writes
         // only on change). The config watcher below reloads on config.toml

@@ -1,4 +1,5 @@
 import CLIKit
+import DaemonKit
 import Foundation
 import XCTest
 @testable import WandApp
@@ -10,8 +11,9 @@ import XCTest
 /// The rules themselves (one verb per domain, modifier applicability,
 /// duplicate flags, hints, help layout) are pinned in sill's own
 /// CLIKitTests; what is pinned here is wand's table and the handlers that
-/// need no daemon. Nothing here dispatches a verb that talks to a daemon or
-/// reads the user's own config.
+/// need no daemon. Nothing here posts to a daemon or reads the user's own
+/// config: a verb that needs one is dispatched only where no daemon holds
+/// the lock, and refuses before it posts.
 @MainActor
 final class CLITests: XCTestCase {
 
@@ -244,6 +246,88 @@ final class CLITests: XCTestCase {
         XCTAssertEqual(refused.exitCode, 1)
         XCTAssertTrue(refused.stderr.hasPrefix("wand: tome --open: items file \(empty) yields 0 items"),
                       refused.stderr)
+    }
+
+    // MARK: - the link to the daemon (sill DaemonKit)
+
+    /// The link's strings are FROZEN wire: an older CLI posts on this name
+    /// and reads this status file.
+    func testTheLinkKeepsTheFrozenNames() {
+        XCTAssertEqual(WandApp.link.app, "wand")
+        XCTAssertEqual(WandApp.link.controlName, "com.wand.app.control")
+        XCTAssertEqual(WandApp.link.statusPath, "/tmp/wand.status")
+        XCTAssertEqual(WandApp.link.lockPath, "/tmp/wand.lock")
+        XCTAssertEqual(ControlCommand.allCases.map(\.rawValue), ["reload", "quit", "show-menu"])
+    }
+
+    /// Every verb that needs the daemon refuses with exit 3 and the family's
+    /// message when no process holds the lock — before posting anything.
+    /// Skipped where a wand daemon may run (`daemon --quit` would stop it).
+    func testEveryDaemonVerbRefusesWithoutADaemon() throws {
+        try XCTSkipIf((try? WandApp.link.probe()) != .notRunning,
+                      "a wand daemon may be running on this host")
+        let items = try itemsFile("""
+            [[tome.cursor.item]]
+            name = "Alpha"
+            action-type = "shell"
+            action-cmd = "echo alpha"
+            """)
+        let refused = CLIKit.Outcome.fail(
+            3, "wand: no daemon running — start it with `wand` (or `WAND_DEBUG=1 wand`) first")
+        for argv in [["daemon", "--reload"], ["daemon", "--quit"], ["daemon", "--show"],
+                     ["tome", "--open", "--items", items, "--at", "10", "-20"]] {
+            XCTAssertEqual(run(argv), refused, "\(argv)")
+        }
+    }
+
+    /// `cast --record` must not run beside a daemon (they would fight over
+    /// the event tap), nor beside one it cannot see.
+    func testCastRecordRefusesBesideADaemon() {
+        XCTAssertNil(WandApp.recordRefusal(.success(.notRunning)))
+        XCTAssertEqual(
+            WandApp.recordRefusal(.success(.running(pid: 4954))),
+            .fail(3, "wand: a daemon is running (pid 4954) — `wand daemon --quit` first, "
+                     + "then `wand cast --record`"))
+        XCTAssertEqual(
+            WandApp.recordRefusal(.success(.running(pid: nil))),
+            .fail(3, "wand: a daemon is running — `wand daemon --quit` first, "
+                     + "then `wand cast --record`"))
+        let unreadable = DaemonLink.LockFileError(path: "/tmp/wand.lock",
+                                                  reason: "open: Permission denied")
+        XCTAssertEqual(
+            WandApp.recordRefusal(.failure(unreadable)),
+            .fail(3, "wand: cannot tell whether a daemon is running — "
+                     + "/tmp/wand.lock: open: Permission denied"))
+    }
+
+    /// `tome --open`'s arguments on the wire: the frozen userInfo keys, and
+    /// the request the daemon rebuilds from what arrives.
+    func testTomeOpenRequestWire() throws {
+        let request = TomeOpenRequest(itemsPath: "/tmp/items.toml", x: -100, y: 50.5,
+                                      selection: "text", title: nil)
+        let info = request.userInfo
+        XCTAssertEqual(Set(info.keys), ["items", "x", "y", "selection", "title"])
+        XCTAssertEqual(info["items"] as? String, "/tmp/items.toml")
+        XCTAssertEqual(info["x"] as? Double, -100)
+        XCTAssertEqual(info["y"] as? Double, 50.5)
+        XCTAssertEqual(info["selection"] as? String, "text")
+        XCTAssertEqual(info["title"] as? String, "")
+
+        // What the daemon receives: strings and numbers apart; "" is absent.
+        let received = DaemonLink.Message(
+            command: ControlCommand.showMenu.rawValue,
+            strings: ["items": "/tmp/items.toml", "selection": "text", "title": ""],
+            numbers: ["x": -100, "y": 50.5])
+        XCTAssertEqual(TomeOpenRequest(received), request)
+
+        for missing in ["items", "x", "y"] {
+            var strings = received.strings
+            var numbers = received.numbers
+            strings[missing] = nil
+            numbers[missing] = nil
+            XCTAssertNil(TomeOpenRequest(DaemonLink.Message(
+                command: received.command, strings: strings, numbers: numbers)), missing)
+        }
     }
 
     private func itemsFile(_ text: String) throws -> String {
