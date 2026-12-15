@@ -102,10 +102,12 @@ let package = Package(
         // Floor 10.1.0 — the CLIKit major (10.0.0, sill#246): one `Grammar`
         // table drives resolve, dispatch, help and the exit; the v9
         // tokenizer API (`parse` / `Spec` / `die`) wand called is gone.
-        // 10.1.0 only adds ThemeKit's overlay window shape, which wand does
-        // not use; it is the current minor, so the next bump starts there.
+        // Floor 10.3.0 — the first tag with `DaemonKit` (sill#249), the link
+        // between the daemon and its CLI: liveness by a locked
+        // /tmp/wand.lock (it replaced wand's `pgrep -f`), the DNC post,
+        // the status file.
         .package(url: "https://github.com/akira-toriyama/sill.git",
-                 .upToNextMinor(from: "10.1.0")),
+                 .upToNextMinor(from: "10.3.0")),
         // swift-toml-edit — the family's ONE TOML implementation (Sill-1).
         // Provides the `Toml` module WandCore reads config with
         // (`Toml.parseFlat`, whose `Document{tables,arrays}` matches wand's
@@ -163,6 +165,11 @@ let package = Package(
                 // trailing debounce). runServer owns it; Core stays free of
                 // file-system sources.
                 .product(name: "FileWatch", package: "sill"),
+                // DaemonKit: the daemon's link to its CLI (`WandApp.link`).
+                // runServer claims /tmp/wand.lock and the Controller
+                // observes commands; a client verb checks the lock, posts,
+                // reads the status file.
+                .product(name: "DaemonKit", package: "sill"),
             ]),
         .testTarget(
             name: "WandCoreTests",
@@ -190,6 +197,7 @@ let package = Package(
         .testTarget(
             name: "WandAppTests",
             dependencies: ["WandApp", "WandCore",
-                           .product(name: "CLIKit", package: "sill")]),
+                           .product(name: "CLIKit", package: "sill"),
+                           .product(name: "DaemonKit", package: "sill")]),
     ]
 )

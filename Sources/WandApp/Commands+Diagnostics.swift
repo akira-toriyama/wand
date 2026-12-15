@@ -5,6 +5,7 @@
 import AppKit
 import Foundation
 import CLIKit
+import DaemonKit
 import ConfigSchema
 import WandCore
 import WandAdapterMacOS
@@ -149,9 +150,9 @@ extension WandApp {
                 "\(path) has no [failsafe] block — the daemon refuses to start"))
         }
 
-        let running = isServerRunning()
-        report.checks.append(.info(
-            "Daemon", running ? "running" : "not running — start with `wand`"))
+        // Running (with its pid) or not is a fact; a lock file that cannot
+        // be read fails the report (sill DaemonKit).
+        report.checks.append(link.doctorCheck())
 
         let tap = MacOSMouseSource.canInstallTap()
         report.checks.append(.verdict(
@@ -209,17 +210,12 @@ extension WandApp {
     // MARK: - daemon --show
 
     /// `wand daemon --show` — print the running daemon's status (rule
-    /// count, trigger, last gesture …) from the status file it maintains.
-    /// Exit 3 if no daemon is running.
+    /// count, trigger, last gesture …) from the status file it maintains,
+    /// read only while a daemon holds the lock: the file outlives the
+    /// daemon. Exit 3 if no daemon is running.
     @MainActor
     static func daemonShow(_: CLIKit.Invocation) -> CLIKit.Outcome {
-        guard isServerRunning() else {
-            return .fail(CLIKit.ExitCode.daemonNotRunning, noDaemonMessage)
-        }
-        guard let status = try? String(contentsOfFile: statusPath, encoding: .utf8) else {
-            return .ok("wand: running (status file not written yet)")
-        }
-        return .ok(status)
+        link.showStatus()
     }
 
     // MARK: - tome --validate

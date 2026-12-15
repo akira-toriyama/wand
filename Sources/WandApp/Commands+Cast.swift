@@ -4,6 +4,7 @@
 import AppKit
 import Foundation
 import CLIKit
+import DaemonKit
 import WandCore
 import WandAdapterMacOS
 
@@ -87,13 +88,13 @@ extension WandApp {
     /// Ctrl-C.
     @MainActor
     static func castRecord(_: CLIKit.Invocation) -> CLIKit.Outcome {
-        if isServerRunning() {
-            // Exit 3 is the family's daemon precondition; wand's help
-            // lists this second use of it.
-            return .fail(CLIKit.ExitCode.daemonNotRunning,
-                         "wand: a daemon is running — `wand daemon --quit` first, "
-                         + "then `wand cast --record`")
+        let liveness: Result<DaemonLink.Liveness, DaemonLink.LockFileError>
+        do throws(DaemonLink.LockFileError) {
+            liveness = .success(try link.probe())
+        } catch {
+            liveness = .failure(error)
         }
+        if let refused = recordRefusal(liveness) { return refused }
 
         let cfg = WandConfig.load()
         let app = NSApplication.shared
@@ -143,5 +144,26 @@ extension WandApp {
         ).utf8))
         app.run()
         return .code(CLIKit.ExitCode.ok)
+    }
+
+    /// Why `cast --record` must not start, given what the lock says, or nil
+    /// when no daemon holds it. Exit 3 is the family's daemon precondition;
+    /// wand's help lists this second use of it. A lock that cannot be read
+    /// refuses too: the recorder would fight a daemon it cannot see for the
+    /// event tap.
+    static func recordRefusal(
+        _ liveness: Result<DaemonLink.Liveness, DaemonLink.LockFileError>
+    ) -> CLIKit.Outcome? {
+        switch liveness {
+        case .success(.notRunning):
+            return nil
+        case let .success(.running(pid)):
+            return .fail(CLIKit.ExitCode.daemonNotRunning,
+                         "wand: a daemon is running\(pid.map { " (pid \($0))" } ?? "") — "
+                         + "`wand daemon --quit` first, then `wand cast --record`")
+        case let .failure(error):
+            return .fail(CLIKit.ExitCode.daemonNotRunning,
+                         "wand: cannot tell whether a daemon is running — \(error)")
+        }
     }
 }

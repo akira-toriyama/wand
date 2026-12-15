@@ -130,7 +130,11 @@ CGEventTap. **Client** verbs (`daemon --reload` / `--show` / `--quit`,
 `com.wand.app.control` — deliberately distinct from the bundle id
 so the bundle id can change without breaking clients) and exit 3 if
 none is running; `daemon --show` reads the status file the daemon
-rewrites (`/tmp/wand.status`) because DNC cannot reply.
+rewrites (`/tmp/wand.status`) because DNC cannot reply. All of it is
+sill DaemonKit's `DaemonLink` (`WandApp.link`): a daemon is running
+exactly when a process holds `/tmp/wand.lock`, which the server locks
+for its whole life — so a second server is refused (exit 1), and the
+answer does not depend on how the daemon was started.
 **Standalone** verbs (`config --*`, `cast --test`, `tome --validate`,
 `daemon --resign`) touch neither — `--resign` re-signs the bundle and
 (re)starts the daemon through launchd, running or not; `cast --record`

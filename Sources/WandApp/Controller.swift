@@ -1,11 +1,12 @@
 // Wires MouseSource → Recognition → Matcher → Dispatch, plus the
-// DNC IPC channel used by `daemon --reload` / `daemon --quit`. Lives
-// in App (not Core) because adapter selection and IPC are startup
-// concerns. `@unchecked Sendable` because `config` mutation lives
-// only on the main thread (stroke handler + DNC observer both run
-// there).
+// daemon's half of the link (Control.swift) that `daemon --reload` /
+// `daemon --quit` / `tome --open` post on. Lives in App (not Core)
+// because adapter selection and IPC are startup concerns.
+// `@unchecked Sendable` because `config` mutation lives only on the
+// main thread (stroke handler + DNC observer both run there).
 
 import AppKit
+import DaemonKit
 import Foundation
 import WandCore
 import WandAdapterMacOS
@@ -519,51 +520,40 @@ public final class Controller: @unchecked Sendable {
         recent:
         \(recent)
         """
-        try? s.write(toFile: statusPath, atomically: true, encoding: .utf8)
+        do {
+            try WandApp.link.writeStatus(s)
+        } catch {
+            log.line("status: cannot write \(WandApp.link.statusPath) — \(error)")
+        }
     }
 
 
+    /// Every command a client posts over the link (sill DaemonKit) reaches
+    /// this on the main actor. The switch is exhaustive, so a command the
+    /// CLI can post and the daemon does not handle cannot compile; a wire
+    /// string this build does not know (a newer client) is logged and
+    /// ignored.
     private func installCLIControl() {
-        let dnc = DistributedNotificationCenter.default()
-        dnc.addObserver(
-            forName: .init(controlNotificationName),
-            object: nil, queue: .main
-        ) { [weak self] note in
-            let cmd = (note.object as? String) ?? ""
-            // Extract Sendable values from userInfo BEFORE crossing
-            // into the MainActor closure — Swift 6 strict concurrency
-            // flags capturing the (non-Sendable) [AnyHashable: Any]
-            // dict across isolation, but Strings/Doubles individually
-            // are fine.
-            let ui = note.userInfo
-            let items = ui?["items"] as? String
-            let x = ui?["x"] as? Double
-            let y = ui?["y"] as? Double
-            let selection = ui?["selection"] as? String
-            let title = ui?["title"] as? String
-            // queue:.main delivers on the main thread but Swift 6
-            // doesn't infer @MainActor on the closure — `NSApp` is
-            // main-isolated, so wrap explicitly. Same workaround
-            // facet uses in `installCLIControl`.
-            MainActor.assumeIsolated {
-                log.line("ipc: cmd=\(cmd)")
-                switch cmd {
-                case "quit":   NSApp.terminate(nil)
-                case "reload": self?.reload(cause: "ipc")
-                case "show-menu":
-                    guard let items, let x, let y else {
-                        log.line("ipc: show-menu missing required keys "
-                                 + "(items, x, y) — dropped")
-                        return
-                    }
-                    self?.handleShowMenu(
-                        itemsPath: items,
-                        cocoaPoint: NSPoint(x: x, y: y),
-                        selection: (selection?.isEmpty ?? true) ? nil : selection,
-                        title: (title?.isEmpty ?? true) ? nil : title)
-                default:
-                    log.line("ipc: unknown command \"\(cmd)\" — ignored")
+        WandApp.link.observe { [weak self] message in
+            log.line("ipc: cmd=\(message.command)")
+            guard let command = ControlCommand(rawValue: message.command) else {
+                log.line("ipc: unknown command \"\(message.command)\" — ignored")
+                return
+            }
+            switch command {
+            case .quit:   NSApp.terminate(nil)
+            case .reload: self?.reload(cause: "ipc")
+            case .showMenu:
+                guard let request = TomeOpenRequest(message) else {
+                    log.line("ipc: show-menu missing required keys "
+                             + "(items, x, y) — dropped")
+                    return
                 }
+                self?.handleShowMenu(
+                    itemsPath: request.itemsPath,
+                    cocoaPoint: NSPoint(x: request.x, y: request.y),
+                    selection: request.selection,
+                    title: request.title)
             }
         }
     }

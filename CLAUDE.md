@@ -460,7 +460,8 @@ binary, which can drop the Accessibility grant — the symptom is
 `event-tap: tapCreate failed` in the log and no events at all.
 Re-grant in System Settings, or use the persistent cert
 (`setup-signing-cert.sh`) so the grant survives. Use
-`pgrep -lf wand` to see what's running and `./stop.sh` to clear
+`wand config --doctor` (its Daemon line names the pid holding
+`/tmp/wand.lock`) to see what's running and `./stop.sh` to clear
 stray instances before relaunching.
 
 ### Bundle / signing
@@ -521,19 +522,32 @@ stray instances before relaunching.
   Accessibility (`AXTarget.isTrusted()`), Config (the same decision as
   `config --validate`), the cast event tap and, with `[tome].enabled`,
   the tome tap (`canInstallTap()` — a listen-only tap created and torn
-  down), `·` facts for the daemon, tuning and rules. Exit 1 when a
-  verdict fails.
+  down), `·` facts for the daemon (DaemonKit's `doctorCheck`: running
+  with its pid, or not — a lock file that cannot be read fails), tuning
+  and rules. Exit 1 when a verdict fails.
   **`wand cast --test PATTERN [APP]`** dry-runs `Matcher` against
   config (no event tap touched).
+- **The daemon and its CLI meet through `WandApp.link`**, a sill
+  `DaemonKit.DaemonLink`
+  ([Sources/WandApp/Control.swift](Sources/WandApp/Control.swift),
+  sill `docs/daemon-link.md`). Liveness is a lock, never a process
+  search: `runServer` claims `/tmp/wand.lock` (`flock`, held until the
+  process ends, however it ends) before anything else, and a second
+  daemon exits `1` naming the pid that holds it (with the formula's
+  `keep_alive`, launchd retries it every 10 s and the log says why). A
+  client verb asks the lock first; `cast --record` refuses while anyone
+  holds it, or when the lock cannot be read. The answer does not
+  depend on how the daemon was started (a brew symlink, the bundle, a
+  SwiftPM build) — don't bring back `pgrep`.
 - **`daemon --reload` / `daemon --quit` / `tome --open` talk to the
   running daemon over Distributed Notification Center**
-  (`com.wand.app.control`,
-  see [Sources/WandApp/Control.swift](Sources/WandApp/Control.swift)
-  + `Controller.installCLIControl`) — same pattern as facet.
-  Don't invent a different IPC. `tome --open` posts the `show-menu`
-  DNC object (a wire constant, not a CLI flag) carrying
-  `items`/`x`/`y`/`selection`/`title`. They exit `3` if no daemon is
-  running. `tome --open` reads and checks the items file first (exit
+  (`com.wand.app.control`, frozen) through the link's `send`, and
+  `Controller.installCLIControl` is the link's one `observe`,
+  switching over `ControlCommand` — same pattern as facet. Don't
+  invent a different IPC. `tome --open` posts the `show-menu`
+  command (a wire constant, not a CLI flag) carrying a
+  `TomeOpenRequest` as userInfo (`items`/`x`/`y`/`selection`/`title`,
+  frozen keys). They exit `3` if no daemon is running. `tome --open` reads and checks the items file first (exit
   `1` when it is unreadable or yields no rows), so a bad file is
   reported by the CLI, not dropped silently by the daemon.
   `daemon --resign` needs no running daemon: it re-signs the installed
@@ -541,10 +555,11 @@ stray instances before relaunching.
   one-shot recovery after `brew install` / upgrade drops the TCC
   grant.
 - **`daemon --show` is one-way the other direction**: DNC can't reply,
-  so the daemon rewrites a small status file (`statusPath` =
-  `/tmp/wand.status`) on start / reload / each recognised cast,
-  and `daemon --show` just reads it (rule count, trigger, last
-  gestures, counters, last reload). Don't reach for a request/response
+  so the daemon rewrites a small status file (`/tmp/wand.status`, the
+  link's `statusPath`) on start / reload / each recognised cast, and
+  `daemon --show` prints it (rule count, trigger, last gestures,
+  counters, last reload) — only while a daemon holds the lock, because
+  the file outlives the daemon. Don't reach for a request/response
   IPC — the file is enough.
 - **Config auto-reload**: sill's `FileWatcher` (FileWatch), armed in
   `runServer` ([Sources/WandApp/Commands+Server.swift](Sources/WandApp/Commands+Server.swift))
@@ -596,8 +611,9 @@ module → target wiring is canonical in [Package.swift](Package.swift).
 - **[sill](https://github.com/akira-toriyama/sill)** — shared theming / CLI
   foundation. Design → [`docs/DESIGN.md`](https://github.com/akira-toriyama/sill/blob/main/docs/DESIGN.md).
   wand uses: `Palette` / `Effects` (line-pets, border) / `CLIKit` (CLI
-  tokenizer) / `ConfigSchema` (taplo schema) / `LogKit` (the logger) /
-  `FileWatch` (config hot reload).
+  grammar) / `ConfigSchema` (taplo schema) / `LogKit` (the logger) /
+  `FileWatch` (config hot reload) / `DaemonKit` (the daemon's link to its
+  CLI: the lock, the DNC post, the status file).
 - **[swift-toml-edit](https://github.com/akira-toriyama/swift-toml-edit)** —
   the family's only TOML implementation (`Toml` module, a Swift port of
   toml_edit). wand uses it to parse config.toml.
