@@ -57,7 +57,7 @@ final class ConfigValidateTests: XCTestCase {
     }
 
     /// A genuine TOML syntax error throws (distinct from a schema violation) —
-    /// the caller maps it to exit 2.
+    /// `config --validate` reports it as a failure (exit 1).
     func testUnparseableSourceThrows() {
         XCTAssertThrowsError(try WandConfig.validate("[cast.overlay\nbad"))
     }

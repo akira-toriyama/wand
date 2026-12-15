@@ -1,6 +1,6 @@
-// Read-only one-shots: `config --doctor`, `daemon --show`,
-// `config --validate`, `tome --validate`. None of them touch the
-// event tap or post to the daemon.
+// Read-only one-shots: `config --validate`, `config --doctor`,
+// `config --emit-schema`, `daemon --show`, `tome --validate`. None of
+// them touch the event tap or post to the daemon.
 
 import AppKit
 import Foundation
@@ -11,177 +11,240 @@ import WandAdapterMacOS
 
 extension WandApp {
 
-    /// Health report: Accessibility, config, daemon, event tap. Exit 0
-    /// if everything's green, 1 if any check fails.
-    static func runDoctor() -> Never {
-        func line(_ ok: Bool, _ label: String, _ detail: String) -> String {
-            "  \(ok ? "✓" : "✗")  \(label.padding(toLength: 16, withPad: " ", startingAt: 0))\(detail)"
+    // MARK: - config --validate (and the decision --doctor shares)
+
+    /// What `config --validate` decides about `~/.config/wand/config.toml`.
+    /// `config --doctor`'s Config check is the same decision, so the two
+    /// can never disagree.
+    struct ConfigCheck {
+        enum Problem {
+            /// Not TOML at all (the error's description).
+            case unparseable(String)
+            /// TOML, but against the schema: a bad type / enum / range, a
+            /// typo'd key (`WandConfig.validate`, the strict counterpart of
+            /// the lenient load).
+            case schema([ValidationError])
+            /// No `[failsafe]` block: the daemon refuses to start.
+            case noFailsafe
         }
-        var ok = true
-        print("wand doctor")
+
+        /// The config as the daemon would load it — leniently: clamped,
+        /// typos dropped.
+        let config: WandConfig
+        /// The parser's warnings while loading it.
+        let warnings: [String]
+        /// Why the file fails validation; nil when it passes.
+        let problem: Problem?
+    }
+
+    static func checkConfig() -> ConfigCheck {
+        let source = (try? String(contentsOfFile: WandConfig.path,
+                                  encoding: .utf8)) ?? ""
+        let (config, warnings) = ConfigWarnings.collect { WandConfig.load() }
+        let problem: ConfigCheck.Problem?
+        do {
+            let errors = try WandConfig.validate(source)
+            problem = !errors.isEmpty ? .schema(errors)
+                : config.failsafeBlockPresent ? nil : .noFailsafe
+        } catch {
+            problem = .unparseable("\(error)")
+        }
+        return ConfigCheck(config: config, warnings: warnings, problem: problem)
+    }
+
+    /// `wand config --validate` — the strict schema check first (exit 1 on
+    /// unparseable TOML or any violation, listing each), then the lenient
+    /// load with every parser warning (clamp / drop / collision / typo)
+    /// printed on stderr, so a happy rule count cannot hide a half-dropped
+    /// config, and the mandatory `[failsafe]` block. Everything goes to
+    /// stderr; warnings also go to /tmp/wand.log.
+    @MainActor
+    static func configValidate(_: CLIKit.Invocation) -> CLIKit.Outcome {
+        let check = checkConfig()
+        let cfg = check.config
+        var lines: [String]
+        switch check.problem {
+        case .unparseable(let error):
+            return .fail(1, "wand: config.toml: not parseable — \(error)")
+        case .schema(let errors):
+            lines = errors.map { "wand: \($0.message)" }
+            lines.append("wand: \(errors.count) validation error(s)")
+            return .fail(1, lines.joined(separator: "\n"))
+        case .noFailsafe:
+            lines = check.warnings.map { "wand: \($0)" }
+            lines.append(failsafeMissingMessage)
+            return .fail(1, lines.joined(separator: "\n"))
+        case nil:
+            lines = check.warnings.map { "wand: \($0)" }
+            let tomeLine = cfg.tome.enabled
+                ? ", tome=\(cfg.tome.trigger.button.rawValue) "
+                  + "(\(cfg.tome.items.count) item(s))"
+                : ""
+            let summary: String = "wand: loaded \(cfg.rules.count) rule(s), "
+                + "trigger=\(cfg.trigger.button.rawValue), "
+                + "minStrokePx=\(cfg.recognition.minStrokePx)\(tomeLine)"
+                + " — \(check.warnings.count) warning(s)"
+            lines.append(summary)
+            return CLIKit.Outcome(exitCode: CLIKit.ExitCode.ok,
+                                  stderr: lines.joined(separator: "\n") + "\n")
+        }
+    }
+
+    /// Why wand refuses a config with no `[failsafe]` block — written once
+    /// for `config --validate` and the daemon's start. See CLAUDE.md
+    /// "Safety invariants" for the WHY of the mandatory-block rule.
+    static let failsafeMissingMessage = """
+        wand: FATAL: config.toml is missing the required [failsafe] block. \
+        wand refuses to start without it (low-level mouse interception needs \
+        the safety net configured explicitly). Copy the [failsafe] block from \
+        the bundled template:
+          https://raw.githubusercontent.com/akira-toriyama/wand/main/config.toml
+        """
+
+    // MARK: - config --doctor
+
+    @MainActor
+    static func configDoctor(_ inv: CLIKit.Invocation) -> CLIKit.Outcome {
+        doctorReport().outcome(json: inv.has("--json"))
+    }
+
+    /// Health report: Accessibility, config, daemon, event taps, then the
+    /// tuned values and rule patterns the daemon would apply. Fails (exit
+    /// 1) when Accessibility is missing, a tap cannot be installed, or
+    /// `config --validate` would fail; the daemon, tuning and rules are
+    /// facts for the reader.
+    @MainActor
+    static func doctorReport() -> CLIKit.DoctorReport {
+        var report = CLIKit.DoctorReport("wand doctor")
 
         let ax = AXTarget.isTrusted()
-        ok = ok && ax
-        print(line(ax, "Accessibility:",
-                   ax ? "granted"
-                      : "NOT granted — open Wand.app and grant it in "
-                        + "System Settings → Privacy & Security → Accessibility"))
+        report.checks.append(.verdict(
+            ax, "Accessibility",
+            ax ? "granted"
+               : "NOT granted — open Wand.app and grant it in "
+                 + "System Settings → Privacy & Security → Accessibility"))
 
-        let fileExists = FileManager.default.fileExists(atPath: WandConfig.path)
-        let cfg = WandConfig.load()
-        print(line(fileExists, "Config:",
-                   fileExists
-                     ? "\(WandConfig.path) — \(cfg.rules.count) rule(s), "
-                       + "trigger=\(cfg.trigger.button.rawValue)"
-                     : "no file at \(WandConfig.path) — using built-in "
-                       + "defaults (curl the template)"))
+        let check = checkConfig()
+        let cfg = check.config
+        let path = WandConfig.path
+        switch check.problem {
+        case nil where !FileManager.default.fileExists(atPath: path):
+            report.checks.append(.info(
+                "Config", "no file at \(path) — using built-in defaults (curl the template)"))
+        case nil:
+            let warned = check.warnings.isEmpty ? "" : ", \(check.warnings.count) warning(s)"
+            let loaded: String = "\(path) — \(cfg.rules.count) rule(s), "
+                + "trigger=\(cfg.trigger.button.rawValue)\(warned)"
+            report.checks.append(.verdict(true, "Config", loaded))
+        case .unparseable:
+            report.checks.append(.verdict(
+                false, "Config", "\(path) is not parseable TOML — run `wand config --validate`"))
+        case .schema(let errors):
+            report.checks.append(.verdict(
+                false, "Config",
+                "\(path) — \(errors.count) schema violation(s); run `wand config --validate`"))
+        case .noFailsafe:
+            report.checks.append(.verdict(
+                false, "Config",
+                "\(path) has no [failsafe] block — the daemon refuses to start"))
+        }
 
         let running = isServerRunning()
-        print(line(running, "Daemon:",
-                   running ? "running" : "not running — start with `wand`"))
+        report.checks.append(.info(
+            "Daemon", running ? "running" : "not running — start with `wand`"))
 
         let tap = MacOSMouseSource.canInstallTap()
-        ok = ok && tap
-        print(line(tap, "Event tap:",
-                   tap ? "can install" : "cannot install (needs Accessibility)"))
+        report.checks.append(.verdict(
+            tap, "Event tap", tap ? "can install" : "cannot install (needs Accessibility)"))
 
         // Tome diagnostics — only meaningful when opted in.
         if cfg.tome.enabled {
-            let lTap = MacOSTomeSource.canInstallTap(
-                trigger: cfg.tome.trigger)
-            ok = ok && lTap
-            print(line(lTap, "Tome tap:",
-                       lTap
-                         ? "can install (button="
-                           + "\(cfg.tome.trigger.button.rawValue), "
-                           + "\(cfg.tome.items.count) item(s))"
-                         : "cannot install"))
+            let tomeTap = MacOSTomeSource.canInstallTap(trigger: cfg.tome.trigger)
+            let installable: String = "can install (button=\(cfg.tome.trigger.button.rawValue), "
+                + "\(cfg.tome.items.count) item(s))"
+            report.checks.append(.verdict(
+                tomeTap, "Tome tap", tomeTap ? installable : "cannot install"))
         } else {
-            print(line(true, "Tome:",
-                       "disabled (`[tome].enabled = false`)"))
+            report.checks.append(.info("Tome", "disabled (`[tome].enabled = false`)"))
         }
 
         // Tuned values — the same ones the daemon would apply. Lets a
         // remote diagnosis confirm what's in effect without parsing
         // config.toml independently.
         let rec = cfg.recognition
-        print(line(true, "Tuning:",
-                   "min-stroke-px=\(rec.minStrokePx) "
-                   + "max-segment-ms=\(rec.maxSegmentMs) "
-                   + "cancel-reversals=\(rec.cancelReversals) "
-                   + "cancel-window-ms=\(rec.cancelWindowMs)"))
+        let tuning: String = "min-stroke-px=\(rec.minStrokePx) "
+            + "max-segment-ms=\(rec.maxSegmentMs) "
+            + "cancel-reversals=\(rec.cancelReversals) "
+            + "cancel-window-ms=\(rec.cancelWindowMs)"
+        report.checks.append(.info("Tuning", tuning))
 
         // Rule patterns — confirms the user's edits parsed where they
         // expect. Truncate at 12 to keep --doctor scannable.
         if !cfg.rules.isEmpty {
-            print("  ·  Rules:")
             let maxShown = 12
-            for r in cfg.rules.prefix(maxShown) {
-                let appList = r.apps.joined(separator: ",")
-                print("       \(r.pattern.padding(toLength: 6, withPad: " ", startingAt: 0))"
-                      + "\(r.name)  [\(appList)]")
+            var rows = cfg.rules.prefix(maxShown).map { r in
+                r.pattern.padding(toLength: 6, withPad: " ", startingAt: 0)
+                    + "\(r.name)  [\(r.apps.joined(separator: ","))]"
             }
             if cfg.rules.count > maxShown {
-                print("       … +\(cfg.rules.count - maxShown) more")
+                rows.append("… +\(cfg.rules.count - maxShown) more")
             }
+            report.checks.append(.info("Rules", rows.joined(separator: "\n")))
         }
-
-        exit(ok ? 0 : 1)
+        return report
     }
+
+    // MARK: - config --emit-schema
+
+    /// `wand config --emit-schema` — the config.toml JSON Schema
+    /// (Draft-07), generated from the same declarative `configSpec` that
+    /// decodes the config, so editor schema and parser can't drift. Written
+    /// byte for byte (no newline added): the committed
+    /// `config.schema.json` is this output.
+    @MainActor
+    static func configEmitSchema(_: CLIKit.Invocation) -> CLIKit.Outcome {
+        CLIKit.Outcome(exitCode: CLIKit.ExitCode.ok, stdout: WandConfig.jsonSchema)
+    }
+
+    // MARK: - daemon --show
 
     /// `wand daemon --show` — print the running daemon's status (rule
     /// count, trigger, last gesture …) from the status file it maintains.
     /// Exit 3 if no daemon is running.
-    static func runShow() -> Never {
+    @MainActor
+    static func daemonShow(_: CLIKit.Invocation) -> CLIKit.Outcome {
         guard isServerRunning() else {
-            FileHandle.standardError.write(Data((
-                "wand: `daemon --show` needs a running daemon (it reads the "
-                + "status file the daemon maintains). Start one with "
-                + "`wand` first.\n"
-            ).utf8))
-            exit(3)
+            return .fail(CLIKit.ExitCode.daemonNotRunning,
+                         "wand: `daemon --show` needs a running daemon (it reads the "
+                         + "status file the daemon maintains). Start one with `wand` first.")
         }
-        if let s = try? String(contentsOfFile: statusPath, encoding: .utf8) {
-            print(s)
-        } else {
-            print("wand: running (status file not written yet)")
+        guard let status = try? String(contentsOfFile: statusPath, encoding: .utf8) else {
+            return .ok("wand: running (status file not written yet)")
         }
-        exit(0)
+        return .ok(status)
     }
 
-    /// `wand config --validate` — parse config.toml and print every parser
-    /// warning (clamp / drop / collision / typo) on stderr so the user
-    /// actually sees them (otherwise a happy rule count could hide a
-    /// half-dropped config). Warnings still also go to /tmp/wand.log.
-    static func runValidateConfig() -> Never {
-        // Structural validation first (sill 1.29.0 `Spec.validate` bridge,
-        // t-0029): the strict counterpart to the lenient `load()` below, which
-        // clamps out-of-range values and drops typo'd keys. Surfaces the
-        // type / enum / range / unknown-key mismatches the loader silently
-        // accepts. Exit 2 if config.toml isn't parseable TOML at all; 1 if it
-        // parses but violates the schema; otherwise fall through to the
-        // bespoke parsed summary (clamp warnings + the failsafe-block check).
-        let source = (try? String(contentsOfFile: WandConfig.path,
-                                  encoding: .utf8)) ?? ""
-        let schemaErrors: [ValidationError]
-        do {
-            schemaErrors = try WandConfig.validate(source)
-        } catch {
-            FileHandle.standardError.write(Data(
-                "wand: config.toml: not parseable — \(error)\n".utf8))
-            exit(2)
-        }
-        if !schemaErrors.isEmpty {
-            for e in schemaErrors {
-                FileHandle.standardError.write(Data("wand: \(e.message)\n".utf8))
-            }
-            FileHandle.standardError.write(Data(
-                "wand: \(schemaErrors.count) validation error(s)\n".utf8))
-            exit(1)
-        }
-
-        let (cfg, warnings) = ConfigWarnings.collect { WandConfig.load() }
-        printWarnings(warnings)
-        requireFailsafeBlock(cfg)
-        let tomeLine = cfg.tome.enabled
-            ? ", tome=\(cfg.tome.trigger.button.rawValue) "
-              + "(\(cfg.tome.items.count) item(s))"
-            : ""
-        FileHandle.standardError.write(Data((
-            "wand: loaded \(cfg.rules.count) rule(s), "
-            + "trigger=\(cfg.trigger.button.rawValue), "
-            + "minStrokePx=\(cfg.recognition.minStrokePx)\(tomeLine)"
-            + " — \(warnings.count) warning(s)\n"
-        ).utf8))
-        exit(0)
-    }
+    // MARK: - tome --validate
 
     /// `wand tome --validate --items PATH` — validate a standalone items
-    /// file (the same shape `tome --open --items` consumes). Parse +
-    /// report count; exit 2 on read failure.
-    static func runValidateItems(path: String) -> Never {
-        guard let text = try? String(contentsOfFile: path, encoding: .utf8) else {
-            FileHandle.standardError.write(Data((
-                "wand: tome --validate: could not read \(path)\n"
-            ).utf8))
-            exit(2)
+    /// file (the same shape `tome --open --items` consumes): every parser
+    /// warning, then the row count, on stderr. Exit 1 when the file cannot
+    /// be read or yields no row — the file `tome --open` would refuse.
+    @MainActor
+    static func tomeValidate(_ inv: CLIKit.Invocation) -> CLIKit.Outcome {
+        let path = inv.value("--items") ?? ""
+        guard let text = try? String(contentsOfFile: absolutePath(path), encoding: .utf8) else {
+            return .fail(1, "wand: tome --validate: could not read items file \(path)")
         }
         let (parsed, warnings) = ConfigWarnings.collect { WandConfig.parseItems(text) }
-        printWarnings(warnings)
-        FileHandle.standardError.write(Data((
-            "wand: items file \(path) — "
-            + "\(parsed.items.count) item(s), "
-            + "layout=\(parsed.layout.rawValue)"
-            + " — \(warnings.count) warning(s)\n"
-        ).utf8))
-        exit(0)
-    }
-
-    /// One `wand: <warning>` line per collected config warning, on stderr,
-    /// ahead of the validate summary that counts them.
-    private static func printWarnings(_ warnings: [String]) {
-        for w in warnings {
-            FileHandle.standardError.write(Data("wand: \(w)\n".utf8))
+        guard !parsed.items.isEmpty else {
+            return .fail(1, noItemsMessage(verb: "--validate", path: path, warnings: warnings))
         }
+        let lines = warnings.map { "wand: \($0)" } + [
+            "wand: items file \(path) — \(parsed.items.count) item(s), "
+            + "layout=\(parsed.layout.rawValue) — \(warnings.count) warning(s)",
+        ]
+        return CLIKit.Outcome(exitCode: CLIKit.ExitCode.ok,
+                              stderr: lines.joined(separator: "\n") + "\n")
     }
 }

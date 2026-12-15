@@ -4,9 +4,7 @@
 import AppKit
 import Foundation
 import CLIKit
-import ConfigSchema
 import WandCore
-import WandAdapterMacOS
 
 extension WandApp {
 
@@ -20,37 +18,33 @@ extension WandApp {
     /// Accessibility on every upgrade. Same pattern as chord's
     /// `--resign`.
     ///
-    /// Exit codes:
-    ///   0 — re-signed (restart attempted, best-effort)
-    ///   1 — codesign failed
-    ///   2 — no Wand.app found in any expected location
-    ///   3 — signing identity missing (run setup-signing-cert.sh first)
-    static func runResign() -> Never {
+    /// Exit 0 once re-signed (the restart is best-effort: a restart that
+    /// fails is said on stderr, the exit stays 0); exit 1 when there is
+    /// nothing to sign (no Wand.app), nothing to sign with (no identity —
+    /// run setup-signing-cert.sh first), or codesign fails.
+    @MainActor
+    static func daemonResign(_: CLIKit.Invocation) -> CLIKit.Outcome {
         guard let appPath = findWandApp() else {
             // One literal, not a `+` chain: as a 6-literal chain this
             // message exceeded Swift 6.4.2's type-checker limit and
             // failed the build.
-            FileHandle.standardError.write(Data("""
+            return .fail(1, """
                 wand: no Wand.app found at /opt/homebrew/Cellar/wand/*/, \
                 /Applications, or ~/Applications.
                         install via `brew install akira-toriyama/tap/wand` \
                 or package locally first.
-
-                """.utf8))
-            exit(2)
+                """)
         }
         print("wand: detected Wand.app at \(appPath)")
 
         let identity = "wand Local Signing"
         guard hasSigningIdentity(identity) else {
             let setupHint = setupCertHint()
-            FileHandle.standardError.write(Data((
-                "wand: no '\(identity)' identity in your login keychain.\n"
+            let message: String = "wand: no '\(identity)' identity in your login keychain.\n"
                 + "        run once:\n"
                 + "          \(setupHint)\n"
-                + "          wand daemon --resign\n"
-            ).utf8))
-            exit(3)
+                + "          wand daemon --resign"
+            return .fail(1, message)
         }
 
         print("wand: signing with identity '\(identity)'")
@@ -58,10 +52,7 @@ extension WandApp {
             "/usr/bin/codesign",
             args: ["--force", "--sign", identity, appPath])
         guard codesignExit == 0 else {
-            FileHandle.standardError.write(Data((
-                "wand: codesign failed (exit \(codesignExit))\n"
-            ).utf8))
-            exit(1)
+            return .fail(1, "wand: codesign failed (exit \(codesignExit))")
         }
 
         print("wand: restarting daemon")
@@ -70,8 +61,7 @@ extension WandApp {
             args: ["services", "restart", "wand"],
             captureOutput: true)
         if brewExit == 0 {
-            print("wand: restarted via `brew services restart wand`")
-            exit(0)
+            return .ok("wand: restarted via `brew services restart wand`")
         }
         // Only `homebrew.mxcl.wand` — wand doesn't ship an
         // in-repo LaunchAgent template, so no `com.wand.wand`
@@ -83,14 +73,12 @@ extension WandApp {
             args: ["kickstart", "-k", "gui/\(getuid())/\(label)"],
             captureOutput: true)
         if kick == 0 {
-            print("wand: restarted via `launchctl kickstart \(label)`")
-            exit(0)
+            return .ok("wand: restarted via `launchctl kickstart \(label)`")
         }
-        FileHandle.standardError.write(Data((
-            "wand: re-signed, but couldn't restart the daemon — "
-            + "start it manually.\n"
-        ).utf8))
-        exit(0)
+        return CLIKit.Outcome(
+            exitCode: CLIKit.ExitCode.ok,
+            stderr: "wand: re-signed, but couldn't restart the daemon — "
+                + "start it manually.\n")
     }
 
     /// Pick the first existing Wand.app from the canonical install

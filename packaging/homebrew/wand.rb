@@ -129,13 +129,18 @@ class Wand < Formula
   end
 
   test do
-    assert_path_exists prefix/"Wand.app/Contents/MacOS/wand"
+    wand = prefix/"Wand.app/Contents/MacOS/wand"
+    assert_path_exists wand
+    # --version prints the CFBundleShortVersionString that install stamps.
+    # The test starts the binary inside Wand.app (as halo's and facet's
+    # formulas do), so it reads that bundle's Info.plist.
+    assert_equal "wand #{version}\n", shell_output("#{wand} --version")
     # `config --validate` touches no event tap / AX — safe in the test
     # sandbox. wand finds ~ through CoreFoundation, which reads
     # CFFIXED_USER_HOME and ignores the HOME that brew sets to testpath:
     # without the override, wand looks in the user's own
     # ~/.config/wand, not in the seeded file. A config file must hold
-    # the [failsafe] block; without it, validation exits 2 by design.
+    # the [failsafe] block; without it, validation exits 1 by design.
     (testpath/".config/wand").mkpath
     (testpath/".config/wand/config.toml").write "[failsafe]\n"
     ENV["CFFIXED_USER_HOME"] = testpath.to_s

@@ -3,31 +3,11 @@
 
 import AppKit
 import Foundation
-import CLIKit
-import ConfigSchema
 import FileWatch
 import WandCore
 import WandAdapterMacOS
 
 extension WandApp {
-
-    /// Exit fatally when `[failsafe]` is missing — same policy for
-    /// both `--validate` and `runServer()` so they don't drift.
-    /// See CLAUDE.md "Safety invariants" for the WHY of the
-    /// mandatory-block rule.
-    static func requireFailsafeBlock(_ cfg: WandConfig) {
-        guard !cfg.failsafeBlockPresent else { return }
-        let msg = "wand: FATAL: config.toml is missing the required "
-            + "[failsafe] block. wand refuses to start without it "
-            + "(low-level mouse interception needs the safety net "
-            + "configured explicitly). Copy the [failsafe] block "
-            + "from the bundled template:\n"
-            + "  https://raw.githubusercontent.com/akira-toriyama/"
-            + "wand/main/config.toml\n"
-        FileHandle.standardError.write(Data(msg.utf8))
-        log.line("startup: [failsafe] block missing — refusing to start")
-        exit(2)
-    }
 
     @MainActor
     static func runServer() -> Never {
@@ -64,7 +44,14 @@ extension WandApp {
         // matching facet/perch).
         WandConfig.warnSchemaViolations(
             (try? String(contentsOfFile: WandConfig.path, encoding: .utf8)) ?? "")
-        requireFailsafeBlock(cfg)
+        // `[failsafe]` is mandatory (CLAUDE.md "Safety invariants"): the one
+        // config problem the daemon refuses to start on — the same words
+        // `config --validate` fails with.
+        guard cfg.failsafeBlockPresent else {
+            FileHandle.standardError.write(Data((failsafeMissingMessage + "\n").utf8))
+            log.line("startup: [failsafe] block missing — refusing to start")
+            exit(1)
+        }
 
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)            // LSUIElement: no Dock icon

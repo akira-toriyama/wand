@@ -1,63 +1,42 @@
 // Client side of the DNC channel: `tome --open`, `daemon --reload` /
-// `--quit` (`runClient`), and the liveness probe every client verb
-// and `cast --record` consult.
+// `--quit`, and the liveness probe every client verb and `cast --record`
+// consult.
 
 import AppKit
 import Foundation
 import CLIKit
-import ConfigSchema
 import WandCore
 import WandAdapterMacOS
 
 extension WandApp {
 
-    /// `wand tome --open --items <PATH> --at <X> <Y> [--selection <TEXT>]
-    /// [--title <TEXT>]` — external trigger entry to the tome menu.
-    /// Values are already tokenized by CLIKit (so `--at` accepts negative
-    /// Cocoa coords). Validates locally (exit 2 on bad input), checks
-    /// daemon liveness (exit 3), then posts a DNC notification with the
-    /// parameters and exits 0. The daemon does the rest async — resolves
-    /// the frontmost app as the target, builds the menu, pops it up.
-    static func runTomeOpen(_ inv: CLIKit.Invocation) -> Never {
-        guard let itemsPath = inv.value("--items") else {
-            FileHandle.standardError.write(Data((
-                "wand: tome --open: --items <PATH> is required\n"
-            ).utf8))
-            exit(2)
-        }
-        // Resolve to absolute so the daemon — which may be running
-        // from a different working dir — can find the file.
-        let absItems = (itemsPath as NSString).expandingTildeInPath
-        let absPath = absItems.hasPrefix("/")
-            ? absItems
-            : FileManager.default.currentDirectoryPath + "/" + absItems
-        guard let text = try? String(contentsOfFile: absPath, encoding: .utf8) else {
-            FileHandle.standardError.write(Data((
-                "wand: tome --open: could not read items file "
-                + "\(absPath)\n"
-            ).utf8))
-            exit(2)
-        }
-        // Local validation so a malformed file is rejected at the
-        // client (exit 2) instead of silently dropping at the daemon.
-        let parsed = WandConfig.parseItems(text)
-        guard !parsed.items.isEmpty else {
-            FileHandle.standardError.write(Data((
-                "wand: tome --open: items file \(absPath) yielded "
-                + "0 items (no `[[item]]` rows, or all dropped — see "
-                + "/tmp/wand.log for per-row diagnostics)\n"
-            ).utf8))
-            exit(2)
-        }
-        // CLIKit already consumed both values, so a negative Cocoa
-        // coord arrived as a value instead of an unknown flag.
+    /// `wand tome --open --items PATH --at X Y [--selection TEXT]
+    /// [--title TEXT]` — external trigger entry to the tome menu. CLIKit
+    /// has already required `--items` and `--at` and taken their values
+    /// verbatim (so `--at` accepts negative Cocoa coords). Checks what the
+    /// values mean (exit 2), reads and parses the items file here so a bad
+    /// one fails at the client (exit 1) instead of silently at the daemon,
+    /// checks daemon liveness (exit 3), then posts a DNC notification and
+    /// exits 0. The daemon does the rest async — resolves the frontmost app
+    /// as the target, builds the menu, pops it up.
+    @MainActor
+    static func tomeOpen(_ inv: CLIKit.Invocation) -> CLIKit.Outcome {
         let at = inv.values("--at")
-        guard at.count == 2, let x = Double(at[0]), let y = Double(at[1]) else {
-            FileHandle.standardError.write(Data((
-                "wand: tome --open: --at <X> <Y> is required "
-                + "(Cocoa screen coords, Y-up)\n"
-            ).utf8))
-            exit(2)
+        guard at.count == 2, let x = Double(at[0]), let y = Double(at[1]),
+              x.isFinite, y.isFinite else {
+            return .fail(CLIKit.ExitCode.usage,
+                         "wand: --at needs two numbers (X Y: Cocoa screen coords, Y-up), "
+                         + "got '\(at.joined(separator: " "))'. See `wand tome --help`.")
+        }
+        // Absolute, so the daemon — which may run from a different working
+        // dir — can find the file.
+        let absPath = absolutePath(inv.value("--items") ?? "")
+        guard let text = try? String(contentsOfFile: absPath, encoding: .utf8) else {
+            return .fail(1, "wand: tome --open: could not read items file \(absPath)")
+        }
+        let (parsed, warnings) = ConfigWarnings.collect { WandConfig.parseItems(text) }
+        guard !parsed.items.isEmpty else {
+            return .fail(1, noItemsMessage(verb: "--open", path: absPath, warnings: warnings))
         }
         let selection = inv.value("--selection") ?? ""
         // --title: caller-supplied window title to override the daemon's
@@ -65,47 +44,64 @@ extension WandApp {
         // source window at fire time and wants it surfaced verbatim —
         // avoids racing the daemon's AX lookup against window-switch latency.
         let title = inv.value("--title") ?? ""
-
-        guard isServerRunning() else {
-            FileHandle.standardError.write(Data((
-                "wand: tome --open: no daemon running — start it "
-                + "with `wand` (or `WAND_DEBUG=1 wand`) first\n"
-            ).utf8))
-            exit(3)
-        }
-        DistributedNotificationCenter.default().postNotificationName(
-            .init(controlNotificationName),
-            object: "show-menu",
-            userInfo: [
-                "items": absPath,
-                "x": x,
-                "y": y,
-                "selection": selection,
-                "title": title,
-            ],
-            deliverImmediately: true
-        )
-        exit(0)
+        return postToDaemon("show-menu", userInfo: [
+            "items": absPath,
+            "x": x,
+            "y": y,
+            "selection": selection,
+            "title": title,
+        ])
     }
 
-    /// Post `cmd` to the running daemon via DistributedNotificationCenter,
-    /// then exit. Refuses (exit 3) if no daemon is running so the
-    /// user doesn't get a silent no-op.
-    static func runClient(cmd: String) -> Never {
+    /// `wand daemon --reload` — the manual trigger for the reload a config
+    /// save already causes.
+    @MainActor
+    static func daemonReload(_: CLIKit.Invocation) -> CLIKit.Outcome {
+        postToDaemon("reload")
+    }
+
+    /// `wand daemon --quit`.
+    @MainActor
+    static func daemonQuit(_: CLIKit.Invocation) -> CLIKit.Outcome {
+        postToDaemon("quit")
+    }
+
+    /// Post `cmd` to the running daemon via DistributedNotificationCenter.
+    /// Refuses (exit 3) if no daemon is running so the user doesn't get a
+    /// silent no-op.
+    private static func postToDaemon(_ cmd: String,
+                                     userInfo: [String: Any]? = nil) -> CLIKit.Outcome {
         guard isServerRunning() else {
-            FileHandle.standardError.write(Data((
-                "wand: no daemon running — start it with "
-                + "`wand` (or `WAND_DEBUG=1 wand`) first\n"
-            ).utf8))
-            exit(3)
+            return .fail(CLIKit.ExitCode.daemonNotRunning,
+                         "wand: no daemon running — start it with `wand` "
+                         + "(or `WAND_DEBUG=1 wand`) first")
         }
         DistributedNotificationCenter.default().postNotificationName(
             .init(controlNotificationName),
             object: cmd,
-            userInfo: nil,
+            userInfo: userInfo,
             deliverImmediately: true
         )
-        exit(0)
+        return .ok()
+    }
+
+    /// `path` with `~` expanded and made absolute against the current
+    /// directory.
+    static func absolutePath(_ path: String) -> String {
+        let expanded = (path as NSString).expandingTildeInPath
+        return expanded.hasPrefix("/")
+            ? expanded
+            : FileManager.default.currentDirectoryPath + "/" + expanded
+    }
+
+    /// The failure of an items file that yields no row, with the warnings
+    /// that dropped them — `tome --open` and `tome --validate` refuse the
+    /// same file with the same words.
+    static func noItemsMessage(verb: String, path: String, warnings: [String]) -> String {
+        var lines = ["wand: tome \(verb): items file \(path) yields 0 items (no "
+                     + "`[[tome.cursor.item]]` rows, or every row was dropped)"]
+        lines += warnings.map { "wand: \($0)" }
+        return lines.joined(separator: "\n")
     }
 
     /// `true` when another wand server process is currently
