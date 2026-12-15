@@ -65,28 +65,31 @@ final class ConfigValidateTests: XCTestCase {
     // A1: the daemon LOAD path warns on a schema violation (no reject).
 
     func testLoadPathWarnsOnSchemaViolation() throws {
-        Log.resetLineCount()
         // `bogus-key` is an unknown key the lenient load()/parse() silently
         // drops; the load-path validate must surface it as a WARNING.
-        let count = WandConfig.warnSchemaViolations("""
-        [cast.overlay]
-        enabled = true
-        bogus-key = 1
-        """)
+        let (count, warnings) = ConfigWarnings.collect {
+            WandConfig.warnSchemaViolations("""
+            [cast.overlay]
+            enabled = true
+            bogus-key = 1
+            """)
+        }
         XCTAssertGreaterThanOrEqual(count, 1,
             "a schema violation on the load path must produce a warning")
-        XCTAssertGreaterThanOrEqual(Log.lineCount, 1,
-            "the violation must reach Log.line (the daemon warning channel)")
+        XCTAssertEqual(warnings.count, count,
+            "each violation must be one config warning (the daemon warning channel)")
+        XCTAssertTrue(warnings.contains { $0.contains("bogus-key") }, "\(warnings)")
     }
 
     func testLoadPathIsSilentOnCleanConfig() throws {
-        Log.resetLineCount()
-        let count = WandConfig.warnSchemaViolations("""
-        [cast.overlay]
-        enabled = true
-        """)
+        let (count, warnings) = ConfigWarnings.collect {
+            WandConfig.warnSchemaViolations("""
+            [cast.overlay]
+            enabled = true
+            """)
+        }
         XCTAssertEqual(count, 0)
-        XCTAssertEqual(Log.lineCount, 0)
+        XCTAssertEqual(warnings, [])
     }
 
     func testLoadPathDoesNotRejectUnparseableSource() {

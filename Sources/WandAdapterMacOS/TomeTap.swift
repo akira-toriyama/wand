@@ -75,7 +75,7 @@ public final class MacOSTomeSource: TomeSource, @unchecked Sendable {
             },
             userInfo: info
         ) else {
-            Log.line("tome-tap: tapCreate failed — is Accessibility "
+            log.line("tome-tap: tapCreate failed — is Accessibility "
                      + "granted? (System Settings → Privacy & Security)")
             return
         }
@@ -84,7 +84,7 @@ public final class MacOSTomeSource: TomeSource, @unchecked Sendable {
         CGEvent.tapEnable(tap: tap, enable: true)
         self.tap = tap
         self.source = src
-        Log.line("tome-tap: installed (button=\(trigger.button.rawValue), "
+        log.line("tome-tap: installed (button=\(trigger.button.rawValue), "
                  + "mods=\(trigger.modifiers.map(\.rawValue).sorted()))")
     }
 
@@ -147,7 +147,7 @@ public final class MacOSTomeSource: TomeSource, @unchecked Sendable {
             let target = AXTarget.resolveAt(point: point)
                 ?? Target(pid: 0, bundleID: "",
                           title: "", frame: .zero, windowID: 0)
-            Log.line("tome-tap: down at \(point) → "
+            log.line("tome-tap: down at \(point) → "
                      + (target.bundleID.isEmpty
                         ? "no AX target (Dock / menu bar / desktop) "
                           + "— global items only"

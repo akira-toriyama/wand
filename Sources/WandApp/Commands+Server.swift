@@ -5,6 +5,7 @@ import AppKit
 import Foundation
 import CLIKit
 import ConfigSchema
+import FileWatch
 import WandCore
 import WandAdapterMacOS
 
@@ -24,7 +25,7 @@ extension WandApp {
             + "  https://raw.githubusercontent.com/akira-toriyama/"
             + "wand/main/config.toml\n"
         FileHandle.standardError.write(Data(msg.utf8))
-        Log.line("startup: [failsafe] block missing — refusing to start")
+        log.line("startup: [failsafe] block missing — refusing to start")
         exit(2)
     }
 
@@ -32,12 +33,29 @@ extension WandApp {
     static func runServer() -> Never {
         // Refresh the taplo schema sidecar next to the user config so
         // editor completion / validation just works (idempotent; writes
-        // only on change). The ConfigWatcher tracks config.toml itself —
-        // not the directory — so this sibling write never triggers a
-        // reload. Best-effort: a failure is non-fatal (never blocks
-        // start), so the daemon is unaffected if ~/.config/wand isn't
-        // writable.
+        // only on change). The config watcher below reloads on config.toml
+        // alone — a sibling written into its directory is not a change —
+        // so this write never triggers a reload. Best-effort: a failure is
+        // non-fatal (never blocks start), so the daemon is unaffected if
+        // ~/.config/wand isn't writable.
         WandConfig.installSchema()
+
+        // Hot reload (sill FileWatch), armed BEFORE the first load: its
+        // baseline is config.toml as it is now, so a save that lands
+        // between this load and the Controller's start is a reload instead
+        // of being lost. It follows the path through an editor's atomic
+        // save, and waits for a missing config.toml or ~/.config/wand/
+        // without creating either. The Controller is built from the loaded
+        // config, so the watcher reaches it through this weak reference,
+        // set once it exists; a change can only be delivered from the run
+        // loop, after that. `daemon --reload` is the manual trigger for the
+        // same `reload`.
+        weak var reloadTarget: Controller?
+        let watcher = FileWatcher(
+            path: WandConfig.path,
+            trace: { log.line("config-watch: \($0)") },
+            onChange: { reloadTarget?.reload(cause: "file-change") })
+        watcher.start()
 
         let cfg = WandConfig.load()
         // A1: run the strict schema validate on the daemon load path too and
@@ -78,8 +96,9 @@ extension WandApp {
         let controller = Controller(source: source,
                                     tome: tome,
                                     config: cfg)
+        reloadTarget = controller
 
-        // Fire-moment effect managers — owned by Main for the
+        // Fire-moment effect managers — owned here for the
         // daemon's lifetime. Declared up here (instead of after the
         // overlay block) so the overlay's `onCherryEaten` hook can
         // close over `arcadeScoreManager` directly.
@@ -175,7 +194,7 @@ extension WandApp {
                 lastIconBundle = ""
                 MainActor.assumeIsolated { overlay?.clear() }
             }
-            Log.line("overlay: enabled (match=\(cfg.overlay.trail.color), "
+            log.line("overlay: enabled (match=\(cfg.overlay.trail.color), "
                      + "noMatch=\(cfg.overlay.trail.colorNoMatch), "
                      + "width=\(cfg.overlay.trail.width))")
         }
@@ -279,24 +298,21 @@ extension WandApp {
                 }
             }
         }
-        _ = decalManager   // hold a reference for the process lifetime
-        _ = burstManager   // ditto — fire-moment effects need both alive
-        _ = arcadeScoreManager
-
         controller.start()
-
-        // Live-reload on config edits (no `daemon --reload` needed). Held for
-        // the process lifetime via `app.run()`.
-        let watcher = ConfigWatcher(path: WandConfig.path) {
-            Log.line("config: file changed — reloading")
-            controller.reload(cause: "file-change")
-        }
-        watcher.start()
 
         let failsafe = FailsafeMonitor(config: cfg.failsafe)
         failsafe.start()
 
-        app.run()
+        // Everything the daemon runs on must outlive the run loop by
+        // contract, not by the optimizer's choice of where a local's last
+        // use is: a released FileWatcher stops watching, a released
+        // FailsafeMonitor drops its emergency-release key, and the effect
+        // managers own their click-through windows.
+        withExtendedLifetime((controller, watcher, failsafe,
+                              decalManager, burstManager,
+                              arcadeScoreManager)) {
+            app.run()
+        }
         exit(0)
     }
 }

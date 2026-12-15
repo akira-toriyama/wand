@@ -43,7 +43,7 @@ public enum BoundedShell {
         p.standardError = Pipe()
 
         do { try p.run() } catch {
-            Log.line("bounded-shell: spawn failed for \"\(cmd)\" — \(error)")
+            log.line("bounded-shell: spawn failed for \"\(cmd)\" — \(error)")
             return .spawnFailed
         }
 

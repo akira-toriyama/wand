@@ -25,7 +25,7 @@ public final class FailsafeMonitor: @unchecked Sendable {
     public func start() {
         installEscMonitor()
         installHoldWatchdog()
-        Log.line("[failsafe] monitor started "
+        log.line("[failsafe] monitor started "
             + "(mouse-hold-timeout=\(config.mouseHoldTimeoutSec)s, "
             + "emergency-release-key=\(config.emergencyReleaseKey))")
     }
@@ -46,7 +46,7 @@ public final class FailsafeMonitor: @unchecked Sendable {
     private func installEscMonitor() {
         guard let keyCode = keyCode(for: config.emergencyReleaseKey)
         else {
-            Log.line("[failsafe] unknown emergency-release-key "
+            log.line("[failsafe] unknown emergency-release-key "
                 + "\"\(config.emergencyReleaseKey)\" — emergency"
                 + " release disabled this session (only \"esc\" is"
                 + " currently supported)")
@@ -73,7 +73,7 @@ public final class FailsafeMonitor: @unchecked Sendable {
         // Quiet log on idle Esc presses is the signal: an entry means
         // wand had to step in.
         guard !released.isEmpty else { return }
-        Log.line("[failsafe] emergency release fired "
+        log.line("[failsafe] emergency release fired "
             + "(released: \(released.joined(separator: ", ")))")
     }
 
@@ -107,7 +107,7 @@ public final class FailsafeMonitor: @unchecked Sendable {
                             + "\(Int(elapsed))s"
                             + " (> \(config.mouseHoldTimeoutSec)s)"
                             + " — force-releasing"
-                        Log.line(msg)
+                        log.line(msg)
                         postMouseUp(button: entry.button)
                         buttonDownSince[key] = nil
                     }

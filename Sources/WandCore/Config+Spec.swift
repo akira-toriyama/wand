@@ -176,8 +176,9 @@ public extension WandConfig {
     }
 
     /// Write the schema next to the user config. IDEMPOTENT (writes only
-    /// when the content differs) so it never churns the file or trips the
-    /// watcher (which watches `config.toml`, not this sibling). Creates
+    /// when the content differs) so it never churns the file. The config
+    /// watcher reloads on `config.toml` alone, so this sibling never trips
+    /// it. Creates
     /// `~/.config/wand/` if absent. Best-effort: a failure is non-fatal
     /// (completion just won't resolve), so the daemon never fails to
     /// start over it. Returns true if it actually wrote.
@@ -218,8 +219,8 @@ extension ConfigSchema.Field where Root == WandConfig.Decoded {
                   guard let raw = v.asInt else { return }
                   let clamped = Swift.max(loI, Swift.min(hiI, raw))
                   if raw != clamped {
-                      Log.line("config: \(key) = \(raw) clamped to \(clamped) "
-                               + "(allowed \(loI)..\(hiI))")
+                      ConfigWarnings.warn("\(key) = \(raw) clamped to \(clamped) "
+                                          + "(allowed \(loI)..\(hiI))")
                   }
                   c[keyPath: kp] = clamped
               },
@@ -239,8 +240,8 @@ extension ConfigSchema.Field where Root == WandConfig.Decoded {
                   if raw <= 0 { c[keyPath: kp] = 0; return }
                   let clamped = Swift.max(loI, Swift.min(hiI, raw))
                   if raw != clamped {
-                      Log.line("config: \(key) = \(raw) clamped to \(clamped) "
-                               + "(allowed 0 or \(loI)..\(hiI))")
+                      ConfigWarnings.warn("\(key) = \(raw) clamped to \(clamped) "
+                                          + "(allowed 0 or \(loI)..\(hiI))")
                   }
                   c[keyPath: kp] = clamped
               },
@@ -289,8 +290,8 @@ extension ConfigSchema.Field where Root == WandConfig.Decoded {
                       if let pet = LinePet(rawValue: lv) { return pet }
                       let valid = canonicalLinePetNames
                           .sorted().joined(separator: ", ")
-                      Log.line("config: line-pets contains unrecognised entry "
-                               + "\"\(entry)\" — dropped (valid: \(valid))")
+                      ConfigWarnings.warn("line-pets contains unrecognised entry "
+                                          + "\"\(entry)\" — dropped (valid: \(valid))")
                       return nil
                   }
               },
@@ -341,9 +342,9 @@ extension ConfigSchema.Field where Root == WandConfig.Decoded {
                   if let parsed = E(rawValue: raw) { c[keyPath: kp] = parsed; return }
                   let valid = E.allCases.map(\.rawValue).sorted()
                       .joined(separator: ", ")
-                  Log.line("config: [\(section)].\(key) = \"\(raw)\" not "
-                           + "recognised — falling back to \"\(def.rawValue)\" "
-                           + "(valid: \(valid))")
+                  ConfigWarnings.warn("[\(section)].\(key) = \"\(raw)\" not "
+                                      + "recognised — falling back to \"\(def.rawValue)\" "
+                                      + "(valid: \(valid))")
                   // leave seeded default in place
               },
               domain: domain, def: .string(def.rawValue), doc: doc)
@@ -373,15 +374,15 @@ extension ConfigSchema.Field where Root == WandConfig.Decoded {
                   // name that was once perfectly correct.
                   if let tomb = retiredTheme(raw) {
                       let alt = tomb.tryInstead.map { " — try \"\($0)\"" } ?? ""
-                      Log.line("config: \(key) = \"\(raw)\" was retired from the "
-                               + "sill catalog in \(tomb.retiredIn) (\(tomb.reason))"
-                               + alt + "; falling back to \"\(wandDefaultThemeName)\"")
+                      ConfigWarnings.warn("\(key) = \"\(raw)\" was retired from the "
+                                          + "sill catalog in \(tomb.retiredIn) (\(tomb.reason))"
+                                          + alt + "; falling back to \"\(wandDefaultThemeName)\"")
                       return
                   }
                   let hint = wandThemeNameSuggestion(raw)
                       .map { " (did you mean \"\($0)\"?)" } ?? ""
-                  Log.line("config: \(key) = \"\(raw)\" not recognised — "
-                           + "falling back to \"\(wandDefaultThemeName)\"" + hint)
+                  ConfigWarnings.warn("\(key) = \"\(raw)\" not recognised — "
+                                      + "falling back to \"\(wandDefaultThemeName)\"" + hint)
               },
               domain: wandThemeDomain,
               def: .string(wandDefaultThemeName), doc: doc)

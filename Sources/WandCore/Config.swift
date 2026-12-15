@@ -89,7 +89,7 @@ public struct WandConfig: Sendable {
     public static func load() -> WandConfig {
         guard let text = try? String(contentsOfFile: path, encoding: .utf8)
         else {
-            Log.line("config: no file at \(path) — using built-in defaults")
+            ConfigWarnings.warn("no file at \(path) — using built-in defaults")
             return .default
         }
         return parse(text)
@@ -110,7 +110,7 @@ public struct WandConfig: Sendable {
     }
 
     /// A1 (load-path validate): run the strict `validate` on the daemon's
-    /// load path and surface each violation as a WARNING via `Log.line` — it
+    /// load path and surface each violation as a `ConfigWarnings` warning — it
     /// does NOT reject. The lenient `load()`/`parse()` already clamped
     /// out-of-range values and dropped typo'd keys; this only makes those
     /// mismatches visible in the log (matching facet/perch). A non-parseable
@@ -120,7 +120,7 @@ public struct WandConfig: Sendable {
     public static func warnSchemaViolations(_ text: String) -> Int {
         let errors = (try? validate(text)) ?? []
         for e in errors {
-            Log.line("config: \(e.message)")
+            ConfigWarnings.warn(e.message)
         }
         return errors.count
     }
@@ -217,8 +217,8 @@ public struct WandConfig: Sendable {
         if raw.isEmpty { return def }
         if let v = E(rawValue: raw) { return v }
         let valid = E.allCases.map(\.rawValue).sorted().joined(separator: ", ")
-        Log.line("config: [\(section)].\(key) = \"\(raw)\" not recognised "
-                 + "— falling back to \"\(def.rawValue)\" (valid: \(valid))")
+        ConfigWarnings.warn("[\(section)].\(key) = \"\(raw)\" not recognised "
+                            + "— falling back to \"\(def.rawValue)\" (valid: \(valid))")
         return def
     }
 }

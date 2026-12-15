@@ -433,7 +433,7 @@ final class PanelController {
         let order = stack.arrangedSubviews.compactMap {
             ($0 as? ItemRow)?.nodeID
         }
-        Log.line("tome-panel: DnD sort \"\(source.titleForLog)\" "
+        log.line("tome-panel: DnD sort \"\(source.titleForLog)\" "
                  + "at \"\(PanelTree.displayPath(panelPath))\" — "
                  + "\(order.count) row(s) reordered (session-only)")
         onReorder?(panelPath, order)
@@ -512,7 +512,7 @@ final class PanelController {
                 guard let self, let row else { return }
                 self.handleDelete(row: row, nodeID: nodeID)
             }]
-        Log.line("tome-panel: context menu on \"\(row.titleForLog)\" "
+        log.line("tome-panel: context menu on \"\(row.titleForLog)\" "
                  + "at \"\(PanelTree.displayPath(panelPath))\"")
         menu.present(at: event.locationInWindow, in: win)
     }
@@ -562,7 +562,7 @@ final class PanelController {
                 .filter { $0.nodeID != nil }
                 .count
         }
-        Log.line("tome-panel: deleted \"\(row.titleForLog)\" at "
+        log.line("tome-panel: deleted \"\(row.titleForLog)\" at "
                  + "\"\(PanelTree.displayPath(panelPath))\" (session-only)")
         onDelete?(panelPath, nodeID)
         guard remaining == 0 else { return }
@@ -604,7 +604,7 @@ final class PanelController {
     private func openChild(for row: ItemRow, children: [PanelNode],
                             label: String, childPath: String? = nil) {
         guard let win = row.window else {
-            Log.line("tome-panel: openChild: row has no window — skip")
+            log.line("tome-panel: openChild: row has no window — skip")
             return
         }
         // Re-apply the session's deletes (wand#128) — `children` was
@@ -627,7 +627,7 @@ final class PanelController {
         // sibling folder row here would mean cascading the delete up
         // through however many parent levels sit above it.
         guard !live.isEmpty else {
-            Log.line("tome-panel: openChild \"\(label)\" — every row "
+            log.line("tome-panel: openChild \"\(label)\" — every row "
                      + "session-deleted; child suppressed")
             return
         }
@@ -672,7 +672,7 @@ final class PanelController {
         child = c
         childAnchor = row
         c.show()
-        Log.line("tome-panel: opened submenu \"\(label)\" "
+        log.line("tome-panel: opened submenu \"\(label)\" "
                  + "(\(live.count) items)")
     }
 

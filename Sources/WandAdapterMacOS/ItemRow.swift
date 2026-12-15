@@ -571,7 +571,7 @@ final class ItemRow: NSView {
             iconView.addSymbolEffect(.pulse, options: .nonRepeating,
                                       animated: true)
         default:
-            Log.line("tome-panel: unknown icon-anim \"\(iconAnim)\" "
+            log.line("tome-panel: unknown icon-anim \"\(iconAnim)\" "
                      + "(supported: bounce, pulse) — skipped")
         }
     }

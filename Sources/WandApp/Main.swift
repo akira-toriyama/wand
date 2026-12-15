@@ -107,12 +107,6 @@ enum WandApp {
     static func main() {
         let argv = Array(CommandLine.arguments.dropFirst())
 
-        // Debug logging is triggered by the WAND_DEBUG env var (set by
-        // run.sh), NOT a CLI flag — run.sh and a brew/raw launch start the
-        // same artifact, so the signal is injected at launch time. A normal
-        // launch sets nothing and stays quiet; `--debug` on argv now exits 2.
-        debugMode = ProcessInfo.processInfo.environment["WAND_DEBUG"] != nil
-
         // Bare `wand` = server mode (the LSUIElement launch path). Every
         // other invocation is a yabai-style `wand <domain> --<verb>` control
         // command. The domain noun is peeled here; CLIKit then tokenizes the
