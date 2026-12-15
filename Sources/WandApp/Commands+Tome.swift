@@ -72,9 +72,7 @@ extension WandApp {
     private static func postToDaemon(_ cmd: String,
                                      userInfo: [String: Any]? = nil) -> CLIKit.Outcome {
         guard isServerRunning() else {
-            return .fail(CLIKit.ExitCode.daemonNotRunning,
-                         "wand: no daemon running — start it with `wand` "
-                         + "(or `WAND_DEBUG=1 wand`) first")
+            return .fail(CLIKit.ExitCode.daemonNotRunning, noDaemonMessage)
         }
         DistributedNotificationCenter.default().postNotificationName(
             .init(controlNotificationName),
@@ -84,6 +82,11 @@ extension WandApp {
         )
         return .ok()
     }
+
+    /// What every verb that needs a running daemon says without one (exit
+    /// 3): `daemon --reload` / `--quit` / `--show` and `tome --open`.
+    static let noDaemonMessage =
+        "wand: no daemon running — start it with `wand` (or `WAND_DEBUG=1 wand`) first"
 
     /// `path` with `~` expanded and made absolute against the current
     /// directory.

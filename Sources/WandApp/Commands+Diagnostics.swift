@@ -214,9 +214,7 @@ extension WandApp {
     @MainActor
     static func daemonShow(_: CLIKit.Invocation) -> CLIKit.Outcome {
         guard isServerRunning() else {
-            return .fail(CLIKit.ExitCode.daemonNotRunning,
-                         "wand: `daemon --show` needs a running daemon (it reads the "
-                         + "status file the daemon maintains). Start one with `wand` first.")
+            return .fail(CLIKit.ExitCode.daemonNotRunning, noDaemonMessage)
         }
         guard let status = try? String(contentsOfFile: statusPath, encoding: .utf8) else {
             return .ok("wand: running (status file not written yet)")
