@@ -4,49 +4,50 @@
 import AppKit
 import Foundation
 import CLIKit
-import ConfigSchema
 import WandCore
 import WandAdapterMacOS
 
 extension WandApp {
 
-    /// `cast --test PATTERN [bundle-id]`: resolve which rule a pattern would
+    /// `cast --test PATTERN [APP]`: resolve which rule a pattern would
     /// fire. With a bundle id, report the single firing rule (honouring
     /// app filters + excludes); without one, list every rule that uses
-    /// the pattern. Reads config; touches no event tap.
-    static func runTest(pattern: String, bundleID: String?) -> Never {
-        guard !pattern.isEmpty else {
-            FileHandle.standardError.write(Data(
-                "usage: wand --test PATTERN [bundle-id]\n".utf8))
-            exit(2)
+    /// the pattern. Reads config; touches no event tap. A PATTERN the
+    /// recogniser can never produce (outside `L U R D`, or a direction
+    /// twice in a row) is a usage error, with the same reason config
+    /// gives when it drops such a rule.
+    @MainActor
+    static func castTest(_ inv: CLIKit.Invocation) -> CLIKit.Outcome {
+        let values = inv.values("--test")              // PATTERN [APP]
+        let pattern = values.first ?? ""
+        let bundleID = values.count > 1 ? values[1] : nil
+        if let issue = Recognition.patternIssue(pattern) {
+            return .fail(CLIKit.ExitCode.usage,
+                         "wand: `wand cast --test` PATTERN '\(pattern)': \(issue). "
+                         + "See `wand cast --help`.")
         }
         let cfg = WandConfig.load()
         if let bid = bundleID {
             if Matcher.isExcluded(bundleID: bid, by: cfg.excludeApps) {
-                print("\(pattern) on \(bid) → app excluded, nothing fires")
-            } else if let rule = Matcher.match(
+                return .ok("\(pattern) on \(bid) → app excluded, nothing fires")
+            }
+            if let rule = Matcher.match(
                 pattern: pattern,
                 target: Target(pid: 0, bundleID: bid, title: "",
                                frame: .zero, windowID: 0),
                 rules: cfg.rules) {
-                print("\(pattern) on \(bid) → \"\(rule.name)\"  "
-                      + "[\(actionDescription(rule.action))]")
-            } else {
-                print("\(pattern) on \(bid) → no matching rule")
+                return .ok("\(pattern) on \(bid) → \"\(rule.name)\"  "
+                           + "[\(actionDescription(rule.action))]")
             }
-        } else {
-            let matches = cfg.rules.filter { $0.pattern == pattern }
-            if matches.isEmpty {
-                print("no rule has pattern \"\(pattern)\"")
-            } else {
-                print("pattern \"\(pattern)\" is used by:")
-                for r in matches {
-                    print("  \"\(r.name)\"  apps=\(r.apps)  "
-                          + "[\(actionDescription(r.action))]")
-                }
-            }
+            return .ok("\(pattern) on \(bid) → no matching rule")
         }
-        exit(0)
+        let matches = cfg.rules.filter { $0.pattern == pattern }
+        guard !matches.isEmpty else { return .ok("no rule has pattern \"\(pattern)\"") }
+        var lines = ["pattern \"\(pattern)\" is used by:"]
+        for r in matches {
+            lines.append("  \"\(r.name)\"  apps=\(r.apps)  [\(actionDescription(r.action))]")
+        }
+        return .ok(lines.joined(separator: "\n"))
     }
 
     private static func actionDescription(_ action: Action) -> String {
@@ -79,19 +80,19 @@ extension WandApp {
         return CastHint(shape: arrows(pattern), rows: Array(rows))
     }
 
-    /// Interactive recorder. Installs an event tap in "recording"
-    /// mode (no actions fire, every stroke including too-short ones
-    /// is delivered to the print handler), refuses if the daemon
-    /// is already running (would fight over the tap). Ctrl-C to
-    /// exit.
+    /// `cast --record`: interactive recorder. Installs an event tap in
+    /// "recording" mode (no actions fire, every stroke including
+    /// too-short ones is delivered to the print handler), refuses if the
+    /// daemon is already running (would fight over the tap). Runs until
+    /// Ctrl-C.
     @MainActor
-    static func runRecord() -> Never {
+    static func castRecord(_: CLIKit.Invocation) -> CLIKit.Outcome {
         if isServerRunning() {
-            FileHandle.standardError.write(Data((
-                "wand: daemon is running — `wand daemon --quit` first, "
-                + "then `wand cast --record`\n"
-            ).utf8))
-            exit(3)
+            // Exit 3 is the family's daemon precondition; wand's help
+            // lists this second use of it.
+            return .fail(CLIKit.ExitCode.daemonNotRunning,
+                         "wand: a daemon is running — `wand daemon --quit` first, "
+                         + "then `wand cast --record`")
         }
 
         let cfg = WandConfig.load()
@@ -141,6 +142,6 @@ extension WandApp {
             + "minStrokePx=\(cfg.recognition.minStrokePx)). Ctrl-C to exit.\n"
         ).utf8))
         app.run()
-        exit(0)
+        return .code(CLIKit.ExitCode.ok)
     }
 }

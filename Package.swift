@@ -99,8 +99,13 @@ let package = Package(
         // Floor 9.1.0: the first tag with `FileWatch` (sill#244), which
         // replaces wand's own ConfigWatcher; `LogKit` (shipped in 8.9.0)
         // replaces wand's own `Log`.
+        // Floor 10.1.0 — the CLIKit major (10.0.0, sill#246): one `Grammar`
+        // table drives resolve, dispatch, help and the exit; the v9
+        // tokenizer API (`parse` / `Spec` / `die`) wand called is gone.
+        // 10.1.0 only adds ThemeKit's overlay window shape, which wand does
+        // not use; it is the current minor, so the next bump starts there.
         .package(url: "https://github.com/akira-toriyama/sill.git",
-                 .upToNextMinor(from: "9.1.0")),
+                 .upToNextMinor(from: "10.1.0")),
         // swift-toml-edit — the family's ONE TOML implementation (Sill-1).
         // Provides the `Toml` module WandCore reads config with
         // (`Toml.parseFlat`, whose `Document{tables,arrays}` matches wand's
@@ -144,10 +149,11 @@ let package = Package(
             dependencies: [
                 "WandCore",
                 "WandAdapterMacOS",
-                // CLIKit — the family's shared yabai-style argv tokenizer
-                // (Phase 3). WandApp's CLI dispatch declares each domain's
-                // verb arity and CLIKit consumes values (incl. negative
-                // --at coords) without the --verb=value form.
+                // CLIKit — the family's one command-line grammar. WandApp
+                // declares `wand <domain> --<verb>` once (`WandApp.grammar`)
+                // and CLIKit derives resolve, help, usage errors and the
+                // exit from it (values taken verbatim, incl. negative --at
+                // coords).
                 .product(name: "CLIKit", package: "sill"),
                 // ConfigSchema: shared schema engine. `config --validate`
                 // surfaces ValidationError from WandConfig.validate (t-0029).
@@ -177,5 +183,13 @@ let package = Package(
         .testTarget(
             name: "WandAdapterMacOSTests",
             dependencies: ["WandAdapterMacOS", "WandCore"]),
+        // The command line: `WandApp.grammar` resolved and dispatched the
+        // way `main` does, minus the exit. `@testable import` of the
+        // executable target is why `@main enum WandApp` is not a
+        // top-level main.swift.
+        .testTarget(
+            name: "WandAppTests",
+            dependencies: ["WandApp", "WandCore",
+                           .product(name: "CLIKit", package: "sill")]),
     ]
 )

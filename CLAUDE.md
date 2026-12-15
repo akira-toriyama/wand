@@ -349,9 +349,10 @@ config.toml.
   [Sources/WandCore/Config.swift](Sources/WandCore/Config.swift)
   `parseAction`, a dispatch branch in
   [Sources/WandAdapterMacOS/Dispatch.swift](Sources/WandAdapterMacOS/Dispatch.swift),
-  and a string in `Main.swift` `actionDescription` (status/log
-  formatter). The compiler's exhaustive-switch error flags any
-  forgotten site.
+  and a string in `actionDescription`
+  ([Sources/WandApp/Commands+Cast.swift](Sources/WandApp/Commands+Cast.swift),
+  the `cast --test` formatter). The compiler's exhaustive-switch
+  error flags any forgotten site.
 
 ### Recognition algorithm
 
@@ -441,9 +442,10 @@ The workflow:
    capture+recognition half without side effects. (Refuses if the
    daemon is already running — they'd fight over the tap.)
 6. **Check config** with `wand config --validate` (exit 0 + rule count +
-   warning count; 1 on a schema violation; 2 if unparseable). Parser
-   warnings (clamps / collisions / typos) mirror to stderr in addition to
-   `/tmp/wand.log` so the user sees them without tailing the log.
+   warning count; 1 when config.toml is unparseable, breaks the schema
+   or has no `[failsafe]` block). Every parser warning (clamp / drop /
+   typo) prints on stderr as a `wand: …` line as well as going to
+   `/tmp/wand.log`, so the user sees them without tailing the log.
 
 **Known external interference to suspect first:** virtual-HID
 remappers (Karabiner-Elements, Logitech Options, some KVMs) can
@@ -479,32 +481,50 @@ stray instances before relaunching.
 ### CLI surface
 
 - **Domain-verb surface (yabai-style).** wand is invoked
-  `wand <domain> --<verb> [VALUE …]`; bare `wand` is server mode.
-  The verb list, per-verb semantics, and exit codes are written once,
-  in `printHelp()` ([Sources/WandApp/Main.swift](Sources/WandApp/Main.swift)).
-  README's CLI section and docs/architecture.md point at
-  `wand --help` rather than copying it — keep it that way. Breaking
-  changes to the verb surface are OK (rename + update `--help` /
-  README in the same PR — no third-party tooling depends on it).
-  Verbose logging is the `WAND_DEBUG` env var, not a flag — there is
-  no `--debug` (passing it exits `2`).
-- **Loud-reject policy (PR #98 set the baseline)**: an unknown
-  domain, an unknown flag, a bad arity, zero verbs for a domain, or
-  two incompatible verbs all exit `2` — no silent fallback, no
-  silent drop. `CLIKit` (sill) owns tokenization: each domain
-  declares a `CLIKit.Spec(arity:)` (so `--at -100 50` negatives are
-  consumed as values) and `parseOrDie` maps any parse error to exit
-  `2`; `requireOneVerb` enforces exactly one verb per domain, and an
-  unknown domain exits via `CLIKit.die`. To add a verb, register it
-  in two places in [Main.swift](Sources/WandApp/Main.swift): the
-  domain's `CLIKit.Spec(arity:)` (pick `.flag` / `.value` /
-  `.values(n)` / `.requiredThenOptional(n)`) and the domain's
-  `requireOneVerb` list.
-- **`wand config --doctor`** reports Accessibility (`AXTarget.isTrusted()`),
-  config, daemon liveness, and a live tap probe
-  (`MacOSMouseSource.canInstallTap()` — a listen-only tap created and
-  torn down). Exit 1 if AX/tap fail. **`wand cast --test PATTERN [bundle-id]`**
-  dry-runs `Matcher` against config (no event tap touched).
+  `wand <domain> --<verb> [--<modifier> VALUE …]`; bare `wand` is
+  server mode. Breaking changes to the verb surface are OK (no
+  third-party tooling depends on it). Verbose logging is the
+  `WAND_DEBUG` env var, not a flag — there is no `--debug` (passing it
+  exits `2`).
+- **The grammar is one table: `WandApp.grammar`**
+  ([Sources/WandApp/Main.swift](Sources/WandApp/Main.swift)), a sill
+  `CLIKit.Grammar`. CLIKit derives everything else from it — how argv
+  resolves, which handler runs, `--help` (whole and per domain),
+  `--version`, every usage error (exit `2`, one `wand: …` line ending
+  in the help that answers it) and the EXIT CODES table. The rules
+  (one verb per domain, a modifier only on the verbs that list it,
+  `requires`, arity, negative numbers as values, did-you-mean) are
+  sill's: `Sources/CLIKit/CLIKit.swift` and the adoption guide
+  [`docs/clikit.md`](https://github.com/akira-toriyama/sill/blob/main/docs/clikit.md).
+  wand keeps the vocabulary, the summaries, what a value MEANS
+  (`--at` must be two finite numbers, `cast --test`'s PATTERN must be
+  one the recogniser can produce — both exit `2`) and each handler.
+  **To add a verb or a flag, add it to the grammar** and to the route
+  table in `CLITests` — never an `if argv.contains(...)`, never a
+  hand-written help line. README and docs/architecture.md point at
+  `wand --help` rather than copying it — keep it that way.
+- **Exit codes are the family floor**: `0` ok, `1` the command failed
+  (an invalid config, a failed `--doctor` check, an unusable items
+  file, `--resign` could not sign), `2` usage, `3` no daemon running —
+  and, wand's one extra use, `cast --record` while one *is* (tap
+  conflict). The help's EXIT CODES table says the same.
+- **Single `exit()` site: `CLIKit.finish`.** Handlers return a
+  `CLIKit.Outcome` (`.ok(text)` / `.fail(code, "wand: …")` /
+  `.code(n)` when the handler already printed); `main` calls
+  `CLIKit.dispatch` and hands the outcome to `CLIKit.finish`.
+  `CLITests` (WandAppTests) dispatches argv without exiting. The two
+  `exit()` calls in `runServer` are intentional (a missing
+  `[failsafe]` block refuses startup with `1`; the app loop's end) —
+  do NOT scatter `exit()` across handlers.
+- **`wand config --doctor`** is sill CLIKit's `DoctorReport` (the
+  family's one layout and `--json` shape): `✓` / `✗` verdicts for
+  Accessibility (`AXTarget.isTrusted()`), Config (the same decision as
+  `config --validate`), the cast event tap and, with `[tome].enabled`,
+  the tome tap (`canInstallTap()` — a listen-only tap created and torn
+  down), `·` facts for the daemon, tuning and rules. Exit 1 when a
+  verdict fails.
+  **`wand cast --test PATTERN [APP]`** dry-runs `Matcher` against
+  config (no event tap touched).
 - **`daemon --reload` / `daemon --quit` / `tome --open` talk to the
   running daemon over Distributed Notification Center**
   (`com.wand.app.control`,
@@ -513,10 +533,13 @@ stray instances before relaunching.
   Don't invent a different IPC. `tome --open` posts the `show-menu`
   DNC object (a wire constant, not a CLI flag) carrying
   `items`/`x`/`y`/`selection`/`title`. They exit `3` if no daemon is
-  running; `cast --record` exits `3` if one *is* (tap conflict).
-  `daemon --resign` re-signs the installed bundle with the persistent
-  identity and restarts the daemon — a one-shot recovery after
-  `brew install` / upgrade drops the TCC grant.
+  running. `tome --open` reads and checks the items file first (exit
+  `1` when it is unreadable or yields no rows), so a bad file is
+  reported by the CLI, not dropped silently by the daemon.
+  `daemon --resign` needs no running daemon: it re-signs the installed
+  bundle with the persistent identity and (re)starts the daemon — a
+  one-shot recovery after `brew install` / upgrade drops the TCC
+  grant.
 - **`daemon --show` is one-way the other direction**: DNC can't reply,
   so the daemon rewrites a small status file (`statusPath` =
   `/tmp/wand.status`) on start / reload / each recognised cast,

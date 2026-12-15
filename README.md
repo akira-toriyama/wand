@@ -367,17 +367,18 @@ intensity = "wild"      # subtle | normal | bold | wild
 
 ## CLI
 
-yabai-style `wand <domain> --<verb> [VALUE …]`. Four domains —
-**daemon** (lifecycle), **cast** (stroke recognition), **tome** (menu
-rows), **config** (settings). Bare `wand` runs the agent.
-`wand --help` is the authoritative reference for every verb, its
-arguments, and its exit codes; the block below is the short form.
+yabai-style `wand <domain> --<verb> [--<modifier> VALUE …]`. Four
+domains — **daemon** (lifecycle), **cast** (stroke recognition),
+**tome** (menu rows), **config** (settings). Bare `wand` runs the
+agent. `wand --help` (or `wand <domain> --help`) is the authoritative
+reference for every verb, its arguments, and the exit codes; the block
+below is the short form.
 
 ```sh
 wand                    # run as agent (CGEventTap loop)
 WAND_DEBUG=1 wand       # verbose log to /tmp/wand.log + stderr
 
-# daemon — lifecycle (need a running daemon; exit 3 if none)
+# daemon — lifecycle (--reload / --show / --quit need a running daemon)
 wand daemon --reload    # re-read config.toml (also automatic on save)
 wand daemon --show      # rule count, trigger, last gesture, counters
 wand daemon --quit      # terminate the running daemon
@@ -385,32 +386,36 @@ wand daemon --resign    # re-sign the installed Wand.app + restart
                         #   (run once after `brew install` / upgrade)
 
 # cast — stroke recognition
-wand cast --test DR [app]   # dry-run: which rule fires for a pattern
+wand cast --test DR [APP]   # dry-run: which rule fires for a pattern
 wand cast --record          # interactive recorder → paste-ready [[cast.cursor.rule]]
 
 # tome — external trigger
-wand tome --open --items <PATH> --at <X> <Y> [--selection <TEXT>] [--title <TEXT>]
-                        #   pop the tome at <X> <Y> (Cocoa coords, Y-up;
-                        #   --at accepts negative coords). --selection →
-                        #   $WAND_SELECTION for shell items; --title
-                        #   overrides $WAND_TARGET_TITLE.
-wand tome --validate --items <PATH>   # validate a standalone items file
+wand tome --open --items PATH --at X Y [--selection TEXT] [--title TEXT]
+                        #   pop the tome at X Y (Cocoa coords, Y-up;
+                        #   negatives OK). --selection → $WAND_SELECTION
+                        #   for shell items; --title overrides
+                        #   $WAND_TARGET_TITLE.
+wand tome --validate --items PATH   # check a standalone items file
 
 # config — settings
-wand config --validate  # schema-validate config.toml; exit 0 (valid) / 1 (schema violation) / 2 (unparseable)
-wand config --doctor    # health check: Accessibility, config, daemon, tap
+wand config --validate  # check config.toml; print every warning
+wand config --doctor    # health report (--json for JSON)
 wand config --emit-schema   # print the config.toml JSON Schema (Draft-07)
 
 wand --help, -h
+wand --version, -V
 ```
 
-Each domain takes exactly **one** verb; anything else (two verbs, a
-flag outside its domain, an unknown flag) exits `2` with a
-`did you mean …?` hint. The daemon **auto-reloads `config.toml` on
-save**; `daemon --reload` is the manual trigger. The few settings
-that need a restart instead are called out in their own
-[`config.toml`](config.toml) comments and show up in
-`wand daemon --show` as a `pending-restart:` line.
+Exit codes: `0` success, `1` the command failed (an invalid config, a
+failed `--doctor` check, an unusable items file), `2` usage error, `3`
+no daemon running (or, for `cast --record`, one that is). Each domain
+takes exactly **one** verb; anything else (two verbs, a flag the verb
+doesn't take, an unknown flag) exits `2` with one line naming the
+problem, a `did you mean …?` hint where one fits, and the help to read.
+The daemon **auto-reloads `config.toml` on save**; `daemon --reload` is
+the manual trigger. The few settings that need a restart instead are
+called out in their own [`config.toml`](config.toml) comments and show
+up in `wand daemon --show` as a `pending-restart:` line.
 
 ## Troubleshooting
 
@@ -423,7 +428,7 @@ ways out:
   `+` the binary if missing). Re-launch.
 - **Sticky**: `wand daemon --resign` re-signs the installed
   `Wand.app` with the persistent identity and restarts the daemon,
-  so the grant survives the next upgrade. It exits `3` when that
+  so the grant survives the next upgrade. It exits `1` when that
   identity doesn't exist yet — see
   [packaging/homebrew/](packaging/homebrew/) for creating it.
 

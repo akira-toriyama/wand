@@ -117,25 +117,28 @@ to honour the convention.
 ## CLI surface
 
 Four domains, each taking exactly one verb (`wand <domain> --<verb>`);
-bare `wand` runs the agent. The verb list, arguments, and exit codes
-are written once, in `printHelp()`
-([`Sources/WandApp/Main.swift`](../Sources/WandApp/Main.swift)) —
+bare `wand` runs the agent. The verbs, their modifiers and the exit
+codes are declared once, in the `WandApp.grammar` table (a sill
+`CLIKit.Grammar` in
+[`Sources/WandApp/Main.swift`](../Sources/WandApp/Main.swift)) —
 run `wand --help`; this file only records the design behind it.
 
 Verbs come in three modes. **Server** (bare `wand`) owns the
-CGEventTap. **Client** verbs (`daemon --reload` / `--show` / `--quit`
-/ `--resign`, `tome --open`) talk to the running daemon via
+CGEventTap. **Client** verbs (`daemon --reload` / `--show` / `--quit`,
+`tome --open`) talk to the running daemon via
 `DistributedNotificationCenter` (notification name
 `com.wand.app.control` — deliberately distinct from the bundle id
 so the bundle id can change without breaking clients) and exit 3 if
 none is running; `daemon --show` reads the status file the daemon
 rewrites (`/tmp/wand.status`) because DNC cannot reply.
-**Standalone** verbs (`config --*`, `cast --test`, `tome --validate`)
-touch neither; `cast --record` is standalone but refuses with exit 3
-if a daemon *is* running, because both would fight over the same
-CGEventTap. Tokenizing is delegated to `CLIKit` (sill);
-`requireOneVerb` enforces the one-verb-per-domain mutex, and every
-parse error exits 2 — no silent fallback.
+**Standalone** verbs (`config --*`, `cast --test`, `tome --validate`,
+`daemon --resign`) touch neither — `--resign` re-signs the bundle and
+(re)starts the daemon through launchd, running or not; `cast --record`
+is standalone but refuses with exit 3 if a daemon *is* running,
+because both would fight over the same CGEventTap. Resolving argv is
+sill CLIKit's: one verb per domain, a modifier only on the verbs that
+list it, and every usage error exits 2 with one line — no silent
+fallback.
 
 ## Tome panel
 
