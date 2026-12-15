@@ -60,7 +60,7 @@ public enum TomePanel {
                                 onSelect: @escaping (TomeItem, Target) -> Void) {
         current?.dismiss()
         guard !items.isEmpty else {
-            Log.line("tome-panel: no items for \(target.bundleID) — "
+            log.line("tome-panel: no items for \(target.bundleID) — "
                      + "panel suppressed")
             return
         }
@@ -73,7 +73,7 @@ public enum TomePanel {
         let built = PanelTree.applyHidden(PanelTree.build(from: items),
                                            path: "", hidden: hiddenOverride)
         guard !built.isEmpty else {
-            Log.line("tome-panel: all items session-deleted for "
+            log.line("tome-panel: all items session-deleted for "
                      + "\(target.bundleID) — panel suppressed")
             return
         }

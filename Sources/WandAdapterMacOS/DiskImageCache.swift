@@ -120,7 +120,7 @@ final class DiskImageCache {
                 self.memCache[key] = img
             } else if !self.loggedFailures.contains(key) {
                 self.loggedFailures.insert(key)
-                Log.line("\(self.family.label): fetch failed for \"\(key)\""
+                log.line("\(self.family.label): fetch failed for \"\(key)\""
                          + " — \(self.family.failureNote)")
             }
             for cb in self.inFlight.removeValue(forKey: key) ?? [] { cb(img) }

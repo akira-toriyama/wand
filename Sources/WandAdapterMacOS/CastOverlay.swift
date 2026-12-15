@@ -118,7 +118,7 @@ public final class CastOverlay {
     }
 
     /// Apply a config change live — drives `[cast.overlay]` hot-reload
-    /// from `ConfigWatcher`. Every overlay field is reflected without a
+    /// from the config watcher. Every overlay field is reflected without a
     /// daemon restart, including `blur-enabled` (the blur subview is
     /// added or removed in place via `TrailView.setBlurEnabled`). The
     /// only restart-required overlay transition is `enabled = false → true`

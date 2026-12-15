@@ -89,7 +89,7 @@ extension WandConfig {
                 overridden.append("straighten-on-turn")
             }
             if !overridden.isEmpty {
-                Log.line("config: [cast.overlay.trail]."
+                ConfigWarnings.warn("[cast.overlay.trail]."
                     + "\(overridden.joined(separator: " / "))"
                     + " is ignored under [cast].theme = \"chomp\""
                     + " — chomp is a special theme that locks the"
@@ -108,7 +108,7 @@ extension WandConfig {
                 chompTable, key: "size",
                 section: "cast.chomp", default: .m)
             if sizeForCheck != ChompSpec.default.size {
-                Log.line("config: [cast.chomp].size = "
+                ConfigWarnings.warn("[cast.chomp].size = "
                     + "\"\(sizeForCheck.rawValue)\" is set but"
                     + " [cast].theme = \"\(theme)\" — this"
                     + " knob only applies when [cast].theme ="
@@ -227,24 +227,24 @@ extension WandConfig {
                 + (row.string("name").isEmpty
                    ? "" : " \(row.string("name"))")
             if row["focused-fallback"] != nil {
-                Log.line("config: dropped \(label) — the "
-                         + "`focused-fallback` flag has been removed."
-                         + " Move this row to `[[cast.focused.rule]]`"
-                         + " (the dedicated namespace for"
-                         + " frontmost-app fallback rules) and delete"
-                         + " the `focused-fallback` line.")
+                ConfigWarnings.warn("dropped \(label) — the "
+                                    + "`focused-fallback` flag has been removed."
+                                    + " Move this row to `[[cast.focused.rule]]`"
+                                    + " (the dedicated namespace for"
+                                    + " frontmost-app fallback rules) and delete"
+                                    + " the `focused-fallback` line.")
                 return nil
             }
             let pattern = row.string("pattern")
             if let issue = Recognition.patternIssue(pattern) {
-                Log.line("config: dropped \(label) — \(issue)")
+                ConfigWarnings.warn("dropped \(label) — \(issue)")
                 return nil
             }
             guard let action = parseAction(row) else {
-                Log.line("config: dropped \(label) — invalid or missing "
-                         + "action (need action-type + matching "
-                         + "action-keys / action-verb / action-cmd / "
-                         + "action-url)")
+                ConfigWarnings.warn("dropped \(label) — invalid or missing "
+                                    + "action (need action-type + matching "
+                                    + "action-keys / action-verb / action-cmd / "
+                                    + "action-url)")
                 return nil
             }
             let name = row.string("name")
@@ -259,12 +259,12 @@ extension WandConfig {
             // daemon log so the trade-off is visible.
             if context == .focused, resolvedApps.contains("*") {
                 let nameForLog = name.isEmpty ? pattern : name
-                Log.line("config: cast.focused.rule \"\(nameForLog)\" "
-                         + "has `apps = [\"*\"]` — this rule will "
-                         + "dispatch to whichever app happens to be "
-                         + "frontmost on a non-AX surface. Tighten "
-                         + "`apps` to specific bundle ids for "
-                         + "predictable targeting.")
+                ConfigWarnings.warn("cast.focused.rule \"\(nameForLog)\" "
+                                    + "has `apps = [\"*\"]` — this rule will "
+                                    + "dispatch to whichever app happens to be "
+                                    + "frontmost on a non-AX surface. Tighten "
+                                    + "`apps` to specific bundle ids for "
+                                    + "predictable targeting.")
             }
             return Rule(name: name.isEmpty ? pattern : name,
                         pattern: pattern,
@@ -285,15 +285,15 @@ extension WandConfig {
     private static func warnLegacyCastRule(_ doc: TOMLDocument) {
         guard let rows = doc.arrays["cast.rule"], !rows.isEmpty
         else { return }
-        Log.line("config: [[cast.rule]] is no longer supported "
-                 + "(\(rows.count) row(s) dropped). Rename each row "
-                 + "to either `[[cast.cursor.rule]]` (default cursor-"
-                 + "anchored target) or `[[cast.focused.rule]]` "
-                 + "(frontmost-app fallback on Desktop / Dock / menu "
-                 + "bar — the former `focused-fallback = true` "
-                 + "opt-in). The `focused-fallback` field itself is "
-                 + "removed; activation context is the section "
-                 + "header now.")
+        ConfigWarnings.warn("[[cast.rule]] is no longer supported "
+                            + "(\(rows.count) row(s) dropped). Rename each row "
+                            + "to either `[[cast.cursor.rule]]` (default cursor-"
+                            + "anchored target) or `[[cast.focused.rule]]` "
+                            + "(frontmost-app fallback on Desktop / Dock / menu "
+                            + "bar — the former `focused-fallback = true` "
+                            + "opt-in). The `focused-fallback` field itself is "
+                            + "removed; activation context is the section "
+                            + "header now.")
     }
 
     /// `[cast]` … `[cast.fire.decal]` — the order `configSpec` emits them.

@@ -33,7 +33,7 @@ any single layer; combine them so one failure mode can't cascade.
    still flows to the underlying app, so modals / cancels keep
    working). The release sequence is **idempotent**: releasing an
    un-held button is a no-op, so the firehose of normal Esc
-   presses is harmless. Only logs `Log.line` when it *actually*
+   presses is harmless. Only logs `log.line` when it *actually*
    released something, so an empty log = healthy. SHIPPED.
 3. **CLI escape hatch** — `wand --release-all` over the existing
    DNC channel. Works from a second shell / ssh / a keyboard

@@ -171,7 +171,7 @@ public final class MacOSMouseSource: MouseSource, @unchecked Sendable {
             callback: cb,
             userInfo: userInfo
         ) else {
-            Log.line("event-tap: tapCreate failed — is Accessibility "
+            log.line("event-tap: tapCreate failed — is Accessibility "
                      + "granted? (wand needs the AX entitlement to "
                      + "tap the session event stream)")
             return
@@ -183,7 +183,7 @@ public final class MacOSMouseSource: MouseSource, @unchecked Sendable {
         self.runLoopSource = src
         CGEvent.tapEnable(tap: tap, enable: true)
 
-        Log.line("event-tap: installed (button=\(trigger.button.rawValue)"
+        log.line("event-tap: installed (button=\(trigger.button.rawValue)"
                  + ", mods=\(trigger.modifiers.map(\.rawValue).sorted())"
                  + ", minStrokePx=\(minStrokePx))")
     }
@@ -196,7 +196,7 @@ public final class MacOSMouseSource: MouseSource, @unchecked Sendable {
         tap = nil
         runLoopSource = nil
         handler = nil
-        Log.line("event-tap: stop")
+        log.line("event-tap: stop")
     }
 
     /// Hot-apply the four `[cast.recognition]` timing knobs without
@@ -215,7 +215,7 @@ public final class MacOSMouseSource: MouseSource, @unchecked Sendable {
     /// mid-drag is small; correctness wins here.
     public func updateConfig(_ cfg: WandConfig) {
         if capturing {
-            Log.line("event-tap: [recognition] config swapped mid-stroke "
+            log.line("event-tap: [recognition] config swapped mid-stroke "
                      + "— cancelling the in-progress gesture to keep "
                      + "recognition state consistent")
             forceStrokeEnd()
@@ -248,11 +248,11 @@ public final class MacOSMouseSource: MouseSource, @unchecked Sendable {
         // documented recovery is to simply flip it back on.
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
-            // Promoted to Log.line: a flapping tap is a real symptom
+            // Promoted to log.line: a flapping tap is a real symptom
             // (system load, handler too slow) the user should be able
             // to see without WAND_DEBUG. Repeated firings are still
             // single lines — readable, not a flood.
-            Log.line("event-tap: re-enabled after disable "
+            log.line("event-tap: re-enabled after disable "
                      + "(\(type.rawValue))")
             // Defensive cleanup: any in-progress stroke was orphaned
             // while the tap was off — we won't have seen the real
@@ -264,7 +264,7 @@ public final class MacOSMouseSource: MouseSource, @unchecked Sendable {
             // where the drag visualization depends on `.mouseMoved`
             // landing in the app's event queue). See `forceStrokeEnd`.
             if capturing {
-                Log.line("event-tap: in-progress stroke aborted by "
+                log.line("event-tap: in-progress stroke aborted by "
                          + "tap-disable — clearing capturing state")
                 forceStrokeEnd()
             }
@@ -358,22 +358,22 @@ public final class MacOSMouseSource: MouseSource, @unchecked Sendable {
         samples.append(Sample(p: Self.flipY(cg), t: 0))
         emitTrailSample(cg)
 
-        // `Log.line` (not debug) so the gold-standard trace survives in
+        // `log.line` (not debug) so the gold-standard trace survives in
         // production logs — without this the user-visible failure modes
         // ("clicked but no gesture fired") have no log entry at all.
         if let t = currentTarget {
             if t.isFocusedFallback {
-                Log.line("event-tap: down at \(cg) → focused-fallback "
+                log.line("event-tap: down at \(cg) → focused-fallback "
                          + "→ \(t.bundleID) (pid \(t.pid)) — "
                          + "cursor was on a non-AX surface; only "
                          + "[[cast.focused.rule]] rows are eligible "
                          + "to fire")
             } else {
-                Log.line("event-tap: down at \(cg) → \(t.bundleID) "
+                log.line("event-tap: down at \(cg) → \(t.bundleID) "
                          + "(pid \(t.pid), wid \(t.windowID))")
             }
         } else {
-            Log.line("event-tap: down at \(cg) → target=nil "
+            log.line("event-tap: down at \(cg) → target=nil "
                      + "(cursor on Dock / menu bar / desktop / "
                      + "renderer area where AX walk + CG fallback "
                      + "both failed, AND no frontmost app available "
@@ -409,7 +409,7 @@ public final class MacOSMouseSource: MouseSource, @unchecked Sendable {
                     let span = now - reversalTimes[reversalTimes.count - cancelReversals]
                     if cancelWindowMs == 0 || span * 1000 <= Double(cancelWindowMs) {
                         cancelled = true
-                        Log.debug("event-tap: scribble-cancelled at \(pattern) "
+                        log.debug("event-tap: scribble-cancelled at \(pattern) "
                                   + "(\(cancelReversals) reversals in "
                                   + "\(Int(span * 1000))ms)")
                     }
@@ -454,11 +454,11 @@ public final class MacOSMouseSource: MouseSource, @unchecked Sendable {
         if recognised.isEmpty {
             replayClick(at: downPoint)
             let (dx, dy) = captured.span
-            // `Log.line` so the diagnostic ("samples=N, max|dx|=…,
+            // `log.line` so the diagnostic ("samples=N, max|dx|=…,
             // threshold=…") is visible without WAND_DEBUG. This is the
             // single most useful line for "I drew but nothing fired" —
             // the CLAUDE.md runbook reads it as the interpretation map.
-            Log.line("event-tap: no stroke recognised on "
+            log.line("event-tap: no stroke recognised on "
                      + "\(target?.bundleID ?? "<no-target>") (samples="
                      + "\(captured.count), max|dx|=\(Int(dx)), "
                      + "max|dy|=\(Int(dy)), threshold=\(minStrokePx)) "
@@ -472,7 +472,7 @@ public final class MacOSMouseSource: MouseSource, @unchecked Sendable {
         // Scribble-cancelled mid-stroke — abandon it. They moved (so no
         // click replay) and the shape is dead by design, no dispatch.
         if wasCancelled {
-            Log.line("event-tap: \(recognised.patternString) recognised but "
+            log.line("event-tap: \(recognised.patternString) recognised but "
                      + "scribble-cancelled — abandoned")
             if isRecording { deliver(target, captured) }
             return nil
@@ -483,16 +483,16 @@ public final class MacOSMouseSource: MouseSource, @unchecked Sendable {
         // replay (they moved, so it wasn't a click) and no dispatch; the
         // whole sequence is already swallowed, so nothing happens.
         if expired {
-            Log.line("event-tap: \(recognised.patternString) recognised but "
+            log.line("event-tap: \(recognised.patternString) recognised but "
                      + "a segment stalled past \(maxSegmentMs)ms — abandoned")
             if isRecording { deliver(target, captured) }
             return nil
         }
 
-        Log.line("event-tap: up — samples=\(captured.count), "
+        log.line("event-tap: up — samples=\(captured.count), "
                  + "pattern=\(recognised.patternString)")
         if !deliver(target, captured) {
-            Log.line("event-tap: pattern \(recognised.patternString) "
+            log.line("event-tap: pattern \(recognised.patternString) "
                      + "recognised but no AX target was resolved at "
                      + "stroke start — gesture dropped (cursor on Dock, "
                      + "menu bar, or another non-AX surface?)")

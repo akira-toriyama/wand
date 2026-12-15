@@ -99,7 +99,7 @@ public final class Controller: @unchecked Sendable {
         let tomeBit = tome == nil ? "" :
             ", tome=\(config.tome.trigger.button.rawValue)"
             + " (\(config.tome.items.count) item(s))"
-        Log.line("controller: start — \(config.rules.count) rule(s), "
+        log.line("controller: start — \(config.rules.count) rule(s), "
                  + "minStrokePx=\(config.recognition.minStrokePx), "
                  + "trigger=\(config.trigger.button.rawValue)"
                  + tomeBit)
@@ -128,7 +128,7 @@ public final class Controller: @unchecked Sendable {
         let target = event.target
         if Matcher.isExcluded(bundleID: target.bundleID, by: cfg.excludeApps) {
             counterExcluded += 1
-            Log.line("controller: excluded app \(target.bundleID)")
+            log.line("controller: excluded app \(target.bundleID)")
             writeStatus()
             return
         }
@@ -138,7 +138,7 @@ public final class Controller: @unchecked Sendable {
             // Reachable only if EventTap and Controller disagree on
             // recognition — i.e. either threshold drift after reload, or
             // a real bug. Either way it's worth surfacing without WAND_DEBUG.
-            Log.line("controller: EventTap delivered but Recognition "
+            log.line("controller: EventTap delivered but Recognition "
                      + "found 0 directions on \(target.bundleID) "
                      + "(samples=\(event.samples.count), "
                      + "minStrokePx=\(cfg.recognition.minStrokePx)) — ignored")
@@ -146,7 +146,7 @@ public final class Controller: @unchecked Sendable {
         }
         counterRecognised += 1
         let pattern = dirs.patternString
-        Log.line("controller: recognised \(pattern) on \(target.bundleID)")
+        log.line("controller: recognised \(pattern) on \(target.bundleID)")
         let evalShell = shellEvaluator(for: target)
         let rule = Matcher.match(pattern: pattern, target: target,
                                  rules: cfg.rules, evalShell: evalShell)
@@ -158,14 +158,14 @@ public final class Controller: @unchecked Sendable {
                                        bundleID: target.bundleID,
                                        rules: cfg.rules,
                                        isFocusedFallback: target.isFocusedFallback).count
-            Log.line("controller: no rule matched \(pattern) for "
+            log.line("controller: no rule matched \(pattern) for "
                      + "\(target.bundleID) — check `apps` filter in "
                      + "config.toml (\(n) prefix candidate(s))")
             writeStatus()
             return
         }
         counterDispatched += 1
-        Log.line("controller: → rule \"\(rule.name)\"")
+        log.line("controller: → rule \"\(rule.name)\"")
         writeStatus()
         Dispatch.execute(rule.action, on: target)
         // Notify the decal-manager wiring (if any). Button-up point is
@@ -200,7 +200,7 @@ public final class Controller: @unchecked Sendable {
         let visibleItems = Matcher.itemsFor(
             target: event.target, items: cfg.tome.items,
             excludes: cfg.excludeApps, evalShell: evalShell)
-        Log.line("controller: tome fired on \(event.target.bundleID) "
+        log.line("controller: tome fired on \(event.target.bundleID) "
                  + "— \(visibleItems.count)/\(cfg.tome.items.count) item(s) "
                  + "visible")
         record("tome on \(event.target.bundleID) "
@@ -217,7 +217,7 @@ public final class Controller: @unchecked Sendable {
         // act on.
         let selection = AXTarget.selectedText()
         if let sel = selection {
-            Log.line("controller: tome captured $WAND_SELECTION = "
+            log.line("controller: tome captured $WAND_SELECTION = "
                      + "\(sel.count) char(s)")
         }
         let env: [String: String] = selection.map { ["WAND_SELECTION": $0] } ?? [:]
@@ -250,7 +250,7 @@ public final class Controller: @unchecked Sendable {
                                  omittingEmptySubsequences: false)
                           .dropFirst()
                           .joined(separator: "/")
-                Log.line("controller: tome DnD sort saved for "
+                log.line("controller: tome DnD sort saved for "
                          + "\"\(shown)\" "
                          + "(\(order.count) row(s), session-only)")
             },
@@ -263,12 +263,12 @@ public final class Controller: @unchecked Sendable {
                                  omittingEmptySubsequences: false)
                           .dropFirst()
                           .joined(separator: "/")
-                Log.line("controller: tome delete saved for "
+                log.line("controller: tome delete saved for "
                          + "\"\(shown)\" — \(id) (session-only)")
             }
         ) { [weak self] item, target in
             self?.counterTomeDispatched += 1
-            Log.line("controller: → tome entry \"\(item.name)\"")
+            log.line("controller: → tome entry \"\(item.name)\"")
             self?.writeStatus()
             Dispatch.execute(item.action, on: target, extraEnv: env)
         }
@@ -291,19 +291,19 @@ public final class Controller: @unchecked Sendable {
                         title: String? = nil) {
         let cfg = config
         guard let text = try? String(contentsOfFile: itemsPath, encoding: .utf8) else {
-            Log.line("controller: tome --open: items file unreadable "
+            log.line("controller: tome --open: items file unreadable "
                      + "at \(itemsPath) — request dropped")
             return
         }
         let parsed = WandConfig.parseItems(text)
         guard !parsed.items.isEmpty else {
-            Log.line("controller: tome --open: items file at \(itemsPath) "
+            log.line("controller: tome --open: items file at \(itemsPath) "
                      + "yielded 0 items — request dropped")
             return
         }
         guard let app = NSWorkspace.shared.frontmostApplication,
               let bid = app.bundleIdentifier else {
-            Log.line("controller: tome --open: no frontmost app — "
+            log.line("controller: tome --open: no frontmost app — "
                      + "request dropped")
             return
         }
@@ -322,7 +322,7 @@ public final class Controller: @unchecked Sendable {
         let visible = Matcher.itemsFor(target: target, items: parsed.items,
                                         excludes: cfg.excludeApps,
                                         evalShell: evalShell)
-        Log.line("controller: tome --open (external trigger) on "
+        log.line("controller: tome --open (external trigger) on "
                  + "\(bid) at \(cocoaPoint) — "
                  + "\(visible.count)/\(parsed.items.count) item(s) visible"
                  + ", layout=\(parsed.layout.rawValue)"
@@ -354,7 +354,7 @@ public final class Controller: @unchecked Sendable {
             palette: wandTomePalette(cfg.tome.theme)
         ) { [weak self] item, target in
             self?.counterShowMenuDispatched += 1
-            Log.line("controller: → show-menu item \"\(item.name)\"")
+            log.line("controller: → show-menu item \"\(item.name)\"")
             self?.writeStatus()
             Dispatch.execute(item.action, on: target, extraEnv: env)
         }
@@ -414,23 +414,23 @@ public final class Controller: @unchecked Sendable {
             (try? String(contentsOfFile: WandConfig.path, encoding: .utf8)) ?? "")
         let oldRules = config.rules.count, newRules = new.rules.count
         if new.trigger != config.trigger {
-            Log.line("controller: reload — [trigger] changed; full restart "
+            log.line("controller: reload — [trigger] changed; full restart "
                      + "required to apply (the event mask is baked into the "
                      + "running tap at startup)")
         }
         if new.overlay.enabled && !startupConfig.overlay.enabled {
-            Log.line("controller: reload — [overlay].enabled was false at "
+            log.line("controller: reload — [overlay].enabled was false at "
                      + "startup so no overlay window exists; flipping to "
                      + "true now needs a full daemon restart")
         }
         if new.tome.enabled != startupConfig.tome.enabled {
-            Log.line("controller: reload — [tome].enabled toggled "
+            log.line("controller: reload — [tome].enabled toggled "
                      + "(\(startupConfig.tome.enabled) → "
                      + "\(new.tome.enabled)); the tap is installed at "
                      + "startup, restart required to apply")
         }
         if new.tome.trigger != startupConfig.tome.trigger {
-            Log.line("controller: reload — [tome].trigger changed; "
+            log.line("controller: reload — [tome].trigger changed; "
                      + "the event mask is baked into the running tap, "
                      + "restart required to apply")
         }
@@ -439,19 +439,19 @@ public final class Controller: @unchecked Sendable {
         // again (wand#127 acceptance: reload discards the override).
         if !tomeOrder.isEmpty {
             tomeOrder.removeAll()
-            Log.line("controller: reload — tome DnD sort override "
+            log.line("controller: reload — tome DnD sort override "
                      + "discarded (session-only)")
         }
         // Session context-menu deletes die with the config too
         // (wand#128 acceptance: reload restores deleted rows).
         if !tomeHidden.isEmpty {
             tomeHidden.removeAll()
-            Log.line("controller: reload — tome session deletes "
+            log.line("controller: reload — tome session deletes "
                      + "discarded (session-only)")
         }
         config = new
         lastReload = (Date(), cause)
-        Log.line("controller: reload (\(cause)) — "
+        log.line("controller: reload (\(cause)) — "
                  + "\(oldRules) → \(newRules) rule(s)")
         source.updateConfig(new)
         onConfigChanged?(new)
@@ -546,13 +546,13 @@ public final class Controller: @unchecked Sendable {
             // main-isolated, so wrap explicitly. Same workaround
             // facet uses in `installCLIControl`.
             MainActor.assumeIsolated {
-                Log.line("ipc: cmd=\(cmd)")
+                log.line("ipc: cmd=\(cmd)")
                 switch cmd {
                 case "quit":   NSApp.terminate(nil)
                 case "reload": self?.reload(cause: "ipc")
                 case "show-menu":
                     guard let items, let x, let y else {
-                        Log.line("ipc: show-menu missing required keys "
+                        log.line("ipc: show-menu missing required keys "
                                  + "(items, x, y) — dropped")
                         return
                     }
@@ -562,7 +562,7 @@ public final class Controller: @unchecked Sendable {
                         selection: (selection?.isEmpty ?? true) ? nil : selection,
                         title: (title?.isEmpty ?? true) ? nil : title)
                 default:
-                    Log.line("ipc: unknown command \"\(cmd)\" — ignored")
+                    log.line("ipc: unknown command \"\(cmd)\" — ignored")
                 }
             }
         }

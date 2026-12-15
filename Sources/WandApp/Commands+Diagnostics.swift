@@ -109,9 +109,9 @@ extension WandApp {
         exit(0)
     }
 
-    /// `wand config --validate` — parse config.toml, mirror every parser
-    /// warning (clamp / migration / collision / typo) to stderr so the
-    /// user actually sees them (otherwise a happy rule count could hide a
+    /// `wand config --validate` — parse config.toml and print every parser
+    /// warning (clamp / drop / collision / typo) on stderr so the user
+    /// actually sees them (otherwise a happy rule count could hide a
     /// half-dropped config). Warnings still also go to /tmp/wand.log.
     static func runValidateConfig() -> Never {
         // Structural validation first (sill 1.29.0 `Spec.validate` bridge,
@@ -140,10 +140,8 @@ extension WandApp {
             exit(1)
         }
 
-        Log.resetLineCount()
-        mirrorLineToStderr = true
-        let cfg = WandConfig.load()
-        let cfgWarnings = Log.lineCount
+        let (cfg, warnings) = ConfigWarnings.collect { WandConfig.load() }
+        printWarnings(warnings)
         requireFailsafeBlock(cfg)
         let tomeLine = cfg.tome.enabled
             ? ", tome=\(cfg.tome.trigger.button.rawValue) "
@@ -153,7 +151,7 @@ extension WandApp {
             "wand: loaded \(cfg.rules.count) rule(s), "
             + "trigger=\(cfg.trigger.button.rawValue), "
             + "minStrokePx=\(cfg.recognition.minStrokePx)\(tomeLine)"
-            + " — \(cfgWarnings) warning(s)\n"
+            + " — \(warnings.count) warning(s)\n"
         ).utf8))
         exit(0)
     }
@@ -168,16 +166,22 @@ extension WandApp {
             ).utf8))
             exit(2)
         }
-        Log.resetLineCount()
-        mirrorLineToStderr = true
-        let parsed = WandConfig.parseItems(text)
-        let itemsWarnings = Log.lineCount
+        let (parsed, warnings) = ConfigWarnings.collect { WandConfig.parseItems(text) }
+        printWarnings(warnings)
         FileHandle.standardError.write(Data((
             "wand: items file \(path) — "
             + "\(parsed.items.count) item(s), "
             + "layout=\(parsed.layout.rawValue)"
-            + " — \(itemsWarnings) warning(s)\n"
+            + " — \(warnings.count) warning(s)\n"
         ).utf8))
         exit(0)
+    }
+
+    /// One `wand: <warning>` line per collected config warning, on stderr,
+    /// ahead of the validate summary that counts them.
+    private static func printWarnings(_ warnings: [String]) {
+        for w in warnings {
+            FileHandle.standardError.write(Data("wand: \(w)\n".utf8))
+        }
     }
 }

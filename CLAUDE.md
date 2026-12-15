@@ -377,24 +377,27 @@ Constraints:
 
 ### Logging
 
-- **`Log` lives in `WandCore`** so both the Adapter and App
-  modules can call it without crossing layer rules. Two
-  functions: `Log.line` (always on) and `Log.debug` (gated by
-  `debugMode`, set from the `WAND_DEBUG` env var at startup —
-  run.sh sets it; a brew/raw launch leaves it unset and stays
-  quiet. There is no `--debug` flag).
-- **Both write to `/tmp/wand.log`**; `WAND_DEBUG` also mirrors to
-  stderr so foreground users see events live.
-- **`mirrorLineToStderr`** is the `config --validate`-only escape hatch
-  for surfacing `Log.line` (and only `Log.line`, never `Log.debug`)
-  to stderr without flipping `debugMode`. `Log.lineCount` /
-  `Log.resetLineCount()` let the caller turn the warning stream
-  into a tally for the validation summary. Don't reach for these
-  outside `config --validate`; for normal daemon foregrounding, set
-  `WAND_DEBUG=1` instead.
-- **Use `Log.debug` liberally** in EventTap / dispatch hot paths.
-  It costs one bool check when disabled. Skip per-sample logging
-  (mouse-moved fires too often even with the gate).
+- **The logger is sill's `LogKit`**: one process-wide
+  `log = Log(app: "wand")` in
+  [Sources/WandCore/Logging.swift](Sources/WandCore/Logging.swift),
+  so the Adapter and App modules reach it without crossing layer
+  rules. `log.line` always writes `/tmp/wand.log`; `log.debug`
+  only when `WAND_DEBUG` is in the environment at launch (presence
+  is the signal — run.sh sets it; a brew/raw launch leaves it unset
+  and stays quiet. There is no `--debug` flag). With `WAND_DEBUG`
+  set, both levels also mirror to stderr so foreground users see
+  events live. Don't write a second logger or a stderr mirror here —
+  a missing ability goes to sill's LogKit.
+- **Config warnings go through `ConfigWarnings.warn`**
+  ([Sources/WandCore/ConfigWarnings.swift](Sources/WandCore/ConfigWarnings.swift)),
+  never `log.line` directly: each is a `config: …` log line, and
+  `ConfigWarnings.collect { … }` also hands them back to its caller.
+  That is how `config --validate` / `tome --validate` print every
+  clamp / drop / typo on stderr and count them for the summary.
+- **Use `log.debug` liberally** in EventTap / dispatch hot paths.
+  It costs one bool check when disabled (the message is not built).
+  Skip per-sample logging (mouse-moved fires too often even with
+  the gate).
 
 ### Debugging — how Claude Code observes a running daemon
 
@@ -404,10 +407,10 @@ the daemon is built to be debuggable entirely from the terminal.
 The workflow:
 
 1. **Run in the foreground with `WAND_DEBUG=1`** so events stream live:
-   `WAND_DEBUG=1 .build/debug/wand`. This sets `debugMode = true`
-   (enables `Log.debug`) and mirrors every log line to stderr in
-   addition to `/tmp/wand.log`. (run.sh sets `WAND_DEBUG` for the
-   `.app` launch automatically.)
+   `WAND_DEBUG=1 .build/debug/wand`. This enables `log.debug` and
+   mirrors every log line to stderr in addition to
+   `/tmp/wand.log`. (run.sh sets `WAND_DEBUG` for the `.app` launch
+   automatically.)
 2. **Tail the log** from a second shell: `tail -f /tmp/wand.log`.
    This is the single source of observability — there is nothing
    else to inspect.
@@ -520,12 +523,15 @@ stray instances before relaunching.
   and `daemon --show` just reads it (rule count, trigger, last
   gestures, counters, last reload). Don't reach for a request/response
   IPC — the file is enough.
-- **Config auto-reload**: `ConfigWatcher`
-  ([Sources/WandApp/ConfigWatcher.swift](Sources/WandApp/ConfigWatcher.swift))
-  watches `WandConfig.path` with a `DispatchSource` vnode source
-  and calls `controller.reload()` on edit (debounced; re-arms on the
-  atomic-save rename/delete). `daemon --reload` is now just the
-  manual trigger for the same path.
+- **Config auto-reload**: sill's `FileWatcher` (FileWatch), armed in
+  `runServer` ([Sources/WandApp/Commands+Server.swift](Sources/WandApp/Commands+Server.swift))
+  BEFORE the first load, calls `controller.reload(cause: "file-change")`
+  once per save. It follows the path (in-place write, atomic save,
+  delete + re-create), waits for a missing `config.toml` or
+  `~/.config/wand/` without creating either, and a sibling written
+  into the directory (the schema sidecar) is not a change. Its state
+  changes log as `config-watch: …`. `daemon --reload` is the manual
+  trigger for the same `reload`.
 - **Login auto-start**: the Homebrew formula's `service do` block
   (`brew services start wand`) runs the bundle's executable via
   launchd; `keep_alive` is safe because an un-granted start doesn't
@@ -567,7 +573,8 @@ module → target wiring is canonical in [Package.swift](Package.swift).
 - **[sill](https://github.com/akira-toriyama/sill)** — shared theming / CLI
   foundation. Design → [`docs/DESIGN.md`](https://github.com/akira-toriyama/sill/blob/main/docs/DESIGN.md).
   wand uses: `Palette` / `Effects` (line-pets, border) / `CLIKit` (CLI
-  tokenizer) / `ConfigSchema` (taplo schema).
+  tokenizer) / `ConfigSchema` (taplo schema) / `LogKit` (the logger) /
+  `FileWatch` (config hot reload).
 - **[swift-toml-edit](https://github.com/akira-toriyama/swift-toml-edit)** —
   the family's only TOML implementation (`Toml` module, a Swift port of
   toml_edit). wand uses it to parse config.toml.

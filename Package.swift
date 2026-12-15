@@ -96,8 +96,11 @@ let package = Package(
         // akira-toriyama/*, so nothing else will flag the pairing.
         // Floor 9.0.0: ThemeKit holds its icon SVGs in source, so the
         // build writes no sill_ThemeKit.bundle and Wand.app ships none.
+        // Floor 9.1.0: the first tag with `FileWatch` (sill#244), which
+        // replaces wand's own ConfigWatcher; `LogKit` (shipped in 8.9.0)
+        // replaces wand's own `Log`.
         .package(url: "https://github.com/akira-toriyama/sill.git",
-                 .upToNextMinor(from: "9.0.0")),
+                 .upToNextMinor(from: "9.1.0")),
         // swift-toml-edit — the family's ONE TOML implementation (Sill-1).
         // Provides the `Toml` module WandCore reads config with
         // (`Toml.parseFlat`, whose `Document{tables,arrays}` matches wand's
@@ -121,6 +124,10 @@ let package = Package(
                 // the same parser source, so editor schema and parser never
                 // drift.
                 .product(name: "ConfigSchema", package: "sill"),
+                // LogKit: the family's two-level logger. WandCore owns the
+                // process-wide `log` (Logging.swift) so every layer — the
+                // tap thread included — logs through one handle.
+                .product(name: "LogKit", package: "sill"),
             ]),
         .target(
             name: "WandAdapterMacOS",
@@ -145,6 +152,11 @@ let package = Package(
                 // ConfigSchema: shared schema engine. `config --validate`
                 // surfaces ValidationError from WandConfig.validate (t-0029).
                 .product(name: "ConfigSchema", package: "sill"),
+                // FileWatch: the config hot-reload watcher (follows the
+                // path through atomic saves, waits for a missing file,
+                // trailing debounce). runServer owns it; Core stays free of
+                // file-system sources.
+                .product(name: "FileWatch", package: "sill"),
             ]),
         .testTarget(
             name: "WandCoreTests",

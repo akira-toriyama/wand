@@ -33,10 +33,10 @@ public enum Dispatch {
     /// app is decided by macOS based on the URL scheme.
     private static func runURL(_ raw: String, target: Target) {
         guard let url = URL(string: raw) else {
-            Log.line("dispatch.url: could not parse \"\(raw)\"")
+            log.line("dispatch.url: could not parse \"\(raw)\"")
             return
         }
-        Log.line("dispatch.url: \(raw) (from \(target.bundleID))")
+        log.line("dispatch.url: \(raw) (from \(target.bundleID))")
         NSWorkspace.shared.open(url)
     }
 
@@ -51,10 +51,10 @@ public enum Dispatch {
 
     private static func runKey(_ combo: String, target: Target) {
         guard let parsed = KeyCombo.parse(combo) else {
-            Log.line("dispatch.key: could not parse \"\(combo)\"")
+            log.line("dispatch.key: could not parse \"\(combo)\"")
             return
         }
-        Log.line("dispatch.key: \(combo) → \(target.bundleID) "
+        log.line("dispatch.key: \(combo) → \(target.bundleID) "
                  + "(pid \(target.pid), wid \(target.windowID))")
 
         raiseSpecificWindow(target: target)
@@ -80,7 +80,7 @@ public enum Dispatch {
     /// activate — at least the app comes forward.
     private static func raiseSpecificWindow(target: Target) {
         guard let window = AXTarget.liveElement(for: target) else {
-            Log.line("dispatch.key: no live AX window for "
+            log.line("dispatch.key: no live AX window for "
                      + "pid=\(target.pid) wid=\(target.windowID) — "
                      + "falling back to app activate (keystroke may "
                      + "land on the app's last-focused window)")
@@ -110,7 +110,7 @@ public enum Dispatch {
             // keystroke is silently dropped. The trace would end with
             // `dispatch.key: cmd+w → …` and the user would think it
             // worked, so this needs to surface.
-            Log.line("dispatch.key: CGEvent allocation failed "
+            log.line("dispatch.key: CGEvent allocation failed "
                      + "(code=\(code), flags=\(flags.rawValue)) — "
                      + "keystroke dropped")
             return
@@ -127,10 +127,10 @@ public enum Dispatch {
     /// `Action.axVerbs` (Models.swift); a typo dropped the rule at
     /// parse time, so the switch's default is unreachable in practice.
     private static func runAX(_ verb: String, target: Target) {
-        Log.line("dispatch.ax: \(verb) → \(target.bundleID) "
+        log.line("dispatch.ax: \(verb) → \(target.bundleID) "
                  + "(pid \(target.pid), wid \(target.windowID))")
         guard let window = AXTarget.liveElement(for: target) else {
-            Log.line("dispatch.ax: no live AXUIElement for "
+            log.line("dispatch.ax: no live AXUIElement for "
                      + "pid=\(target.pid) wid=\(target.windowID) — "
                      + "was the target resolved at stroke start?")
             return
@@ -146,10 +146,10 @@ public enum Dispatch {
             let err = AXUIElementPerformAction(
                 window, kAXRaiseAction as CFString)
             if err != .success {
-                Log.line("dispatch.ax: raise failed err=\(err.rawValue)")
+                log.line("dispatch.ax: raise failed err=\(err.rawValue)")
             }
         default:
-            Log.line("dispatch.ax: unknown verb \"\(verb)\" — "
+            log.line("dispatch.ax: unknown verb \"\(verb)\" — "
                      + "expected close | minimize | zoom | raise")
         }
     }
@@ -162,20 +162,20 @@ public enum Dispatch {
         guard AXUIElementCopyAttributeValue(
             window, attribute as CFString, &val) == .success,
               let btn = val else {
-            Log.line("dispatch.ax: window has no \(attribute)")
+            log.line("dispatch.ax: window has no \(attribute)")
             return
         }
         // Type-guard the cast so a non-AXUIElement here can't crash
         // the daemon — log and bail instead.
         guard CFGetTypeID(btn) == AXUIElementGetTypeID() else {
-            Log.line("dispatch.ax: \(attribute) is not an AXUIElement "
+            log.line("dispatch.ax: \(attribute) is not an AXUIElement "
                      + "(typeID=\(CFGetTypeID(btn))) — ignored")
             return
         }
         let err = AXUIElementPerformAction(
             btn as! AXUIElement, kAXPressAction as CFString)
         if err != .success {
-            Log.line("dispatch.ax: press \(attribute) failed "
+            log.line("dispatch.ax: press \(attribute) failed "
                      + "err=\(err.rawValue)")
         }
     }
@@ -188,7 +188,7 @@ public enum Dispatch {
             (value ? kCFBooleanTrue : kCFBooleanFalse) as CFTypeRef
         )
         if err != .success {
-            Log.line("dispatch.ax: \(verb) (\(attribute)) failed "
+            log.line("dispatch.ax: \(verb) (\(attribute)) failed "
                      + "err=\(err.rawValue)")
         }
     }
@@ -206,7 +206,7 @@ public enum Dispatch {
     /// Example: `echo "$WAND_TARGET_TITLE"`, not `echo $WAND_TARGET_TITLE`.
     private static func runShell(_ cmd: String, target: Target,
                                   extraEnv: [String: String] = [:]) {
-        Log.line("dispatch.shell: \(cmd) (target \(target.bundleID))")
+        log.line("dispatch.shell: \(cmd) (target \(target.bundleID))")
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/sh")
         p.arguments = ["-c", cmd]
@@ -225,7 +225,7 @@ public enum Dispatch {
         // rather than leak an unnamespaced var into the user's shell.
         for (k, v) in extraEnv {
             guard k.hasPrefix("WAND_") else {
-                Log.line("dispatch.shell: dropped extraEnv key \"\(k)\" "
+                log.line("dispatch.shell: dropped extraEnv key \"\(k)\" "
                          + "— keys must be WAND_-prefixed")
                 continue
             }
@@ -238,12 +238,12 @@ public enum Dispatch {
         // when the command itself errored).
         p.terminationHandler = { proc in
             if proc.terminationStatus != 0 {
-                Log.line("dispatch.shell: exited "
+                log.line("dispatch.shell: exited "
                          + "rc=\(proc.terminationStatus): \(cmd)")
             }
         }
         do { try p.run() } catch {
-            Log.line("dispatch.shell: spawn failed — \(error)")
+            log.line("dispatch.shell: spawn failed — \(error)")
         }
     }
 }

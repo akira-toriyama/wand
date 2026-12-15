@@ -47,7 +47,7 @@ public enum AXTarget {
         //   - parent chain didn't reach a window (Chrome renderer area)
         //   - cg-window also empty (real Dock / menu / desktop)
         if err != .success {
-            Log.debug("AX: copyElementAtPosition failed at \(point) "
+            log.debug("AX: copyElementAtPosition failed at \(point) "
                       + "err=\(err.rawValue)")
         } else if let element = hit,
                   let window = walkToWindow(from: element) {
@@ -62,7 +62,7 @@ public enum AXTarget {
             return finalize(window: window, point: point, via: "cg-window")
         }
 
-        Log.line("AX: no window resolvable at \(point) — "
+        log.line("AX: no window resolvable at \(point) — "
                  + "ax-walk failed and CGWindowList found no on-screen "
                  + "window there. Cursor was likely on Dock / menu bar / "
                  + "desktop. Cast dropped.")
@@ -82,7 +82,7 @@ public enum AXTarget {
         // and the rule's `apps` filter would never match).
         let pidErr = AXUIElementGetPid(window, &pid)
         if pidErr != .success || pid == 0 {
-            Log.line("AX: getPid failed (err=\(pidErr.rawValue)) at "
+            log.line("AX: getPid failed (err=\(pidErr.rawValue)) at "
                      + "\(point) — bundleID will be empty; rules with an "
                      + "`apps` filter won't match this gesture")
         }
@@ -95,7 +95,7 @@ public enum AXTarget {
         let target = Target(pid: pid, bundleID: bundleID,
                             title: title, frame: frame, windowID: wid)
         register(window, for: target)
-        Log.debug("AX: resolved point=\(point) via \(via) → "
+        log.debug("AX: resolved point=\(point) via \(via) → "
                   + "\(bundleID) wid=\(wid) title=\"\(title)\"")
         return target
     }
@@ -175,7 +175,7 @@ public enum AXTarget {
         let err = AXUIElementCopyAttributeValue(
             element, kAXRoleAttribute as CFString, &val)
         if err != .success {
-            Log.line("AX: live element for pid=\(target.pid) "
+            log.line("AX: live element for pid=\(target.pid) "
                      + "wid=\(target.windowID) is stale (err=\(err.rawValue)) — "
                      + "evicting; the target was probably closed or its "
                      + "process exited")
@@ -247,7 +247,7 @@ public enum AXTarget {
         if !AXIsProcessTrustedWithOptions(opts) {
             FileHandle.standardError.write(Data(
                 "wand: grant Accessibility, then relaunch.\n".utf8))
-            Log.line("AX: not yet trusted — opening System Settings → "
+            log.line("AX: not yet trusted — opening System Settings → "
                      + "Privacy & Security → Accessibility")
             // Jump the user straight to the right pane instead of
             // making them navigate. System Settings deep link; no-op (just

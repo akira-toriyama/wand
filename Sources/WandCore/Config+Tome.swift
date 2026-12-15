@@ -93,7 +93,7 @@ extension WandConfig {
                 nonDefault.append("[tome.decoration.border].effect = \"\(tomeDecorBorder.rawValue)\"")
             }
             if !nonDefault.isEmpty {
-                Log.line("config: \(nonDefault.joined(separator: ", "))"
+                ConfigWarnings.warn("\(nonDefault.joined(separator: ", "))"
                     + " is set but [tome].enabled = false — these"
                     + " knobs only fire when a tome panel actually"
                     + " opens. Either set [tome].enabled = true,"
@@ -122,7 +122,7 @@ extension WandConfig {
                                        modifiers: tomeMods)
         var effectiveTomeEnabled = tomeEnabled
         if tomeEnabled && tomeTrigger == castTrigger {
-            Log.line("config: [tome].button = \"\(tomeButton.rawValue)\""
+            ConfigWarnings.warn("[tome].button = \"\(tomeButton.rawValue)\""
                 + " + modifiers=\(modifierList(tomeMods)) collides"
                 + " with [cast] — [tome] disabled for this"
                 + " session. Pick a distinct button, or add a"
@@ -152,12 +152,12 @@ extension WandConfig {
                                             scope: String) {
         guard let rows = doc.arrays["tome.item"], !rows.isEmpty
         else { return }
-        Log.line("config: [[tome.item]] is no longer supported "
-                 + "in the \(scope) (\(rows.count) row(s) dropped). "
-                 + "Rename each row to `[[tome.cursor.item]]` — the "
-                 + "namespace-explicit form that pairs symmetrically "
-                 + "with `[[cast.cursor.rule]]` and leaves room for "
-                 + "future `[[tome.<modifier>.item]]` namespaces.")
+        ConfigWarnings.warn("[[tome.item]] is no longer supported "
+                            + "in the \(scope) (\(rows.count) row(s) dropped). "
+                            + "Rename each row to `[[tome.cursor.item]]` — the "
+                            + "namespace-explicit form that pairs symmetrically "
+                            + "with `[[cast.cursor.rule]]` and leaves room for "
+                            + "future `[[tome.<modifier>.item]]` namespaces.")
     }
 
     /// Warn once per row when an item carries fields that only render
@@ -187,7 +187,7 @@ extension WandConfig {
             guard !ignored.isEmpty else { continue }
             let label = "[[item]][\(idx)]"
                 + (item.name.isEmpty ? "" : " \(item.name)")
-            Log.line("config: \(label) — "
+            ConfigWarnings.warn("\(label) — "
                 + "\(ignored.joined(separator: ", ")) only apply to"
                 + " `[tome].layout = \"list\"`. Current layout is"
                 + " \"\(layout.rawValue)\", so these fields are"
@@ -217,8 +217,8 @@ extension WandConfig {
             + (row.string("name").isEmpty ? "" : " \(row.string("name"))")
         let name = row.string("name")
         guard !name.isEmpty else {
-            Log.line("config: dropped \(label) — `name` is required "
-                     + "(it's the menu label)")
+            ConfigWarnings.warn("dropped \(label) — `name` is required "
+                                + "(it's the menu label)")
             return nil
         }
         let dynamic = row.string("dynamic")
@@ -228,10 +228,10 @@ extension WandConfig {
             // Static item — need a regular action.
             template = nil
             guard let parsed = parseAction(row) else {
-                Log.line("config: dropped \(label) — invalid or missing "
-                         + "action (need action-type + matching "
-                         + "action-keys / action-verb / action-cmd / "
-                         + "action-url)")
+                ConfigWarnings.warn("dropped \(label) — invalid or missing "
+                                    + "action (need action-type + matching "
+                                    + "action-keys / action-verb / action-cmd / "
+                                    + "action-url)")
                 return nil
             }
             action = parsed
@@ -260,7 +260,7 @@ extension WandConfig {
                 strayDynamicFields.append("state")
             }
             if !strayDynamicFields.isEmpty {
-                Log.line("config: \(label) — `dynamic` is set, so the"
+                ConfigWarnings.warn("\(label) — `dynamic` is set, so the"
                     + " parent's own "
                     + "\(strayDynamicFields.joined(separator: " / "))"
                     + " is ignored (the row renders as a folder for"
@@ -269,11 +269,11 @@ extension WandConfig {
                     + " silence this warning.")
             }
             guard let t = parseTemplate(row) else {
-                Log.line("config: dropped \(label) — `dynamic` is set "
-                         + "but no valid template-* fields found "
-                         + "(need template-action-type + matching "
-                         + "template-action-keys / template-action-verb / "
-                         + "template-action-cmd / template-action-url)")
+                ConfigWarnings.warn("dropped \(label) — `dynamic` is set "
+                                    + "but no valid template-* fields found "
+                                    + "(need template-action-type + matching "
+                                    + "template-action-keys / template-action-verb / "
+                                    + "template-action-cmd / template-action-url)")
                 return nil
             }
             template = t
@@ -314,7 +314,7 @@ extension WandConfig {
                 let iconDescription = icon.isEmpty
                     ? "no icon set"
                     : "a non-SF-Symbol icon (\"\(icon)\")"
-                Log.line("config: \(label) — "
+                ConfigWarnings.warn("\(label) — "
                     + "\(ignored.joined(separator: ", ")) only apply"
                     + " to SF Symbol icons (icon = \"SF:...\")."
                     + " Current item has \(iconDescription), so"

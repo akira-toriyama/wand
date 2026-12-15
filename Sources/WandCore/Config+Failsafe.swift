@@ -40,8 +40,8 @@ extension WandConfig {
         let raw = table.int(key, def)
         let clamped = max(lo, min(hi, raw))
         if raw != clamped {
-            Log.line("config: \(key) = \(raw) clamped to \(clamped) "
-                     + "(allowed \(lo)..\(hi))")
+            ConfigWarnings.warn("\(key) = \(raw) clamped to \(clamped) "
+                                + "(allowed \(lo)..\(hi))")
         }
         return clamped
     }

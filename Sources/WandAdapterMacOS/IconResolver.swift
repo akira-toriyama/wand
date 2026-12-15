@@ -69,7 +69,7 @@ enum IconResolver {
             let (_, img) = AppIconCache.shared.lookup(
                 bundleID: bid, iconSize: pt)
             if img == nil {
-                Log.line("icon-resolver: no installed app for "
+                log.line("icon-resolver: no installed app for "
                          + "\"\(bid)\" — falling back to no icon")
             }
             return img
@@ -160,7 +160,7 @@ enum IconResolver {
             } else if !tintColors.isEmpty {
                 let resolved: [NSColor] = tintColors.compactMap { spec in
                     if let c = NSColorParse.nsColor(spec) { return c }
-                    Log.line("icon-resolver: unknown tint-colors entry "
+                    log.line("icon-resolver: unknown tint-colors entry "
                              + "\"\(spec)\" on SF Symbol — skipped")
                     return nil
                 }
@@ -173,14 +173,14 @@ enum IconResolver {
                     cfg = cfg.applying(
                         NSImage.SymbolConfiguration(hierarchicalColor: c))
                 } else {
-                    Log.line("icon-resolver: unknown tint \"\(tint)\" "
+                    log.line("icon-resolver: unknown tint \"\(tint)\" "
                              + "on SF Symbol — falling back to no tint")
                 }
             }
             guard let img = NSImage(systemSymbolName: name,
                                      accessibilityDescription: nil)?
                 .withSymbolConfiguration(cfg) else {
-                Log.line("icon-resolver: unknown SF Symbol \"\(name)\" "
+                log.line("icon-resolver: unknown SF Symbol \"\(name)\" "
                          + "in item icon — falling back to no icon")
                 return nil
             }
@@ -199,7 +199,7 @@ enum IconResolver {
         if looksLikePath {
             let path = resolvePath(spec)
             guard let img = NSImage(contentsOfFile: path) else {
-                Log.line("icon-resolver: could not load item icon "
+                log.line("icon-resolver: could not load item icon "
                          + "from \(path) — falling back to no icon")
                 return nil
             }
