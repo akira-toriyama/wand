@@ -107,7 +107,7 @@ let package = Package(
         // /tmp/wand.lock (it replaced wand's `pgrep -f`), the DNC post,
         // the status file.
         .package(url: "https://github.com/akira-toriyama/sill.git",
-                 .upToNextMinor(from: "10.3.0")),
+                 .upToNextMinor(from: "10.4.0")),
         // swift-toml-edit — the family's ONE TOML implementation (Sill-1).
         // Provides the `Toml` module WandCore reads config with
         // (`Toml.parseFlat`, whose `Document{tables,arrays}` matches wand's
