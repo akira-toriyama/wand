@@ -48,20 +48,25 @@ to move.
 | `[cast.overlay].enabled = false` turns off everything in this section; the fire burst and the fire decal still run | |
 | Two trail colors: match color while the shape reaches a rule, no-match color once it does not | |
 | Trail color tokens: a color name, hex, `accent`, `rainbow`, `neon`, `splatoon`; an empty value takes the theme's color | `rainbow` and `neon` cycle in `color-cycle-ms`; `splatoon` picks one ink per stroke |
-| Optional outline behind the trail | `color-outline` |
-| Eight trail styles: `normal`, `dashed`, `dotted`, `pixel`, `ascii`, `rainbow-road`, `arrow`, `paws` | for `pixel`, `ascii` and `rainbow-road`, `width` counts cells or glyphs across the line |
+| Outline behind the trail | `color-outline`; an empty value takes the theme's, and `system` has none |
+| Eight trail styles: `normal`, `dashed`, `dotted`, `pixel`, `ascii`, `rainbow-road`, `arrow`, `paws` | for `pixel`, `ascii` and `rainbow-road`, `width` counts cells or glyphs across the line; `normal`, `dashed` and `dotted` glow in the trail color |
+| During a stroke outside the chomp theme, the trail and the no-match banner redraw only when the cursor moves | with the cursor still, `rainbow`, `neon` and the blink stop |
 | `straighten-on-turn` snaps finished segments to the axis; off draws the raw cursor path | recognition is the same either way |
-| After a fire the trail snaps its last segment, holds, then fades | `final-hold-ms`; the fade starts at 66% |
-| Badge with the target app's icon, clamped to the screen | corner radius 10, 2 pt border in the match color, pop-in 0.85 → 1.0 in 0.15 s (`anim-enabled`) |
-| One assist card per next direction, placed on that side of the cursor, plus a separate card for the rule that fires on release | clamped to the screen; the firing card picks a corner that overlaps no other card |
+| After a fire the trail holds, then fades | `final-hold-ms`; the fade starts at 66%; `0` clears the trail at once; with `straighten-on-turn` the last segment snaps to its axis first |
+| The badge, the cards and the no-match banner stay inside the rectangle around all displays | near the edge between two displays, one of them can span both |
+| The overlay draws in the dark appearance, whatever the system's setting | its window is `darkAqua` |
+| Badge with the target app's icon | corner radius 10, 2 pt border in the trail's current color, pop-in 0.85 → 1.0 in 0.15 s (`anim-enabled`) |
+| One assist card per next direction, placed on that side of the cursor, plus a separate card for the rule that fires on release | the firing card picks a corner that overlaps no other card |
 | At most six reachable rules are listed | arrows show the remaining strokes only |
 | A card row is `arrow [icon] name`; icons scale with `font-size` | the next arrow is larger, bold and in the match color |
-| The firing card is filled in the match color and carries the target app's icon | `fires-app-icon`; under the chomp theme it has a 3 pt rainbow border and no fill |
-| Card and badge backgrounds: blur, the theme's body color, or black at 80% | `blur-enabled`; the blur is the `.menu` material cut to the card and badge shapes |
+| The firing card is filled in the match color and carries the target app's icon | `fires-app-icon`; 50% opaque, 78% without the blur; under the chomp theme it has the other cards' background and a rainbow border |
+| The theme sets the color of the cards' text and border | border 1 pt, 3 pt under the chomp theme; under `neon` it cycles, under `splatoon` it takes the ink of the stroke |
+| Card background: the theme's body color over the blur; without the blur, black at 80% | `blur-enabled`; the blur is the `.menu` material cut to the card and badge shapes; `system` has no body color |
+| Badge background: the theme's color at 95%; under `system`, the blur, or black at 80% without it | |
 | Armed cue on the firing card: `pulse`, `glow`, `shake`, `sparkle`, `marching` | |
 | Exit effect for cards that became unreachable (`cancel`) and for the card that fired (`fire`): `drop`, `rise`, `slide-left`, `slide-right`, `explode`, `vibrate`, `fade`, `fireworks`, `confetti`, `random` | 0.35 s; `vibrate` 0.45 s; `fireworks` and `confetti` 0.9 s; travel, shake and particle count scale with `k`; `random` draws again for each card |
-| Line-pets walk the outline of the cards | `[cast.overlay.cards].line-pets`; sill `drawLinePets`, 110 pt/s |
-| No-match banner: `GAME OVER`, red on yellow, blinking at 2 Hz | above and right of the cursor, clamped to the screen; it goes when the shape matches again |
+| Line-pets walk the outline of the firing card | `[cast.overlay.cards].line-pets`; sill `drawLinePets`, 110 pt/s |
+| No-match banner: `GAME OVER` in red with a yellow outline, on a black card with a yellow border | pops in over 0.14 s, then blinks at 2 Hz; above and right of the cursor; it goes when the shape matches again |
 | A stroke that is cancelled or has expired shows the no-match color and its cards leave | |
 | Animations ignore the system's Reduce Motion setting | sill's parts honor it, so moving onto them changes what a Reduce Motion user sees |
 
@@ -76,7 +81,7 @@ to move.
 | Bonuses replace some pellets: a cherry, or the target app's icon | 4% each, fixed by position, so they do not flicker |
 | Eating a bonus pops a `+N` score and flashes the walls in rainbow colors | 0.45 s |
 | No match: the face turns into a ghost, the pellets dim to 30%, the walls flash red | flash 0.2 s |
-| After a fire the face runs to the end of the trail and eats the app icon there | 1.10 s in all |
+| After a fire the face runs to the end of the trail and eats the app icon there | 1.10 s in all, in place of `final-hold-ms`; skipped when that is `0` or the target has no icon |
 
 ## 3. Cast: what is drawn when it fires
 
@@ -84,9 +89,9 @@ Both effects run at the cursor, in click-through windows, even when the overlay 
 
 | Capability | Notes |
 |---|---|
-| `burst`: particles in five hues around the trail color | about 36·`k` particles at 220·`k` ± 70·`k` pt/s, falling at 80·`k` pt/s², gone after 0.9 s |
+| `burst`: particles in five hues around the burst color | about 36·`k` particles at 220·`k` ± 70·`k` pt/s, falling at 80·`k` pt/s², gone after 0.9 s |
 | `arcade-score`: `+100` … `+5000`, picked at random | 22 pt bold monospaced; rises 40 pt and fades in 0.8 s |
-| Burst color: `trail`, `splatoon`, a name or hex; empty takes the theme's color | `[cast.fire.burst].color` |
+| Burst color, also the color of `arcade-score`: `trail`, `splatoon`, a name or hex; empty means `trail` | `[cast.fire.burst].color` |
 | `ink-splatter` decal: 2 to 3 blots from ten inks, a new shape each time | holds for 66% of `duration-ms`, then fades; `size` is its width; not scaled by `k` |
 | Fires in quick succession overlap; none cuts another short | one window per fire |
 
@@ -99,11 +104,12 @@ Both effects run at the cursor, in click-through windows, even when the overlay 
 | One tome panel at a time; opening another closes the first | |
 | Tome entries come from `[[tome.cursor.item]]`, filtered by `apps`, `filter-title` and `filter-shell` in that order | no visible entry: no panel, and the click stays consumed |
 | Over the Dock, the menu bar or the desktop, entries that match any app still show | |
-| `list` layout: 240 wide, entries 26 high (38 with a subtitle), sections, separators, and a header with the target app's icon and name | heights scale by `font-size` / 13 |
-| `toolbar` layout: a row of 34 pt icon buttons, name on hover | without an icon, the first two letters of the name |
+| `list` layout: entries 240 wide and 26 high (38 with a subtitle), sections, separators, and a header with the target app's icon and name | entry heights scale by `font-size` / 13; the panel adds 5 pt on each side and has corner radius 8 |
+| The tome draws in the dark appearance, whatever the system's setting | its panels are `darkAqua` |
+| `toolbar` layout: a row of 34 pt icon buttons, name on hover | without an icon, an entry shows the first two letters of its name, and a group shows a blank button |
 | `labeled-toolbar` layout: 28 pt pills with icon and name | |
-| Hovering an entry fills it with the accent color | under `splatoon`, a random ink per entry |
-| Entry decorations: chevron for a group, shortcut badge for `key` actions, `✓` / `–` state mark, icon chip | badge and chip have switches in `[tome.row]` |
+| Hovering an entry fills it with the accent color | under `splatoon`, a random ink per entry; the theme also sets the text color, at rest and on hover |
+| Entry decorations: chevron for a group, shortcut badge for `key` actions, `✓` / `–` state mark, icon chip | chevron and badge in the `list` layout only; badge and chip have switches in `[tome.row]` |
 | `state = "shell:…"` runs each time the panel opens | 100 ms limit |
 | Icons: emoji or one to two letters, `SF:`, `app:`, `favicon:`, `lucide:` / `phosphor:` / `tabler:` / `heroicons:`, or an image file | web icons are cached on disk and fetched at startup and reload; until then a placeholder symbol shows |
 | `tint`, `tint-colors` and `icon-anim` (`bounce` / `pulse`) on `SF:` icons | |
@@ -121,8 +127,14 @@ Both effects run at the cursor, in click-through windows, even when the overlay 
 | Background: the theme's color, or the `.menu` blur when the theme has none | |
 | `wand tome --open` opens the same panel with entries, layout and position from the caller, for the frontmost app | theme, fonts, animations and decoration come from `config.toml`; no DnD sort and no row context menu |
 
-Known defect at this baseline: after a DnD sort inside a child panel, hovering its
-group again restores the old order (projects t-d847).
+Known defects at this baseline:
+
+- After a DnD sort inside a child panel, hovering its group again restores the old order
+  (projects t-d847).
+- A child panel always shows the shortcut badge and the icon chip:
+  `PanelController.openChild` does not pass the two switches on.
+- A `dynamic` entry shows no `subtitle` and plays no `icon-anim`. A web icon on it that is
+  not cached stays a placeholder until the panel opens again.
 
 ## 5. Input, target and action
 
@@ -139,7 +151,7 @@ cannot drop one.
 | `[exclude].apps` stops both the cast and the tome | in an excluded app the trail still draws, in the no-match color |
 | Held-button timeout and emergency release key | `[failsafe]`; wand does not start without the block |
 | An event tap that macOS disables is enabled again | a stroke in progress is dropped |
-| Saving `config.toml` reloads it | the trigger buttons, `[tome].enabled`, and turning the overlay on need a restart; `wand daemon --show` lists them as `pending-restart` |
+| Saving `config.toml` reloads it | a stroke in progress is dropped; the trigger buttons, `[tome].enabled`, and turning the overlay on need a restart; `wand daemon --show` lists them as `pending-restart` |
 
 ## 6. Keyboard and mouse
 
@@ -242,10 +254,11 @@ AppKit that is not its own class:
 | `CAEmitterLayer` | `TrailView+Particles.swift` | sill `ParticleBurstView` | t-zcdp |
 | `CATextLayer` + `CABasicAnimation` | `ArcadeScoreManager.swift` | sill score part | t-nghp, t-ppa0 |
 | `NSVisualEffectView`, `.menu` | `CastOverlay.swift`, `PanelLayout.swift` | sill `ThemedBackdropView` with a blur | t-b0qv, then t-zcdp and t-akz8 |
-| `NSStackView`, `NSBox`, `NSTextField`, `NSImageView`, `NSTrackingArea` | `PanelLayout.swift`, `ItemRow.swift` | sill `ThemedListView` and `ThemedToolBarView` | t-akz8 |
+| `NSStackView`, `NSBox`, `NSTextField`, `NSImageView`, `NSTrackingArea`, `NSDraggingSource` | `PanelLayout.swift`, `ItemRow.swift` | sill `ThemedListView` and `ThemedToolBarView` | t-akz8 |
 | `CAKeyframeAnimation` border | `PanelController.swift` | sill `AnimatedBorderView` (`rainbow`), a SwiftUI stroke (the still ones) | t-akz8 |
+| `NSAnimationContext`: open, close, decal fade | `PanelController.swift`, `DecalManager.swift` | sill `ShellFade` for `fade`; SwiftUI for `pop` and the decal | t-akz8, t-ppa0 |
 | global mouse-down and Esc monitors | `PanelController.swift` | stays, or a sill part; sill's `ShellDismissMonitor` watches local events only | t-e6x0 |
-| `lockFocus` image drawing | `IconResolver.swift`, `BurstManager.swift` | SwiftUI for the icon chip; deleted for the particle | t-akz8, t-ppa0 |
+| `lockFocus` image drawing | `IconResolver.swift`, `BurstManager.swift` | SwiftUI for the icon chip and the tint of card icons; deleted for the particle | t-akz8, t-zcdp, t-ppa0 |
 | gesture recognition, color tokens (no AppKit view) | `Recognition.swift`, `NSColorParse.swift` | sill `Gesture`, sill `parseColorToken` | t-jr2s |
 
 The release build of `main` on 2026-12-22 reports five Swift 6 concurrency warnings, all

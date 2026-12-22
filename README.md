@@ -35,7 +35,7 @@ Out of the box (the bundled [`config.toml`](config.toml)):
 | `L` left | minimize the window | any app |
 
 A translucent trail follows the cursor as you draw — match color
-while the shape so far fires a rule, no-match color once it doesn't.
+while the shape can still become a rule, no-match color once it can't.
 Around the cursor, small cards lay out **what's reachable from here**
 in the direction of each card's next arrow, and the one that fires
 right now is tinted in the match color. At the gesture's start point
