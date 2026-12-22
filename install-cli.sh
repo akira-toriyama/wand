@@ -18,6 +18,17 @@ elif [[ -w /usr/local/bin ]]; then
 else
   mkdir -p "$HOME/.local/bin"; DIR="$HOME/.local/bin"
 fi
+
+# Leave any other `wand` in charge: Homebrew's link, or a wrapper that builds from
+# source. A link in $DIR would hide it or replace it. Only a link into this checkout is
+# this script's own, to be made again.
+for found in ${(f)"$(whence -pa wand)"} "$DIR"/wand(N-.); do
+  if [[ "$(readlink "$found")" != "$PWD/"* ]]; then
+    echo "wand is already installed: $found (nothing linked)"
+    exit 0
+  fi
+done
+
 ln -sf "$BIN" "$DIR/wand"
 echo "linked: $DIR/wand -> $BIN"
 case ":$PATH:" in
