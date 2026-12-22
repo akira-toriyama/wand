@@ -57,7 +57,7 @@ final class TomeTests: XCTestCase {
     // MARK: row parse — shape
 
     func testGroupPathIsPreservedInOrder() {
-        // The adapter builds folders by walking `group` top-down; a
+        // `PanelTree.build` makes folders by walking `group` top-down; a
         // resort or flatten here would move rows between submenus.
         let file = WandConfig.parseItems("""
         [[tome.cursor.item]]

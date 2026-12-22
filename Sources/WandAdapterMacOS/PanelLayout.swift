@@ -5,6 +5,12 @@
 import AppKit
 import WandCore
 
+/// App-header data flowed into the root panel.
+struct HeaderSpec {
+    let name: String
+    let icon: NSImage?
+}
+
 /// Content-view construction + screen-aware frame placement. Pulled
 /// out of `PanelController` so the init becomes a thin wire-up step
 /// instead of a multi-stage builder.

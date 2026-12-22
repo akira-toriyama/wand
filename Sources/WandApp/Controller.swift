@@ -52,7 +52,7 @@ public final class Controller: @unchecked Sendable {
     private var counterShowMenuDispatched = 0
     /// Session-only DnD sort override for the tome panel (wand#127):
     /// panel path ("" = root; nested levels join folder names with
-    /// U+001F — an opaque adapter-side key) → the node-id order the
+    /// U+001F, see `PanelTree.childPath`) → the node-id order the
     /// user last dragged that level into. Deliberately NOT
     /// persisted — discarded on config reload (the config's document
     /// order is the durable truth; persistence is a tracked follow-up

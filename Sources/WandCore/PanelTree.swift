@@ -1,20 +1,39 @@
-// `[TomeItem]` → panel tree. Pure data shaping for the tome panel:
-// no views, no AppKit beyond `NSImage` in `HeaderSpec`.
+// `[TomeItem]` → panel tree: the shape of the tome panel, before any view.
 
-import AppKit
-import WandCore
+/// One node in the panel tree. Built from the flat `[TomeItem]`
+/// list by `PanelTree.build`. `separatorBefore` is carried on
+/// `.item` only — folder nodes don't need it because each item that
+/// opens a new section keeps its own flag.
+///
+/// `.placeholder` is used for synthesized disabled rows (e.g. "(no
+/// items)" when a dynamic-item expansion's shell command returned
+/// nothing). It's NOT in the tree at build time; only injected into
+/// expansion results at hover time.
+public indirect enum PanelNode: Sendable, Equatable {
+    case item(TomeItem)
+    case folder(name: String, children: [PanelNode])
+    case placeholder(label: String)
 
-/// App-header data flowed into the root panel.
-struct HeaderSpec {
-    let name: String
-    let icon: NSImage?
+    /// Stable-within-a-session identity for the DnD sort override
+    /// (wand#127). Keyed on the display name — two same-named items
+    /// at one level share an id and keep their relative order (see
+    /// `TomeOrder.apply`). `nil` = the node never participates
+    /// in reordering. The id is threaded into each `ItemRow` at
+    /// build time so rows and nodes can't drift apart.
+    public var orderID: String? {
+        switch self {
+        case .item(let i):             return "item:\(i.name)"
+        case .folder(let name, _):     return "folder:\(name)"
+        case .placeholder:             return nil
+        }
+    }
 }
 
 /// `[TomeItem]` → `[PanelNode]`. Folder order follows first
 /// mention in config, not alphabetical — the user orders rows by
 /// writing them, so the tree must not resort.
-enum PanelTree {
-    static func build(from items: [TomeItem]) -> [PanelNode] {
+public enum PanelTree {
+    public static func build(from items: [TomeItem]) -> [PanelNode] {
         let root = FolderBuilder(name: "")
         for item in items {
             var current = root
@@ -42,12 +61,12 @@ enum PanelTree {
     /// Override key for the child panel of folder `name` inside
     /// `parent`. Always prefixes the separator so even an empty
     /// folder name can't collide with the root key `""`.
-    static func childPath(_ parent: String, _ name: String) -> String {
+    public static func childPath(_ parent: String, _ name: String) -> String {
         parent + pathSep + name
     }
 
     /// Human-readable form of a panel path for log lines.
-    static func displayPath(_ path: String) -> String {
+    public static func displayPath(_ path: String) -> String {
         path.isEmpty
             ? "(root)"
             : path.split(separator: Character(pathSep), omittingEmptySubsequences: false)
@@ -61,8 +80,8 @@ enum PanelTree {
     /// order the user last dragged that level into;
     /// `TomeOrder.apply` does the slot-merge so rows the
     /// override doesn't know about keep their config positions.
-    static func applyOrder(_ nodes: [PanelNode], path: String,
-                           override: [String: [String]]) -> [PanelNode] {
+    public static func applyOrder(_ nodes: [PanelNode], path: String,
+                                  override: [String: [String]]) -> [PanelNode] {
         let level = override[path].map { order in
             TomeOrder.apply(nodes, id: { $0.orderID }, override: order)
         } ?? nodes
@@ -83,8 +102,8 @@ enum PanelTree {
     /// path to the node ids the user deleted at that level. Folders
     /// whose children all end up hidden are pruned — an empty child
     /// panel must never appear.
-    static func applyHidden(_ nodes: [PanelNode], path: String,
-                             hidden: [String: Set<String>]) -> [PanelNode] {
+    public static func applyHidden(_ nodes: [PanelNode], path: String,
+                                   hidden: [String: Set<String>]) -> [PanelNode] {
         guard !hidden.isEmpty else { return nodes }
         let level = TomeHidden.apply(nodes, id: { $0.orderID },
                                      hidden: hidden[path] ?? [])
