@@ -155,6 +155,9 @@ let package = Package(
                 .product(name: "PaletteKit", package: "sill"),
                 .product(name: "ThemeKitUI", package: "sill"),
                 .product(name: "Gesture", package: "sill"),
+                // ScreenCoords: CG ↔ AppKit positions, given
+                // `NSScreen.primaryHeight` (PrimaryScreen.swift).
+                .product(name: "ScreenCoords", package: "sill"),
             ]),
         .target(
             name: "WandAdapterTest",
@@ -185,6 +188,7 @@ let package = Package(
                 // reads the status file.
                 .product(name: "DaemonKit", package: "sill"),
                 .product(name: "Gesture", package: "sill"),
+                .product(name: "ScreenCoords", package: "sill"),
             ]),
         .testTarget(
             name: "WandCoreTests",

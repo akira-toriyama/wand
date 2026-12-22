@@ -5,6 +5,7 @@ import AppKit
 import DaemonKit
 import Foundation
 import FileWatch
+import ScreenCoords
 import WandCore
 import WandAdapterMacOS
 
@@ -208,7 +209,8 @@ extension WandApp {
         controller.onGestureFire = { [weak controller] cgPoint in
             MainActor.assumeIsolated {
                 guard let cfg = controller?.config else { return }
-                let cocoaPoint = ScreenCoords.cocoaPoint(fromCG: cgPoint)
+                let cocoaPoint = appKitPoint(
+                    fromCG: cgPoint, primaryHeight: NSScreen.primaryHeight)
                 // Resolve the trail colour via TrailColorMode so the
                 // decal "trail" fallback honours the dynamic modes
                 // (`rainbow` / `neon` / `splatoon`) rather than

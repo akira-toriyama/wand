@@ -8,6 +8,7 @@
 import AppKit
 import CoreGraphics
 import Foundation
+import ScreenCoords
 import WandCore
 
 public final class FailsafeMonitor: @unchecked Sendable {
@@ -129,7 +130,8 @@ public final class FailsafeMonitor: @unchecked Sendable {
         case .center: type = .otherMouseUp
         @unknown default: return
         }
-        let cg = ScreenCoords.cgPoint(fromCocoa: NSEvent.mouseLocation)
+        let cg = cgPoint(fromAppKit: NSEvent.mouseLocation,
+                         primaryHeight: NSScreen.primaryHeight)
         guard let event = CGEvent(
             mouseEventSource: nil,
             mouseType: type,

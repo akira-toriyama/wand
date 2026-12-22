@@ -130,10 +130,10 @@ XCTest の制約は facet と同じ。CommandLineTools だけではテストを�
   - [Sources/WandAdapterMacOS/CGTrigger.swift](Sources/WandAdapterMacOS/CGTrigger.swift) —
     `Trigger.Button` から CGEvent の mask / type / ボタン番号への変換と、両方の tap が使う、修飾キーの厳密な一致判定の
     ための `CGModifier.flags`。
-  - [Sources/WandAdapterMacOS/ScreenCoords.swift](Sources/WandAdapterMacOS/ScreenCoords.swift) —
-    CG（Y が下向き）と Cocoa（Y が上向き）の相互変換。primary の画面の高さを基準にした反転は、**すべての** display で
-    正しい。**呼び出しごとに `NSScreen.main.frame.height` から反転を導かない**。カーソルが primary の外にある、複数
-    display の構成で壊れる。
+  - [Sources/WandAdapterMacOS/PrimaryScreen.swift](Sources/WandAdapterMacOS/PrimaryScreen.swift) —
+    `NSScreen.primaryHeight`。CG（Y が下向き）と AppKit（Y が上向き）の相互変換は、sill の `ScreenCoords` の関数に、
+    この高さを渡して行う。primary の画面の高さを基準にした反転は、**すべての** display で正しい。
+    **`NSScreen.main.frame.height` を渡さない**。カーソルが primary の外にある、複数 display の構成で壊れる。
   - [Sources/WandAdapterMacOS/AppIconCache.swift](Sources/WandAdapterMacOS/AppIconCache.swift) —
     `(bundleID) → (localizedName, resized NSImage)` の対応を持つ cache。
     `NSRunningApplication.runningApplications(withBundleIdentifier:)` は、忙しいマシンでは 1 回の呼び出しに 5–20 ms
@@ -408,7 +408,8 @@ commit の慣習の参考資料は、fleet の [CONTRIBUTING.md](https://github.
   [`docs/DESIGN.md`](https://github.com/akira-toriyama/sill/blob/main/docs/DESIGN.md)。wand が使うもの: `Palette` /
   `Effects`（line-pet、border） / `CLIKit`（CLI の文法） / `ConfigSchema`（taplo の schema） / `LogKit`（logger） /
   `FileWatch`（設定の hot reload） / `DaemonKit`（daemon とその CLI をつなぐ link: lock、DNC の post、status ファイル） /
-  `Gesture`（stroke の認識） / `Glob`（bundle id と title の `*` / `?` の照合）。
+  `Gesture`（stroke の認識） / `Glob`（bundle id と title の `*` / `?` の照合） /
+  `ScreenCoords`（CG と AppKit の座標の変換）。
 - **[swift-toml-edit](https://github.com/akira-toriyama/swift-toml-edit)** — family で唯一の TOML の実装（`Toml` module。
   toml_edit の Swift への移植）。wand は config.toml の parse に使う。
 
