@@ -8,6 +8,7 @@
 import AppKit
 import DaemonKit
 import Foundation
+import Gesture
 import WandCore
 import WandAdapterMacOS
 

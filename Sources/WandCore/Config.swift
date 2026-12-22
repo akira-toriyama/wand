@@ -5,6 +5,7 @@
 
 import ConfigSchema
 import Foundation
+import Gesture
 import Palette
 import Toml
 
@@ -36,7 +37,7 @@ public struct WandConfig: Sendable {
     /// still win when explicitly set in the TOML (non-empty string).
     public var theme: String
     /// `[cast.recognition]` — sample → direction tuning.
-    public var recognition: CastRecognitionSpec
+    public var recognition: GestureRecognitionSpec
     /// `[exclude].apps` — global bundle-id exclusion list. Applies
     /// to both gesture rules and tome items.
     public var excludeApps: [String]

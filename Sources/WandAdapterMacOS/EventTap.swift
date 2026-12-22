@@ -10,6 +10,7 @@
 import AppKit
 import CoreGraphics
 import Foundation
+import Gesture
 import WandCore
 
 public struct TrailSample {
@@ -146,10 +147,6 @@ public final class MacOSMouseSource: MouseSource, @unchecked Sendable {
             lastTurn = CACurrentMediaTime()
         }
     }
-
-    // Reversal counting moved to `Recognition.reversals` (Core) so the
-    // pure logic is unit-testable without an AX/CG stack.
-
 
     public func start(_ handler: @escaping @Sendable (WandEvent) -> Void) {
         self.handler = handler
@@ -320,8 +317,8 @@ public final class MacOSMouseSource: MouseSource, @unchecked Sendable {
         // `event.location` is CG global coords (origin top-left,
         // Y grows DOWN). AX target resolution and click replay both
         // want this raw form. Recognition wants the Y-up convention
-        // pinned by Models/Recognition tests, so each sample's Y is
-        // flipped at creation time (`flipY`).
+        // of sill's `Gesture`, so each sample's Y is flipped at
+        // creation time (`flipY`).
         //
         // Why not NSEvent.mouseLocation: when our tap swallows drag
         // events, AppKit never processes them, so the AppKit-side
@@ -453,7 +450,7 @@ public final class MacOSMouseSource: MouseSource, @unchecked Sendable {
                                                 minStrokePx: minStrokePx)
         if recognised.isEmpty {
             replayClick(at: downPoint)
-            let (dx, dy) = captured.span
+            let (dx, dy) = captured.excursion
             // `log.line` so the diagnostic ("samples=N, max|dx|=…,
             // threshold=…") is visible without WAND_DEBUG. This is the
             // single most useful line for "I drew but nothing fired" —

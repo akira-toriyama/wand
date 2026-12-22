@@ -23,8 +23,7 @@ by a fixture (`WandAdapterTest`) in unit tests.
                        │
               ┌────────┴────────┐
               │   WandCore      │  pure logic:
-              │                 │   - Direction / Sample / Target
-              │                 │   - Recognition (dominant-axis)
+              │                 │   - Target / Rule / Action
               │                 │   - Matcher (rule globs + excludes)
               │                 │   - WandConfig (TOML via swift-toml-edit)
               │                 │   - MouseSource protocol (the seam)
@@ -101,18 +100,21 @@ contract:
 
 ## Recognition
 
-[`Recognition.swift`](../Sources/WandCore/Recognition.swift)
-implements *dominant-axis quantisation*: walk samples accumulating
-displacement from the last anchor; when `max(|dx|, |dy|)` exceeds
-`minStrokePx`, emit a `Direction` whose axis is the dominant one and
-reset the anchor. Consecutive duplicates are coalesced (continuing
-left is one `L`, not many).
-
+sill's `Gesture` module turns the samples of a stroke into directions
+by *dominant-axis quantisation*. The algorithm is in its
+[`Recognition.swift`](https://github.com/akira-toriyama/sill/blob/main/Sources/Gesture/Recognition.swift).
 The alphabet is `L U R D` — single-letter cardinals are easy to
-type in TOML and grep-friendly in logs. Y grows up — `dy > 0` ⇒
-`.up`, pinned by `testStraightDownThenRight`. The adapter samples
-from `CGEvent.location` (Y-down) and sign-flips Y at sample creation
-to honour the convention.
+type in TOML and grep-friendly in logs.
+
+`Gesture` leaves three things to the app, and wand decides them:
+
+- **The threshold** is `min-stroke-px` in `[cast.recognition]`.
+- **The clock** is in
+  [`EventTap.swift`](../Sources/WandAdapterMacOS/EventTap.swift), which
+  applies `max-segment-ms` and `cancel-window-ms`.
+- **The sign of Y.** `Gesture` takes samples whose Y grows up:
+  `dy > 0` ⇒ `.up`. `CGEvent.location` grows down, so `EventTap.swift`
+  negates Y when it creates a sample.
 
 ## CLI surface
 

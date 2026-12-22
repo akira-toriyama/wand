@@ -17,6 +17,7 @@
 import AppKit
 import CoreGraphics
 import Effects   // drawLinePets (shared line-pet drawing; re-exports Palette)
+import Gesture
 import Palette
 import WandCore
 

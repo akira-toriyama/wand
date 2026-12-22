@@ -244,7 +244,7 @@ AppKit that is not its own class:
 | `NSAnimationContext`: open, close, decal fade | `PanelController.swift`, `DecalManager.swift` | sill `ShellFade` for `fade`; SwiftUI for `pop` and the decal | t-akz8, t-ppa0 |
 | global mouse-down and Esc monitors | `PanelController.swift` | stays, or a sill part; sill's `ShellDismissMonitor` watches local events only | t-e6x0 |
 | `lockFocus` image drawing | `IconResolver.swift`, `BurstManager.swift` | SwiftUI for the icon chip and the tint of card icons; deleted for the particle | t-akz8, t-zcdp, t-ppa0 |
-| gesture recognition, color tokens (no AppKit view) | `Recognition.swift`, `NSColorParse.swift` | sill `Gesture`, sill `parseColorToken` | t-jr2s |
+| color tokens (no AppKit view) | `NSColorParse.swift` | sill `PaletteKit` | t-rr8d |
 
 The release build of `main` on 2026-12-22 reports five Swift 6 concurrency warnings, all
 in this code: `DecalManager.swift` lines 96 and 97 and `PanelController.swift` lines 378

@@ -10,9 +10,9 @@
 // Architecture is hexagonal (Ports & Adapters), mirroring facet's
 // three-layer split. See docs/architecture.md for the diagram.
 //
-//   WandCore             pure logic: stroke recognition, rule
-//                        matching, TOML config. No AppKit, no AX,
-//                        no CG event handling. Fully testable.
+//   WandCore             pure logic: rule matching, TOML config.
+//                        No AppKit, no AX, no CG event handling.
+//                        Fully testable.
 //
 //   WandAdapterMacOS     real-world glue: CGEventTap mouse capture,
 //                        AXUIElementCopyElementAtPosition window
@@ -137,6 +137,11 @@ let package = Package(
                 // process-wide `log` (Logging.swift) so every layer — the
                 // tap thread included — logs through one handle.
                 .product(name: "LogKit", package: "sill"),
+                // Gesture: the stroke recognizer (samples → `LURD`
+                // directions) and the `[cast.recognition]` values.
+                // `WandEvent` carries its `Sample`, so every target that
+                // reads samples links it too.
+                .product(name: "Gesture", package: "sill"),
             ]),
         .target(
             name: "WandAdapterMacOS",
@@ -146,8 +151,12 @@ let package = Package(
                 .product(name: "Effects", package: "sill"),
                 .product(name: "PaletteKit", package: "sill"),
                 .product(name: "ThemeKitUI", package: "sill"),
+                .product(name: "Gesture", package: "sill"),
             ]),
-        .target(name: "WandAdapterTest", dependencies: ["WandCore"]),
+        .target(
+            name: "WandAdapterTest",
+            dependencies: ["WandCore",
+                           .product(name: "Gesture", package: "sill")]),
         .executableTarget(
             name: "WandApp",
             dependencies: [
@@ -172,6 +181,7 @@ let package = Package(
                 // observes commands; a client verb checks the lock, posts,
                 // reads the status file.
                 .product(name: "DaemonKit", package: "sill"),
+                .product(name: "Gesture", package: "sill"),
             ]),
         .testTarget(
             name: "WandCoreTests",
@@ -180,12 +190,13 @@ let package = Package(
             // comment there. WandCore imports Palette but does not re-export
             // it, so the test target needs its own link.
             dependencies: ["WandCore", .product(name: "Palette", package: "sill")]),
-        // Drives the synthetic MouseSource end-to-end through Core's
-        // recognition + matching — the real consumer of
+        // Drives the synthetic MouseSource end-to-end through sill's
+        // recognition and Core's matching — the real consumer of
         // WandAdapterTest that the docs describe.
         .testTarget(
             name: "WandIntegrationTests",
-            dependencies: ["WandCore", "WandAdapterTest"]),
+            dependencies: ["WandCore", "WandAdapterTest",
+                           .product(name: "Gesture", package: "sill")]),
         // The command line: `WandApp.grammar` resolved and dispatched the
         // way `main` does, minus the exit. `@testable import` of the
         // executable target is why `@main enum WandApp` is not a

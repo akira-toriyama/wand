@@ -4,6 +4,7 @@
 // button-down — that's the cursor-anchored guarantee.
 
 import Foundation
+import Gesture
 
 public struct WandEvent: Sendable {
     public let target: Target

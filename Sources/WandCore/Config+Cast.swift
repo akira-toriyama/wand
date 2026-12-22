@@ -6,6 +6,7 @@
 
 import ConfigSchema
 import Foundation
+import Gesture
 import Palette
 import Toml
 
@@ -17,7 +18,7 @@ extension WandConfig {
         let trigger: Trigger
         let intensity: EffectIntensity
         let theme: String
-        let recognition: CastRecognitionSpec
+        let recognition: GestureRecognitionSpec
         let overlay: CastOverlaySpec
         let fire: CastFireSpec
     }
@@ -36,7 +37,7 @@ extension WandConfig {
         let palette = wandCastPalette(theme)
 
         // [cast.recognition] — sample → direction tuning.
-        let recognition = CastRecognitionSpec(
+        let recognition = GestureRecognitionSpec(
             minStrokePx: d.minStrokePx,
             maxSegmentMs: d.maxSegmentMs,
             cancelReversals: d.cancelReversals,

@@ -1,47 +1,6 @@
 import CoreGraphics
 import Foundation
 
-/// `L U R D` is single-letter on purpose: grep-friendly in logs and
-/// easy to type in TOML. Scroll-axis directions are not recognised yet.
-public enum Direction: Character, Sendable, Hashable, CaseIterable {
-    case left  = "L"
-    case up    = "U"
-    case right = "R"
-    case down  = "D"
-}
-
-extension Array where Element == Direction {
-    public var patternString: String {
-        String(map { $0.rawValue })
-    }
-}
-
-extension Direction {
-    public var arrow: String {
-        switch self {
-        case .left:  return "←"
-        case .up:    return "↑"
-        case .right: return "→"
-        case .down:  return "↓"
-        }
-    }
-}
-
-extension Array where Element == Sample {
-    /// Largest absolute displacement from the first sample on each
-    /// axis. Diagnostic for "why was nothing recognised" — a tiny
-    /// span means the user barely moved.
-    public var span: (dx: CGFloat, dy: CGFloat) {
-        guard let first = first else { return (0, 0) }
-        var dx: CGFloat = 0, dy: CGFloat = 0
-        for s in self {
-            dx = Swift.max(dx, abs(s.p.x - first.p.x))
-            dy = Swift.max(dy, abs(s.p.y - first.p.y))
-        }
-        return (dx, dy)
-    }
-}
-
 public struct Trigger: Sendable, Equatable {
     public enum Button: String, Sendable, CaseIterable {
         case right, middle, side1, side2
@@ -138,17 +97,6 @@ public enum Action: Sendable, Equatable {
     /// rule at load) and the dispatcher's switch — drift between the
     /// two would silently load no-op rules.
     public static let axVerbs: Set<String> = ["close", "minimize", "zoom", "raise"]
-}
-
-/// `t` is seconds since stroke start (NOT wall-clock) so recognition
-/// is reproducible from a fixture.
-public struct Sample: Sendable, Equatable {
-    public let p: CGPoint
-    public let t: TimeInterval
-    public init(p: CGPoint, t: TimeInterval) {
-        self.p = p
-        self.t = t
-    }
 }
 
 /// Exit-animation kind for the assist cards in the gesture overlay.
