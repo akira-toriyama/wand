@@ -8,7 +8,8 @@ import Effects   // LinePet / drawLinePets (shared line-pet drawing; re-exports 
 import WandCore
 
 /// Click-through view that paints the line-pets (`chomp`, `ghost`)
-/// walking the panel's rounded outline. Pets share a single 60 fps timer so the rim doesn't accumulate
+/// walking the panel's rounded outline. Pets share a single 60 fps
+/// timer so the rim doesn't accumulate
 /// independent animation loops. Each pet's centre traces `bgFrame`
 /// directly; the configured outer margin gives them room to spill
 /// past the border. The leader is at the live time `t`; subsequent

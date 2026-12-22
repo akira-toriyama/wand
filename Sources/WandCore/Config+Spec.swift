@@ -21,7 +21,8 @@
 // `CaseIterable` enums (`Effect` / `ArmedEffect` / `TrailStyle` /
 // `DecalKind` / `TomeBorder` / `TomeOpenAnim` /
 // `TomeCloseAnim` / `NoMatchBanner` / `TrailEndKind` / `TomeLayout`
-// / `Trigger.Button` / `Modifier`). Numeric `min`/`max` mirror the `clampInt` / `clampMs` bounds in `parse`
+// / `Trigger.Button` / `Modifier`). Numeric `min`/`max` mirror the
+// `clampInt` / `clampMs` bounds in `parse`
 // (advisory in the editor; the app still clamps at runtime so a typo
 // can't break recognition).
 //

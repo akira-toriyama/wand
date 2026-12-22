@@ -51,7 +51,7 @@ to move.
 | Trail color tokens: a color name, hex, `accent`, `rainbow`, `neon`, `splatoon`; an empty value takes the theme's color | `rainbow` and `neon` cycle in `color-cycle-ms`; `splatoon` picks one ink per stroke |
 | Outline behind the trail | `color-outline`; an empty value takes the theme's, and `system` has none |
 | Eight trail styles: `normal`, `dashed`, `dotted`, `pixel`, `ascii`, `rainbow-road`, `arrow`, `paws` | for `pixel`, `ascii` and `rainbow-road`, `width` counts cells or glyphs across the line; `normal`, `dashed` and `dotted` glow in the trail color |
-| During a stroke, the trail and the no-match banner redraw only when the cursor moves | with the cursor still, `rainbow`, `neon` and the blink stop; while a card's exit effect, the armed cue or a line-pet runs, both also redraw for 0.2 s after the shape stops matching |
+| During a stroke, the trail and the no-match banner redraw only when the cursor moves | with the cursor still, `rainbow`, `neon` and the blink stop; while the exit effect of the cards that left runs, both also redraw for 0.2 s after the shape stops matching |
 | `straighten-on-turn` snaps finished segments to the axis; off draws the raw cursor path | recognition is the same either way |
 | After a fire the trail holds, then fades | `final-hold-ms`; the fade starts at 66%; `0` clears the trail at once; with `straighten-on-turn` the last segment snaps to its axis first |
 | The badge, the cards and the no-match banner stay inside the rectangle around all displays | near the edge between two displays, one of them can span both |
