@@ -508,7 +508,9 @@ public final class MacOSMouseSource: MouseSource, @unchecked Sendable {
             // Recorder wants to see misses too — that's how the user
             // learns "I moved 12px but the threshold is 16."
             if isRecording { deliver(target, captured) }
-            return nil
+            // No error path may swallow a mouse-up, so without a replay
+            // the real up goes through.
+            return replayed ? nil : Unmanaged.passUnretained(event)
         }
 
         // Scribble-cancelled mid-stroke — abandon it. They moved (so no
