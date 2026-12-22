@@ -276,7 +276,7 @@ public final class MacOSMouseSource: MouseSource, @unchecked Sendable {
     /// The tap callback's body; internal so tests can feed it events
     /// without a tap.
     func handle(type: CGEventType,
-                        event: CGEvent) -> Unmanaged<CGEvent>? {
+                event: CGEvent) -> Unmanaged<CGEvent>? {
         // The system disables our tap on timeout / heavy load; the
         // documented recovery is to simply flip it back on.
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {

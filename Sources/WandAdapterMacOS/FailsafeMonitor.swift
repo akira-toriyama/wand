@@ -70,9 +70,9 @@ public final class FailsafeMonitor: @unchecked Sendable {
 
     @MainActor
     func fireEmergencyRelease() {
-        if cast.abandonStroke() {
+        if let held = cast.strokeHeldFor, cast.abandonStroke() {
             log.line("[failsafe] emergency release fired "
-                + "(ended the cast, nothing fires)")
+                + "(ended the cast after \(Int(held))s, nothing fires)")
         }
         var released: [String] = []
         for entry in mouseButtons {
