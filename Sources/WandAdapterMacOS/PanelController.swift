@@ -29,7 +29,7 @@ final class PanelController {
     private let onSelect: (TomeItem, Target) -> Void
     private let isRoot: Bool
     /// Tree position for the session DnD sort override (wand#127):
-    /// "" = root, folder names joined via `PanelTree.pathSep` when
+    /// "" = root, folder names joined via `PanelTree.childPath` when
     /// nested. Keys the order the panel's rows are reported under
     /// when the user drags one.
     private let panelPath: String
