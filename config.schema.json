@@ -17,23 +17,6 @@
           ],
           "type" : "string"
         },
-        "chomp" : {
-          "additionalProperties" : false,
-          "description" : "Chomp special-theme scale knob — read ONLY when `[cast].theme = \"chomp\"`; under any other theme it is ignored (with a log line).",
-          "properties" : {
-            "size" : {
-              "default" : "m",
-              "description" : "Arcade pellet-line scale tier; replaces the trail's `width` under chomp.",
-              "enum" : [
-                "s",
-                "m",
-                "l"
-              ],
-              "type" : "string"
-            }
-          },
-          "type" : "object"
-        },
         "cursor" : {
           "additionalProperties" : false,
           "properties" : {
@@ -126,8 +109,7 @@
                   "description" : "Burst kind; `off` = no burst.",
                   "enum" : [
                     "off",
-                    "burst",
-                    "arcade-score"
+                    "burst"
                   ],
                   "type" : "string"
                 }
@@ -434,12 +416,12 @@
                 },
                 "straighten-on-turn" : {
                   "default" : false,
-                  "description" : "Snap each completed segment onto its axis (diagram look). Forced `true` under chomp.",
+                  "description" : "Snap each completed segment onto its axis (diagram look).",
                   "type" : "boolean"
                 },
                 "style" : {
                   "default" : "normal",
-                  "description" : "Line-shape preset (shape only — colour stays from `color`). Ignored under chomp.",
+                  "description" : "Line-shape preset (shape only — colour stays from `color`).",
                   "enum" : [
                     "normal",
                     "dashed",
@@ -454,7 +436,7 @@
                 },
                 "width" : {
                   "default" : 3,
-                  "description" : "Stroke width (px). Clamped 1..40. Ignored under `[cast].theme = \"chomp\"`.",
+                  "description" : "Stroke width (px). Clamped 1..40.",
                   "maximum" : 40,
                   "minimum" : 1,
                   "type" : "integer"

@@ -118,24 +118,36 @@ final class ThemeTests: XCTestCase {
         XCTAssertEqual(p.backgroundColor, "#050805")      // panel ← background
     }
 
-    // chomp: sill-derived constants, wand arcade arrangement.
-
-    func testChompConstantsMatchSill() {
-        // Byte-match to sill chomp (primary 0xFFEA00, error 0xFF0000,
-        // secondary 0x2121FF, background 0x000000) — derived, not literal.
-        XCTAssertEqual(Chomp.pellet, "#FFEA00")
-        XCTAssertEqual(Chomp.ghost, "#FF0000")
-        XCTAssertEqual(Chomp.wall, "#2121FF")
-        XCTAssertEqual(Chomp.backdrop, "#000000")
+    func testChompDerivesLikeAnyCatalogTheme() {
+        // sill chomp: primary and foreground 0xFFEA00, error 0xFF0000,
+        // background 0x000000. No wand-side arrangement on top.
+        let cast = wandCastPalette("chomp")
+        XCTAssertEqual(cast.trailColor, "#FFEA00")
+        XCTAssertEqual(cast.trailColorNoMatch, "#FF0000")
+        XCTAssertEqual(cast.trailColorOutline, "#000000") // ← background
+        XCTAssertEqual(cast.cardsBorderColor, "#FFEA00")  // ← primary
+        XCTAssertEqual(cast.cardsBodyColor, "#000000")
+        XCTAssertEqual(cast.cardsTextColor, "#FFEA00")
+        XCTAssertEqual(cast.badgeBackgroundColor, "#000000")
+        let tome = wandTomePalette("chomp")
+        XCTAssertEqual(tome.accentColor, "#FFEA00")
+        XCTAssertEqual(tome.accentTextColor, "#000000")
+        XCTAssertEqual(tome.textColor, "#FFEA00")
+        XCTAssertEqual(tome.backgroundColor, "#000000")
     }
 
-    func testChompCastKeepsArcadeArrangement() {
-        let p = wandCastPalette("chomp")
-        XCTAssertEqual(p.trailColor, "#FFEA00")           // pellet
-        XCTAssertEqual(p.trailColorNoMatch, "#FF0000")    // ghost
-        XCTAssertEqual(p.trailColorOutline, "#2121FF")    // wall (NOT background)
-        XCTAssertEqual(p.cardsBorderColor, "#2121FF")     // wall (NOT primary)
-        XCTAssertEqual(p.cardsFiresBorderColor, "rainbow")// animated firing border (wand motion)
+    func testChompThemeKeepsTheTrailKeys() {
+        let trail = WandConfig.parse("""
+        [cast]
+        theme = "chomp"
+        [cast.overlay.trail]
+        style = "pixel"
+        width = 7
+        straighten-on-turn = false
+        """).overlay.trail
+        XCTAssertEqual(trail.style, .pixel)
+        XCTAssertEqual(trail.width, 7)
+        XCTAssertFalse(trail.straightenOnTurn)
     }
 
     // Engine + system exceptions keep their tokens.

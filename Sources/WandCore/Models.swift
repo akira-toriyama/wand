@@ -191,8 +191,8 @@ public enum Effect: String, Sendable, Hashable, CaseIterable {
 /// in progress (the card whose pattern would dispatch if the user
 /// released the mouse right now). Distinct from `Effect`, which fires
 /// once at button-up — `ArmedEffect` is a continuous, looping cue. The
-/// rainbow border carries the baseline "fires on release" read; these
-/// kinds layer on top.
+/// match-colour fill carries the baseline "fires on release" read;
+/// these kinds layer on top.
 public enum ArmedEffect: String, Sendable, Hashable, CaseIterable {
     case off
     /// Sine scale 1.0 ↔ 1.06 (~600 ms loop). Quiet — comfortable for
@@ -223,16 +223,9 @@ public enum ArmedEffect: String, Sendable, Hashable, CaseIterable {
 public enum TrailEndKind: String, Sendable, Hashable, CaseIterable {
     case off
     case burst
-    /// Arcade bonus-score popup: a yellow monospaced "+N" floats up
-    /// from the cursor and fades, mirroring the arcade Chomp
-    /// bonus-tile flash. Works regardless of `[cast].theme`, but
-    /// reads best alongside the chomp theme's other arcade
-    /// flourishes. Picks a random value per fire from the
-    /// canonical eight arcade bonus scores (100..5000).
-    case arcadeScore = "arcade-score"
 }
 
-// `LinePet` (the chomp / ghost pets walking a surface outline) lives in
+// `LinePet` (the `chomp` / `ghost` pets walking a surface outline) lives in
 // sill's `Palette` since 0.6.0 — pure (no-AppKit) so Core can validate it,
 // and the drawing (`Effects.drawLinePets`) is shared family-wide. Imported
 // from `Palette`, not redefined here (was a wand-local duplicate).
@@ -252,7 +245,7 @@ public enum TomeBorder: String, Sendable, Hashable, CaseIterable {
     case splatoon
     case mono
     case vapor
-    case chomp = "chomp"
+    case chomp
 }
 
 /// Tome panel open-animation. Default `.off` (panel pops in
@@ -287,8 +280,7 @@ public enum DecalKind: String, Sendable, Hashable, CaseIterable {
 /// every reachable rule (the trail flips into the no-match colour).
 /// Drawn from `[cast.overlay.no-match].kind`; default `.off` (no
 /// banner). Decoupled from `[cast].theme` so users can pair the
-/// arcade GAME OVER cue with any theme — chomp's red-wall flash is
-/// a separate, theme-specific effect that fires independently.
+/// arcade GAME OVER cue with any theme.
 public enum NoMatchBanner: String, Sendable, Hashable, CaseIterable {
     case off
     /// Arcade-style "GAME OVER" banner anchored at the cursor's

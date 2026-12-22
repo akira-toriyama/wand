@@ -20,9 +20,8 @@
 // engine themes) + `EffectIntensity.allCases`, and wand's own
 // `CaseIterable` enums (`Effect` / `ArmedEffect` / `TrailStyle` /
 // `DecalKind` / `TomeBorder` / `TomeOpenAnim` /
-// `TomeCloseAnim` / `NoMatchBanner` / `TrailEndKind` / `ChompSize`
-// / `TomeLayout` / `Trigger.Button` / `Modifier`). Numeric
-// `min`/`max` mirror the `clampInt` / `clampMs` bounds in `parse`
+// `TomeCloseAnim` / `NoMatchBanner` / `TrailEndKind` / `TomeLayout`
+// / `Trigger.Button` / `Modifier`). Numeric `min`/`max` mirror the `clampInt` / `clampMs` bounds in `parse`
 // (advisory in the editor; the app still clamps at runtime so a typo
 // can't break recognition).
 //
@@ -30,8 +29,6 @@
 // bits, which the spec still DESCRIBES so completion covers them:
 //   • `[[cast.cursor.rule]]` / `[[cast.focused.rule]]` /
 //     `[[tome.cursor.item]]` arrays-of-tables (per-row drop-on-typo)
-//   • `[cast.chomp].size` (read only under `[cast].theme = "chomp"`;
-//     conditional masking of the trail's style/width/straighten)
 //   • `[cast.overlay.trail].color*` / `[cast.fire.burst].color`
 //     (theme-palette inheritance on the empty-string sentinel)
 //   • the gesture↔tome trigger-collision demotion
@@ -58,7 +55,7 @@ public extension WandConfig {
     /// resolved type (clamped Int, parsed enum, …), seeded with the
     /// exact `parse` defaults. `parse` runs `configSpec.decode` to fill
     /// this, then assembles the immutable `WandConfig` from it + the
-    /// bespoke parts (rules, items, chomp masking, trigger collision).
+    /// bespoke parts (rules, items, trigger collision).
     /// Public so the temp parity harness can't observe it — it's an
     /// internal seam, but `parse` (public) returns the assembled config.
     struct Decoded {

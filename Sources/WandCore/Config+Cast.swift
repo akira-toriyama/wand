@@ -1,5 +1,5 @@
 // The `[cast]` half of the config surface: the bespoke parse
-// (`parseCast` — palette inheritance, chomp masking, fire) and the
+// (`parseCast` — palette inheritance, fire) and the
 // rule arrays (`parseRules`), plus the `configSpec` sections that
 // describe them. `parseAction` / `parseEnum` stay in Config.swift
 // (shared with tome).
@@ -11,7 +11,7 @@ import Toml
 
 extension WandConfig {
     /// Everything `parse` resolves from `[cast]` and its sub-blocks
-    /// (recognition / overlay + chomp masking / fire), plus the cast
+    /// (recognition / overlay / fire), plus the cast
     /// trigger identity `parseTome` needs for the collision check.
     struct CastParse {
         let trigger: Trigger
@@ -19,7 +19,6 @@ extension WandConfig {
         let theme: String
         let recognition: CastRecognitionSpec
         let overlay: CastOverlaySpec
-        let chomp: ChompSpec?
         let fire: CastFireSpec
     }
 
@@ -54,87 +53,21 @@ extension WandConfig {
         // the raw value). Explicit non-empty user value wins; `""` /
         // unset inherits the active theme's palette (derived from sill).
         // An unset `[cast].theme` resolves to the native `system` theme.
-        let tr = doc.tables["cast.overlay.trail"] ?? [:]
         let trailColor = d.trailColorRaw.isEmpty
             ? palette.trailColor : d.trailColorRaw
         let trailColorNoMatch = d.trailColorNoMatchRaw.isEmpty
             ? palette.trailColorNoMatch : d.trailColorNoMatchRaw
-        let parsedTrailWidth = d.trailWidth
-        let parsedTrailStyle = d.trailStyle
-        let trailFinalHoldMs = d.trailFinalHoldMs
-        let parsedTrailStraightenOnTurn = d.trailStraightenOnTurn
         let trailColorOutline = d.trailColorOutlineRaw.isEmpty
             ? palette.trailColorOutline : d.trailColorOutlineRaw
 
-        // [cast.chomp] — only read when `[cast].theme = "chomp"`.
-        // Under every other theme it's nil so the rest of the codebase
-        // branches on a single optional. The `size` knob replaces
-        // the trail's free-form `width`, and the parser forces
-        // `straighten-on-turn = true` for the chomp render (the
-        // arcade-maze metaphor only reads with axis-snapped corridors).
-        // Standard trail knobs (`style` / `width` / `straighten-on-turn`)
-        // are silently overridden when present — the warning below
-        // tells the user exactly which lines are dead.
-        let chompTable = doc.tables["cast.chomp"] ?? [:]
-        let chomp: ChompSpec?
-        if theme == "chomp" {
-            let size: ChompSize = parseEnum(
-                chompTable, key: "size",
-                section: "cast.chomp", default: .m)
-            chomp = ChompSpec(size: size)
-            var overridden: [String] = []
-            if tr["style"] != nil { overridden.append("style") }
-            if tr["width"] != nil { overridden.append("width") }
-            if tr["straighten-on-turn"] != nil {
-                overridden.append("straighten-on-turn")
-            }
-            if !overridden.isEmpty {
-                ConfigWarnings.warn("[cast.overlay.trail]."
-                    + "\(overridden.joined(separator: " / "))"
-                    + " is ignored under [cast].theme = \"chomp\""
-                    + " — chomp is a special theme that locks the"
-                    + " trail's style, width, and straighten-on-turn."
-                    + " Use [cast.chomp].size = \"s\" |"
-                    + " \"m\" | \"l\" to adjust scale.")
-            }
-        } else {
-            chomp = nil
-            // Only complain when the block carries a non-default value
-            // — the bundled config.toml ships `size = "m"` for
-            // documentation, and that shouldn't read as a
-            // misconfiguration just because the user hasn't picked
-            // the chomp theme yet.
-            let sizeForCheck: ChompSize = parseEnum(
-                chompTable, key: "size",
-                section: "cast.chomp", default: .m)
-            if sizeForCheck != ChompSpec.default.size {
-                ConfigWarnings.warn("[cast.chomp].size = "
-                    + "\"\(sizeForCheck.rawValue)\" is set but"
-                    + " [cast].theme = \"\(theme)\" — this"
-                    + " knob only applies when [cast].theme ="
-                    + " \"chomp\". Either switch themes or remove"
-                    + " the line to silence this warning.")
-            }
-        }
-
-        // Chomp locks the trail's render shape to the arcade pellet
-        // line. `style = .normal` is just an inert placeholder since
-        // the renderer is gated on `cfg.chomp != nil`, not on
-        // `TrailStyle`. `width` is left as written — the adapter
-        // reads `cfg.chomp!.size.scale` directly, so the precise
-        // sub-integer values for `.s` / `.m` / `.l` survive.
-        let trailStyle: TrailStyle =
-            chomp != nil ? .normal : parsedTrailStyle
-        let trailStraightenOnTurn =
-            chomp != nil ? true : parsedTrailStraightenOnTurn
         let trail = CastOverlayTrailSpec(
             color: trailColor,
             colorNoMatch: trailColorNoMatch,
             colorOutline: trailColorOutline,
-            width: parsedTrailWidth,
-            style: trailStyle,
-            finalHoldMs: trailFinalHoldMs,
-            straightenOnTurn: trailStraightenOnTurn)
+            width: d.trailWidth,
+            style: d.trailStyle,
+            finalHoldMs: d.trailFinalHoldMs,
+            straightenOnTurn: d.trailStraightenOnTurn)
 
         // [cast.overlay.badge]
         let badge = CastOverlayBadgeSpec(
@@ -182,7 +115,6 @@ extension WandConfig {
             theme: theme,
             recognition: recognition,
             overlay: overlay,
-            chomp: chomp,
             fire: fire)
     }
 
@@ -370,13 +302,12 @@ extension WandConfig {
                           doc: "Underlay / outline colour. `\"\"` inherits "
                              + "the theme palette (or = no outline)."),
                 .clampInt("width", \.trailWidth, min: 1, max: 40, default: 3,
-                          doc: "Stroke width (px). Clamped 1..40. Ignored "
-                             + "under `[cast].theme = \"chomp\"`."),
+                          doc: "Stroke width (px). Clamped 1..40."),
                 .enumField("style", \.trailStyle, section: "cast.overlay.trail",
                            domain: TrailStyle.allCases.map(\.rawValue),
                            default: .normal,
                            doc: "Line-shape preset (shape only — colour stays "
-                              + "from `color`). Ignored under chomp."),
+                              + "from `color`)."),
                 .clampInt("final-hold-ms", \.trailFinalHoldMs,
                           min: 0, max: 2000, default: 400,
                           doc: "How long (ms) the trail lingers after a fire. "
@@ -384,7 +315,7 @@ extension WandConfig {
                 .bool("straighten-on-turn", \.trailStraightenOnTurn,
                       default: false,
                       doc: "Snap each completed segment onto its axis "
-                         + "(diagram look). Forced `true` under chomp."),
+                         + "(diagram look)."),
             ]),
 
             .init("cast.overlay.badge",
@@ -429,21 +360,6 @@ extension WandConfig {
                            domain: NoMatchBanner.allCases.map(\.rawValue),
                            default: .off,
                            doc: "Banner kind; `off` = no banner."),
-            ]),
-
-            // Schema-only: `[cast.chomp].size` is read ONLY under
-            // `[cast].theme = "chomp"` (conditional masking), so it's
-            // decoded bespoke in `parse`. Described here for completion.
-            .init("cast.chomp",
-                  doc: "Chomp special-theme scale knob — read ONLY when "
-                     + "`[cast].theme = \"chomp\"`; under any other theme it "
-                     + "is ignored (with a log line).",
-                  fields: [
-                .descOnly("size",
-                          domain: ChompSize.allCases.map(\.rawValue),
-                          default: .string(ChompSpec.default.size.rawValue),
-                          doc: "Arcade pellet-line scale tier; replaces the "
-                             + "trail's `width` under chomp."),
             ]),
 
             .init("cast.fire.burst",

@@ -1,10 +1,8 @@
 // Trail style renderers for `TrailView` — the `[cast.overlay.trail].style`
 // presets (`normal` / `dashed` / `dotted` / `pixel` / `ascii` /
 // `rainbow-road` / `arrow` / `paws`) plus the geometry they share.
-// Chomp is NOT here: it is a theme, not a style, and lives in
-// `ChompRenderer`. Colour never originates in this file — every
-// renderer takes the already-resolved match / outline colours from
-// `TrailView.draw`.
+// Colour never originates in this file — every renderer takes the
+// already-resolved match / outline colours from `TrailView.draw`.
 
 import AppKit
 import CoreGraphics
@@ -142,7 +140,6 @@ extension TrailView {
     /// at a fixed spacing regardless of original sample density.
     private func walkPath(origin: CGPoint,
                            interval: CGFloat,
-                           trimTail: CGFloat = 0,
                            step: (CGPoint, CGPoint) -> Void) {
         // Freehand mode walks the raw sample stream; straightened
         // mode walks the snapped corner polyline + active freehand.
@@ -150,22 +147,6 @@ extension TrailView {
             ? ([origin] + corners + Array(freehandPoints.dropFirst()))
             : rawTrail
         guard !pts.isEmpty, interval > 0 else { return }
-        // `trimTail` (pt) trims that much distance off the end of the
-        // path before emitting — used by the Chomp style to leave a
-        // visible gap between the trailing pellets and the cursor's
-        // face, so it reads as Chomp running ahead of the trail.
-        let cutoff: CGFloat?
-        if trimTail > 0 {
-            var totalLen: CGFloat = 0
-            for i in 1..<pts.count {
-                totalLen += hypot(pts[i].x - pts[i - 1].x,
-                                  pts[i].y - pts[i - 1].y)
-            }
-            if totalLen <= trimTail { return }
-            cutoff = totalLen - trimTail
-        } else {
-            cutoff = nil
-        }
         // Tangent for the very first point: peek forward to the first
         // non-zero segment so the leading mark is oriented along the
         // path instead of an arbitrary axis. Defaults to (1, 0) until
@@ -184,7 +165,6 @@ extension TrailView {
         }
         step(pts[0], lastTangent)
         var carry: CGFloat = 0
-        var traveled: CGFloat = 0
         for i in 1..<pts.count {
             let a = pts[i - 1]
             let b = pts[i]
@@ -197,34 +177,16 @@ extension TrailView {
             lastTangent = CGPoint(x: ux, y: uy)
             var t = interval - carry
             while t <= segLen {
-                if let cutoff, traveled + t > cutoff {
-                    // Reached the trim boundary — emit the exact
-                    // cutoff position so callers (Chomp face) can
-                    // anchor against it, then stop. The final-sample
-                    // emit below is skipped because we never reached
-                    // the path end.
-                    let last = traveled + t - cutoff
-                    let tEnd = t - last
-                    step(CGPoint(x: a.x + ux * tEnd,
-                                  y: a.y + uy * tEnd),
-                         lastTangent)
-                    return
-                }
                 step(CGPoint(x: a.x + ux * t, y: a.y + uy * t),
                      lastTangent)
                 t += interval
             }
-            traveled += segLen
             carry = segLen - (t - interval)
         }
         // Always emit the final sample (== cursor for live strokes) so
         // the head of the trail is marked even when the last segment
-        // is shorter than `interval`. Skipped when `cutoff` is in
-        // effect — callers that pass `trimTail` don't want the final
-        // sample because the trail is meant to end short of it.
-        if cutoff == nil, let last = pts.last {
-            step(last, lastTangent)
-        }
+        // is shorter than `interval`.
+        step(pts[pts.count - 1], lastTangent)
     }
 
     /// Fixed grid cell size for the `pixel` style (pt). Small enough
@@ -453,11 +415,6 @@ extension TrailView {
         walkPath(origin: origin, interval: cell * 0.5, step: plot)
     }
 
-    // Chomp trail rendering — every chomp/ghost-specific
-    // constant + helper now lives in `ChompRenderer.swift`. The
-    // `draw(_:)` dispatch hands the relevant TrailView state over
-    // via `ChompRenderer.State`.
-
     /// Snap `p` onto the axis defined by `dir` and the point `from` —
     /// horizontal directions preserve `from.y`, vertical preserve
     /// `from.x`. Used in two places: committing a corner that sits on
@@ -548,8 +505,7 @@ extension TrailView {
     /// so the trail colour flows through like the other styles, and
     /// dynamic colour modes (`rainbow` / `neon` / `splatoon`) animate
     /// naturally. `outline` (when set) is drawn as a slightly-larger
-    /// halo of the same symbol behind the main one — same legibility
-    /// treatment as the chomp pellet outline. `strokeWidth` is
+    /// halo of the same symbol behind the main one. `strokeWidth` is
     /// re-purposed as a scale multiplier on every dimension.
     func drawPawsPath(origin: CGPoint, cursor: CGPoint,
                                color: NSColor, outline: NSColor?) {

@@ -1,8 +1,8 @@
 // Exit animations and particle effects for the assist cards
 // (`[cast.overlay.cards].cancel` / `.fire`): the CAEmitterLayer
 // factory and the 60 fps tick loop that keeps the overlay redrawing
-// between mouse samples. The tick loop is also what animates chomp's
-// wall flash and the post-fire hold — anything that needs frames
+// between mouse samples. The tick loop also animates the armed cue, the
+// line-pets and the post-fire hold — anything that needs frames
 // without a sample stream goes through `kickExitAnimationTick`.
 
 import AppKit
@@ -24,32 +24,15 @@ extension TrailView {
         }
     }
 
-    /// Drive redraws while exit animations OR the post-fire hold are
-    /// running. Idempotent — the `tickScheduled` flag absorbs repeat
-    /// calls within a frame.
+    /// Drive redraws while an exit animation, the armed cue, a line-pet
+    /// or the post-fire hold is running. Idempotent — the `tickScheduled`
+    /// flag absorbs repeat calls within a frame.
     func kickExitAnimationTick() {
         // Anything that needs continuous redraws between mouse
         // samples (the trail+HUD only naturally redraw when a new
         // sample arrives or focus changes, so animated effects
         // without their own sample stream rely on this 60fps
         // ticker).
-        let chompWallFlashActive: Bool = {
-            guard chomp != nil, let t = noMatchFlashStartedAt
-            else { return false }
-            return (CACurrentMediaTime() - t) * 1000
-                < Self.noMatchFlashDurationMs
-        }()
-        // Chomp stroke-active animation tick: the face's chomp
-        // cycle, the ghost's skirt + panic-jitter, the rainbow
-        // border on the firing card — all of those advance via
-        // `CACurrentMediaTime()` lookups in `draw`, so they
-        // freeze the moment the mouse stops emitting samples.
-        // Driving a tick while a chomp stroke is in progress
-        // keeps them moving even when the user holds the button
-        // still mid-gesture.
-        let chompStrokeActive = chomp != nil
-            && origin != nil
-            && !holdingFinal
         // Live armed cue on the firing card needs a steady tick too —
         // the per-frame transform / decoration is sampled at draw
         // time from `CACurrentMediaTime()`, so without a tick the
@@ -62,8 +45,6 @@ extension TrailView {
             && cardLayouts.contains(where: { $0.kind == .fires })
         let needsTick = !exitingCards.isEmpty
             || holdingFinal
-            || chompWallFlashActive
-            || chompStrokeActive
             || armedActive
         guard needsTick, !tickScheduled else { return }
         tickScheduled = true
@@ -76,30 +57,13 @@ extension TrailView {
         tickScheduled = false
         let now = CACurrentMediaTime()
         exitingCards.removeAll { (now - $0.startedAt) >= $0.effect.duration }
-        // Wall flash auto-expires by elapsed-time check at draw
-        // time, but clearing the timestamp here is harmless and
-        // lets `kickExitAnimationTick` drop the tick when the
-        // flash window passes.
-        if let t = noMatchFlashStartedAt,
-           (now - t) * 1000 >= Self.noMatchFlashDurationMs {
-            noMatchFlashStartedAt = nil
-        }
         hudContent.needsDisplay = true
-        // The trail's fade alpha + face chomp + ghost jitter + wall
-        // flash are all sampled per-draw, so the trail needs a
-        // redraw on each tick too. Triggers cover: hold window,
-        // wall-flash window, AND any in-progress chomp stroke
-        // (so the face / ghost / rainbow border keep animating
-        // even when the user holds the button still mid-gesture).
-        let chompStrokeActive = chomp != nil
-            && origin != nil
-            && !holdingFinal
-        if holdingFinal
-            || noMatchFlashStartedAt != nil
-            || chompStrokeActive
-        {
-            needsDisplay = true
-        }
+        // The fade alpha and the banner's pop-in are sampled per draw, so
+        // the trail needs a redraw on each tick too.
+        let bannerPopping = noMatchSince.map {
+            now - $0 < Self.bannerPopRedrawDuration
+        } ?? false
+        if holdingFinal || bannerPopping { needsDisplay = true }
         kickExitAnimationTick()
     }
 

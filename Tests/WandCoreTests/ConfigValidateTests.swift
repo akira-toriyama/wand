@@ -44,6 +44,23 @@ final class ConfigValidateTests: XCTestCase {
         }, "unknown key should be reported; got \(errors.map(\.rule))")
     }
 
+    func testChompTableIsAnUnknownTable() {
+        // Compared with a made-up table, so a warning written for this
+        // name alone fails here.
+        func warnings(_ table: String) -> [String] {
+            ConfigWarnings.collect {
+                let text = "[cast]\ntheme = \"chomp\"\n[cast.\(table)]\nsize = \"l\"\n"
+                _ = WandConfig.parse(text)
+                WandConfig.warnSchemaViolations(text)
+            }.warnings
+        }
+        let chomp = warnings("chomp")
+        XCTAssertFalse(chomp.isEmpty)
+        XCTAssertEqual(chomp, warnings("bogus").map {
+            $0.replacingOccurrences(of: "bogus", with: "chomp")
+        })
+    }
+
     func testWrongTypeIsReported() throws {
         // `[cast.overlay] enabled` is a boolean; a string is a type mismatch.
         let errors = try WandConfig.validate("""

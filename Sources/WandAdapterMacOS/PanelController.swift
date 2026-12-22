@@ -75,7 +75,7 @@ final class PanelController {
     /// fringe on the border decoration, so the project default is
     /// no shadow. Child panels inherit from the root.
     private let shadow: Bool
-    /// Chomp "pets" walking the panel's outer edge. Empty array
+    /// Line-pets walking the panel's outer edge. Empty array
     /// = no decoration. Theme-agnostic; child panels inherit from
     /// the root.
     private let linePets: [LinePet]
@@ -216,7 +216,7 @@ final class PanelController {
         // ramp without flicker. Auto-released when the panel orders
         // out (the layer's parent view goes away with the window).
         installBorderDecoration()
-        installChompDecoration()
+        installLinePets()
         switch openAnim {
         case .off:
             panel.orderFront(nil)
@@ -314,7 +314,7 @@ final class PanelController {
     /// 60 fps timer drives the orbit + per-pet animations; the timer
     /// dies with the view (cleaned up in `viewWillMove(toWindow:)`),
     /// so no explicit cleanup is needed here.
-    private func installChompDecoration() {
+    private func installLinePets() {
         guard !linePets.isEmpty,
               let content = panel.contentView,
               let bg = content.subviews.first else { return }

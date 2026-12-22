@@ -35,12 +35,6 @@ public struct WandConfig: Sendable {
     /// is derived from it via `wandCastPalette`; individual colour keys
     /// still win when explicitly set in the TOML (non-empty string).
     public var theme: String
-    /// `[cast.chomp]` — only populated when `theme == "chomp"` (the
-    /// chomp "special theme"). `nil` under every other theme. The
-    /// adapter reads this single field to decide whether to route the
-    /// trail through `ChompRenderer` and what scale to use; the rest of
-    /// the codebase doesn't need to know `chomp` is a special case.
-    public var chomp: ChompSpec?
     /// `[cast.recognition]` — sample → direction tuning.
     public var recognition: CastRecognitionSpec
     /// `[exclude].apps` — global bundle-id exclusion list. Applies
@@ -68,7 +62,6 @@ public struct WandConfig: Sendable {
         trigger: Trigger(button: .right, modifiers: []),
         intensity: .normal,
         theme: wandDefaultThemeName,
-        chomp: nil,
         recognition: .default,
         excludeApps: [],
         rules: [],
@@ -136,7 +129,7 @@ public struct WandConfig: Sendable {
         // defaults — so the resolved values below are byte-identical to
         // the old inline reads (proven by `wandparityharness`). The
         // NON-uniform bits (palette inheritance on the `""` colour
-        // sentinel, the chomp theme-conditional masking, `[failsafe]`
+        // sentinel, `[failsafe]`
         // block-present + empty→esc, the arrays-of-tables, the trigger
         // collision) stay bespoke below; the spec still DESCRIBES them.
         var d = Decoded()
@@ -154,7 +147,6 @@ public struct WandConfig: Sendable {
             trigger: cast.trigger,
             intensity: cast.intensity,
             theme: cast.theme,
-            chomp: cast.chomp,
             recognition: cast.recognition,
             excludeApps: excludes,
             rules: rules,
@@ -207,8 +199,7 @@ public struct WandConfig: Sendable {
     /// alone). `CaseIterable` powers the valid-set; `RawRepresentable
     /// where RawValue == String` powers the lookup. The uniform
     /// `[block]` enums run through `configSpec` now; this stays for the
-    /// bespoke `[cast.chomp].size` (read conditionally on the theme) and
-    /// the `[tome].layout` of a standalone `--items` file (`parseItems`).
+    /// `[tome].layout` of a standalone `--items` file (`parseItems`).
     static func parseEnum<E>(
         _ table: [String: TOMLValue], key: String, section: String,
         default def: E

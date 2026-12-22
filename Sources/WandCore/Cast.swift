@@ -21,24 +21,6 @@ public struct CastThemePalette: Sendable, Equatable {
     public let cardsBorderColor: String
     public let cardsBodyColor: String
     public let cardsTextColor: String
-    /// Body fill for the **firing** card. Empty = inherit the trail
-    /// accent (the historical behaviour). Themes that want a
-    /// distinct firing-card flash override this without touching
-    /// the trail colour.
-    public let cardsFiresColor: String
-    /// Text colour for the **firing** card only. Empty = inherit
-    /// `cardsTextColor`. Lets a theme invert the firing card cleanly
-    /// — e.g. directional cards use yellow-on-black, firing card
-    /// flips to black-on-yellow.
-    public let cardsFiresTextColor: String
-    /// Border colour for the **firing** card only. Empty = inherit
-    /// `cardsBorderColor` (the historical behaviour, where the
-    /// firing card shares its border treatment with the directional
-    /// cards). Themes that want different border colours per card
-    /// state (e.g. chomp: neon-blue maze-wall border on
-    /// directional cards but yellow body-matched border on the
-    /// firing tile) set this to a non-empty value.
-    public let cardsFiresBorderColor: String
     /// Burst particle colour. Empty = inherit `trail.color`. Same
     /// grammar as the trail colour fields.
     public let burstColor: String
@@ -54,9 +36,6 @@ public struct CastThemePalette: Sendable, Equatable {
                 trailColorOutline: String,
                 cardsBorderColor: String, cardsBodyColor: String,
                 cardsTextColor: String,
-                cardsFiresColor: String = "",
-                cardsFiresTextColor: String = "",
-                cardsFiresBorderColor: String = "",
                 burstColor: String = "",
                 badgeBackgroundColor: String = "") {
         self.trailColor = trailColor
@@ -65,9 +44,6 @@ public struct CastThemePalette: Sendable, Equatable {
         self.cardsBorderColor = cardsBorderColor
         self.cardsBodyColor = cardsBodyColor
         self.cardsTextColor = cardsTextColor
-        self.cardsFiresColor = cardsFiresColor
-        self.cardsFiresTextColor = cardsFiresTextColor
-        self.cardsFiresBorderColor = cardsFiresBorderColor
         self.burstColor = burstColor
         self.badgeBackgroundColor = badgeBackgroundColor
     }
@@ -123,9 +99,7 @@ public struct CastOverlayTrailSpec: Sendable, Equatable {
     /// (`rainbow` / `neon` / `splatoon`). The exact rendering is
     /// style-specific — bezier styles get a wider underlay stroke,
     /// pixel / rainbow-road get a 1pt frame inset into each cell,
-    /// ascii gets a glyph stroke. Under `[cast].theme = "chomp"`
-    /// the outline becomes the corridor's flanking wall colour
-    /// (the theme palette already supplies neon-arcade blue).
+    /// ascii gets a solid backing block behind each glyph.
     public let colorOutline: String
     /// Stroke width in points. Clamped 1..40.
     public let width: Int
@@ -195,9 +169,9 @@ public struct CastOverlayCardsSpec: Sendable, Equatable {
     /// Live decoration on the currently-armed firing card while the
     /// stroke is still in progress. Distinct from `fire` (one-shot
     /// at button-up) — `armed` is a continuous, looping cue layered
-    /// on top of the existing rainbow-border firing signal.
+    /// on top of the firing card's match-colour fill.
     public let armed: ArmedEffect
-    /// Chomp "pets" walking the firing card's rounded outline.
+    /// Line-pets walking the firing card's rounded outline.
     /// Empty `[]` (default) draws nothing. Theme-agnostic — each
     /// pet's silhouette is its own colour signature, so they
     /// stand alongside any `[cast].theme`. When more than one is

@@ -87,9 +87,9 @@ let package = Package(
         // Floor 6.0.0. The breaking piece wand feels is `paletteFor` going
         // FAILABLE (returns `ThemeSpec?` — the old `?? .terminal` clamp is
         // gone, t-0j0z): wand's bridge unwraps loudly on its pre-validated
-        // names and `Chomp` moves to the typed `Theme.chomp.spec`. v6 also
-        // brings `RetiredTheme` tombstones, so the config reject hint can
-        // say "retired in v1.36.0" instead of a Levenshtein guess.
+        // names. v6 also brings `RetiredTheme` tombstones, so the config
+        // reject hint can say "retired in v1.36.0" instead of a Levenshtein
+        // guess.
         // Floor 8.8.4 is COUPLED to swift-toml-edit 3.x below: sill >= 8.1.0
         // requires toml-edit 3.x, so bumping either dependency alone fails
         // resolution — move both in one commit. Dependabot ignores
@@ -184,12 +184,6 @@ let package = Package(
         .testTarget(
             name: "WandIntegrationTests",
             dependencies: ["WandCore", "WandAdapterTest"]),
-        // Pins the adapter's pure-math pieces (ChompGeometry today). The
-        // module links AppKit, so this target only runs where XCTest does
-        // (Xcode / CI) — same constraint as the other two.
-        .testTarget(
-            name: "WandAdapterMacOSTests",
-            dependencies: ["WandAdapterMacOS", "WandCore"]),
         // The command line: `WandApp.grammar` resolved and dispatched the
         // way `main` does, minus the exit. `@testable import` of the
         // executable target is why `@main enum WandApp` is not a

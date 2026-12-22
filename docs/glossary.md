@@ -122,16 +122,15 @@ Distinct from `fire`, which is one-shot at button-up.
 ### no-match banner
 The banner shown at the cursor once the in-progress gesture has fallen off
 every reachable rule. `kind = "game-over"` draws the arcade-style
-"GAME OVER" overlay; `off` disables. Independent of `[cast].theme`
-(chomp's red wall-flash is a separate, theme-specific cue).
+"GAME OVER" overlay; `off` disables. Independent of `[cast].theme`.
 - Config: `[cast.overlay.no-match]`
 - **Don't call it:** GAME OVER screen, fail banner, error overlay
 
 ### fire burst
 The click-through effect radiating particles at the cursor position the
 moment a gesture fires. Works independently even with
-`[cast.overlay].enabled = false`. `kind = "burst"` radiates particles,
-`kind = "arcade-score"` floats a `+N` score, `kind = "off"` disables.
+`[cast.overlay].enabled = false`. `kind = "burst"` enables, `kind = "off"`
+disables.
 - Config: `[cast.fire.burst]`
 - Code: `WandAdapterMacOS/BurstManager`
 - **Don't call it:** particles, explosion, effect, flare
@@ -144,17 +143,6 @@ while drawing.
 - Config: `[cast.fire.decal]` (`kind` / `duration-ms` / `size`)
 - Code: `WandAdapterMacOS/DecalManager`
 - **Don't call it:** splash, stain, mark, sticker
-
-### chomp
-The special theme enabled by `theme = "chomp"`. The `trail` is replaced by an
-arcade-style pellet row + face sprite, and the `assist card`s and tome panel
-switch their palette in concert. Scale is decided by `[cast.chomp].size`
-(`s` / `m` / `l`, default `m`), not `[cast.overlay.trail].width`. The cast
-side picks it via `[cast].theme`, the tome side independently via
-`[tome].theme`.
-- Config: `[cast].theme` / `[tome].theme` / `[cast.chomp]`
-- Code: `WandCore/Chomp` (`ChompSize`) / `WandAdapterMacOS/ChompRenderer`
-- **Don't call it:** pacman, game theme, arcade theme
 
 ### line-pet
 The small arcade characters (`chomp` / `ghost`) walking the outline of a
@@ -324,7 +312,7 @@ in shell. Growing the trigger family only ever costs one more variable
 - A screenshot for a term goes in `docs/images/`, embedded as
   `![](images/<name>.png)`.
 - **Never let this file drift from the code**: when a config key / code
-  identifier (`[[cast.cursor.rule]]`, `[cast.chomp]`, `Palette.LinePet`, …)
+  identifier (`[[cast.cursor.rule]]`, `[cast.fire.burst]`, `Palette.LinePet`, …)
   or a CLI verb (`wand <domain> --<verb>`) is changed, added, or retired,
   rewrite the matching part of this file in the same PR. Never describe the
   live shape with a spelling the parser drops (the old `[[cast.rule]]` /

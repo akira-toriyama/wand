@@ -55,9 +55,6 @@
 #   [cast.overlay.cards]            — assist-card cosmetics + effects
 #   [cast.overlay.no-match]         — reaction when the stroke ends
 #                                     on no rule
-#   [cast.chomp]                    — chomp special-theme knobs
-#                                     (only read under
-#                                      [cast].theme = "chomp")
 #   [cast.fire.burst]               — fire-moment particle burst
 #   [cast.fire.decal]               — post-fire ink decal
 #   [[cast.cursor.rule]]            — default: one cursor-anchored
@@ -160,7 +157,8 @@ intensity = "normal"
 # effects. Sets the colours for:
 #   trail   — color / color-no-match / color-outline (still
 #             overridable per-key under `[cast.overlay.trail]`)
-#   cards   — border / body / text / fires-body / fires-text
+#   cards   — border / body / text
+#   badge   — background
 #   fire    — burst.color (overridable under `[cast.fire.burst]`)
 # (Decal is intentionally not themed — it always uses the Splatoon
 # multi-team ink palette; that's the identity of the effect.)
@@ -168,12 +166,7 @@ intensity = "normal"
 #   "system"   — native look: OS control-accent trail on the system
 #                frosted blur (the default)
 #   "terminal" — classic phosphor green-on-near-black, amber secondary
-#   "chomp"    — ★ SPECIAL THEME. Arcade Chomp: yellow wedge chasing a
-#                black corridor flanked by neon-blue maze walls, with
-#                red-ghost no-match. Locks the trail render shape —
-#                `style`, `width`, `straighten-on-turn` under
-#                [cast.overlay.trail] are IGNORED. Replaces `width`
-#                with `[cast.chomp].size = "s" | "m" | "l"` (below).
+#   "chomp"    — arcade yellow on solid black, red no-match
 #   "rainbow"  — full-spectrum animated trail + cards
 #   "cobalt2"  — deep cobalt-blue, bright-gold accent
 #   "shades-of-purple" — purple-indigo, golden-yellow accent
@@ -306,9 +299,6 @@ color-no-match = "#ef4444"
 #                          cell (every dot looks framed)
 #   ascii                — solid backing rect under each glyph
 #                          (terminal / cmatrix feel)
-# Under `[cast].theme = "chomp"` the outline drives the corridor's
-# flanking wall colour — the theme palette already supplies the
-# neon-arcade blue, so set this only to override.
 color-outline = ""
 
 # Trail width. Clamped 1..40. Meaning depends on `style`:
@@ -317,9 +307,6 @@ color-outline = ""
 #   ascii                    — thickness in fixed-size glyphs
 #   paws                     — scale multiplier on paw print size +
 #                              spacing
-#
-# IGNORED under `[cast].theme = "chomp"` — use
-# `[cast.chomp].size = "s" | "m" | "l"` instead.
 width = 3
 
 # Trail dash pattern preset. **Shape only — the trail's colour is
@@ -351,14 +338,6 @@ style = "normal"
 # path reads as a clean orthogonal polyline, held at full alpha,
 # then faded out across the window. Set to 0 for an instant clear
 # (matches the no-match behaviour). Clamped 0..2000.
-#
-# Under `[cast].theme = "chomp"` this value is mostly IGNORED —
-# the dedicated post-fire eat sequence (icon appears at the trail
-# tip, Pac-Man chomps toward it, "+N" popup floats up) uses its
-# own fixed 1.10 s hold + fade timing. The one knob still
-# respected is `final-hold-ms = 0`, which disables the hold path
-# entirely and skips the eat sequence too (matches the "hold off"
-# intent).
 final-hold-ms = 400
 
 # How committed past segments render once you turn (e.g. `D → L` in
@@ -368,9 +347,6 @@ final-hold-ms = 400
 #   false  — keep every sample as raw freehand; the trail follows
 #            the literal hand path, jitter included.
 # Recognition is unaffected either way — this is a render-only knob.
-#
-# IGNORED under `[cast].theme = "chomp"` — that theme forces
-# straighten-on-turn = true.
 straighten-on-turn = true
 
 
@@ -411,19 +387,19 @@ anim-enabled = true
 # `fire` — the moment a rule actually fires.
 #
 # `armed` is a separate, *continuous* cue layered on top of the
-# rainbow firing border while the stroke is still in progress (the
+# firing card's fill while the stroke is still in progress (the
 # card whose pattern would dispatch if you released right now).
 # Distinct from `fire` (one-shot at button-up); designed to read at
 # a glance without being distracting over a long stroke. Kinds:
-#   "off"      — no extra cue beyond the rainbow border (default)
+#   "off"      — no extra cue beyond the fill (default)
 #   "pulse"    — gentle scale breathing (~0.6s loop); calm
 #   "glow"     — outer halo pulsing alpha (~0.7s loop)
 #   "shake"    — high-frequency ±1 px tremor; "about to fire"
 #   "sparkle"  — twinkles around the card's perimeter
 #   "marching" — dashed border that scrolls ("marching ants")
 #
-# `line-pets` lists chomp "pets" walking the firing card's
-# outline, chasing each other in array order (first leads, the rest
+# `line-pets` lists the pets walking the firing card's outline,
+# chasing each other in array order (first leads, the rest
 # trail at a fixed gap). Mirrors `[tome.decoration].line-pets` on
 # the menu side so both surfaces share a vocabulary. Theme-
 # agnostic — each pet's silhouette is its own colour signature.
@@ -437,7 +413,7 @@ anim-enabled = true
 fire = "off"   # the firing card, on button-up
 cancel = "off" # cards that became unreachable mid-gesture
 armed = "off"  # live cue on the firing card mid-stroke
-line-pets = [] # chomp pets orbiting the firing card
+line-pets = [] # pets walking around the firing card
 
 # Card-text base font size in points. The arrow column rides at
 # `font-size + 1` so directional glyphs stay a hair taller than
@@ -463,41 +439,16 @@ fires-app-icon = true
 
 # Banner shown at the cursor when the in-progress gesture falls off
 # every reachable rule. Independent of `[cast].theme` — works under
-# any theme (chomp's red wall-flash on no-match is a separate,
-# theme-specific cue and stays under chomp).
+# any theme.
 #
 #   "off"       — no banner (default)
 #   "game-over" — arcade-style "GAME OVER" overlay anchored at the
 #                 cursor's upper-right (where the firing card would
 #                 have been). Scale-in pop on first appearance +
 #                 2 Hz blink while the stroke remains off every
-#                 rule. Pairs naturally with `[cast].theme =
-#                 "chomp"` but works under any theme.
+#                 rule.
 [cast.overlay.no-match]
 kind = "off"
-
-
-# -----------------------------------------------------------------
-# Cast theme — chomp special-theme knobs
-# -----------------------------------------------------------------
-# Only read when `[cast].theme = "chomp"`. Under every other theme
-# this block is ignored (a warning lists the dead keys). Picking
-# chomp as a theme also forces the trail's `style` /
-# `straighten-on-turn` and ignores `[cast.overlay.trail].width`
-# entirely — the arcade aesthetic is "the whole line, locked in",
-# so it gets its own scale knob below instead of mixing into the
-# per-style trail width.
-[cast.chomp]
-
-# Overall scale of the chomp trail. Replaces `width` under this
-# theme.
-#
-#   "s" — compact arcade-pixel-art feel (scale ≈ 2.0)
-#   "m" — calibrated baseline (scale ≈ 3.0)
-#   "l" — chunky / over-the-top (scale ≈ 4.5)
-#
-# Unknown values clamp to "m". Validate with `wand config --validate`.
-size = "m"
 
 
 # -----------------------------------------------------------------
@@ -510,16 +461,8 @@ size = "m"
 # Particle explosion at the cursor the moment a gesture fires.
 [cast.fire.burst]
 
-#   "off"           — no burst (default)
-#   "burst"         — omnidirectional particle explosion (~0.7s)
-#   "arcade-score"  — arcade Chomp bonus-tile readout: a yellow
-#                     monospaced "+N" floats up from the cursor
-#                     (~40pt over 800ms) and fades. The value is
-#                     picked at random per fire from the eight
-#                     canonical arcade scores (100 / 200 / 300 /
-#                     500 / 700 / 1000 / 2000 / 5000). Works under
-#                     any theme, but pairs naturally with
-#                     `[cast].theme = "chomp"`.
+#   "off"    — no burst (default)
+#   "burst"  — omnidirectional particle explosion (~0.7s)
 kind = "off"
 
 # Burst particle colour:
@@ -598,8 +541,7 @@ layout = "list"
 #   "system"   — frosted-glass system blur, OS control-accent hover,
 #                .labelColor rows (the default)
 #   "terminal" — phosphor green hover (black text) on solid black
-#   "chomp"    — yellow accent on black with yellow rows; pairs with
-#                `[cast].theme = "chomp"` for a coordinated arcade look
+#   "chomp"    — yellow accent on black with yellow rows
 #   "rainbow"  — white rows on deep violet-black, hot-rose hover. Pair
 #                with `[tome.decoration.border].effect = "rainbow"` for the
 #                animated spectrum outline
@@ -685,7 +627,7 @@ close = "off"
 # decoration. Set `true` to restore the system menu shadow.
 shadow = false
 
-# Chomp "pets" that walk the panel's rounded outline. Default
+# Pets that walk the panel's rounded outline. Default
 # `[]` (no pets). Theme-agnostic — each pet's silhouette is its own
 # colour signature, so they stand alongside any `[tome].theme`.
 # When more than one is listed they chase each other around the rim
@@ -734,7 +676,7 @@ color-cycle-ms = 4000
 #   1     — hairline (thin rim, very subtle)
 #   2     — default; reads as a clean panel edge
 #   4     — bold ribbon
-#   8+    — chunky / arcade-pixel feel; pairs well with chomp / mono
+#   8+    — chunky / pixel-art feel; pairs well with chomp / mono
 width = 2
 
 

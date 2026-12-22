@@ -102,16 +102,7 @@ final class HUDContentView: NSView {
                           alpha: CGFloat,
                           dx: CGFloat, dy: CGFloat, scale: CGFloat,
                           armed: ArmedEffect, linePets: [LinePet]) {
-        // Chomp theme thickens every card border (the default
-        // 1pt reads too thin against the neon-blue / rainbow
-        // palette this theme uses); standard themes keep the 1pt
-        // baseline. Corner radius stays uniform across both card
-        // states — under chomp the firing card distinguishes
-        // itself via the rainbow border (palette's
-        // `cardsFiresBorderColor`) rather than a separate shape
-        // treatment.
         let cornerR: CGFloat = 10
-        let borderW: CGFloat = o.chomp != nil ? 3 : 1
 
         // Armed-cue transform contribution. `pulse` breathes the
         // whole card, `shake` jitters it; the rest decorate around
@@ -162,22 +153,11 @@ final class HUDContentView: NSView {
             fill.setFill()
             bg.fill()
         }
-        // Firing-card border priority: `cardFiresBorderMode` (theme
-        // override for the firing state only) > `cardBorderMode`
-        // (shared default for every card). Empty fires-border mode
-        // falls back so themes that don't care about per-state
-        // borders keep the historical "one border colour" behaviour.
-        let borderMode: TrailColorMode
-        if c.kind == .fires, let firesBorder = o.cardFiresBorderMode {
-            borderMode = firesBorder
-        } else {
-            borderMode = o.cardBorderMode
-        }
-        let border = borderMode.currentColor(
+        let border = o.cardBorderMode.currentColor(
             at: now, strokeSeed: o.strokeSeed,
             cyclePeriod: o.colorCyclePeriod)
         border.setStroke()
-        bg.lineWidth = borderW
+        bg.lineWidth = 1
         bg.stroke()
         c.text.draw(with: c.rect.insetBy(dx: o.cardPadX, dy: o.cardPadY),
                     options: TrailView.textOpts)
@@ -189,7 +169,7 @@ final class HUDContentView: NSView {
                             accent: border, now: nowArmed, in: o)
         // Line-pets walk the card's outline, independent of `armed`.
         // Theme-agnostic: each pet's silhouette is its own colour
-        // signature (yellow chomp / red ghost), so the array
+        // signature (yellow `chomp` / red `ghost`), so the array
         // renders the same under any `[cast].theme`. Pets chase each
         // other in array order — first leads, the rest trail by a
         // fixed `petChaseGapPt` so the listing reads as a chase

@@ -314,7 +314,7 @@ public struct TomeDecorationSpec: Sendable, Equatable {
     /// read as a fringe on the border decoration. Set `true` to
     /// restore the system menu shadow look.
     public let shadow: Bool
-    /// Chomp "pets" that walk the panel's rounded outline. Default
+    /// Line-pets that walk the panel's rounded outline. Default
     /// `[]` (no pets). Theme-agnostic — each pet's silhouette is
     /// baked in, so they stand alongside any `[tome].theme`. When
     /// more than one is configured they chase each other in array
