@@ -260,6 +260,8 @@ date it was last checked against the code.
 - [CLAUDE.md](../CLAUDE.md) — the constraints to read before
   editing (Y-axis convention, side-table policy, TCC grant
   preservation, …)
+- [capabilities.md](capabilities.md) — what wand can do today, the
+  baseline its move onto sill is measured against
 - [safety-roadmap.md](safety-roadmap.md) — the five failsafe
   layers, which ship and which are planned
 - [commit-convention.md](commit-convention.md) — pointer to the

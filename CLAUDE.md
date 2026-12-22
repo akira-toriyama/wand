@@ -2,7 +2,8 @@
 
 この repo で作業するための指針。**今日** 成り立っている制約と作業手順だけを書く。設計の経緯は
 [docs/architecture.md](docs/architecture.md)、計画中の failsafe の層は
-[docs/safety-roadmap.md](docs/safety-roadmap.md)、用語は [docs/glossary.md](docs/glossary.md) にある。
+[docs/safety-roadmap.md](docs/safety-roadmap.md)、用語は [docs/glossary.md](docs/glossary.md)、UI を sill に
+移すときに減らしてはならない機能の一覧は [docs/capabilities.md](docs/capabilities.md) にある。
 それらの中身をここに貼り戻さない。
 
 ## 用語

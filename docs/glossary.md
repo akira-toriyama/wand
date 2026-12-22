@@ -130,17 +130,17 @@ every reachable rule. `kind = "game-over"` draws the arcade-style
 ### fire burst
 The click-through effect radiating particles at the cursor position the
 moment a gesture fires. Works independently even with
-`[cast.overlay].enabled = false`. `kind = "burst"` enables, `kind = "off"`
-disables.
+`[cast.overlay].enabled = false`. `kind = "burst"` radiates particles,
+`kind = "arcade-score"` floats a `+N` score, `kind = "off"` disables.
 - Config: `[cast.fire.burst]`
 - Code: `WandAdapterMacOS/BurstManager`
 - **Don't call it:** particles, explosion, effect, flare
 
 ### fire decal
 The mark drawn at the cursor position the moment a gesture fires, lingering
-for a while before fading out. Choose from `ink-splatter` / `paint-blob` /
-`scorch` / `star` (`off` disables). Unlike the trail it is placed **once, at
-the moment of firing**, not while drawing.
+for a while before fading out. `kind = "ink-splatter"` enables, `kind = "off"`
+disables. Unlike the trail it is placed **once, at the moment of firing**, not
+while drawing.
 - Config: `[cast.fire.decal]` (`kind` / `duration-ms` / `size`)
 - Code: `WandAdapterMacOS/DecalManager`
 - **Don't call it:** splash, stain, mark, sticker

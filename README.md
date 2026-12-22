@@ -35,7 +35,7 @@ Out of the box (the bundled [`config.toml`](config.toml)):
 | `L` left | minimize the window | any app |
 
 A translucent trail follows the cursor as you draw — match color
-while the shape so far fires a rule, no-match color once it doesn't.
+while the shape can still become a rule, no-match color once it can't.
 Around the cursor, small cards lay out **what's reachable from here**
 in the direction of each card's next arrow, and the one that fires
 right now is tinted in the match color. At the gesture's start point
@@ -49,8 +49,8 @@ animations in `[cast.overlay.cards]`.
 
 The assist cards can animate out — drop, slide, explode, vibrate,
 or burst with fireworks / confetti particles. Pick one effect for
-the moment a card becomes unreachable mid-gesture (`unmatch`) and
-another for the moment a rule actually fires (`match`), both in
+the moment a card becomes unreachable mid-gesture (`cancel`) and
+another for the moment a rule actually fires (`fire`), both in
 `[cast.overlay.cards]`. Default is silent. Fire-moment effects
 that work even when the trail overlay is off — the trail-end burst
 in `[cast.fire.burst]` and the post-fire ink decal in
@@ -121,8 +121,8 @@ Each row also accepts `subtitle`, a `header` separator, and
 `tint` / `tint-colors` / `icon-anim` for SF-Symbol icons — see
 [`config.toml`](config.toml) for the full per-row vocabulary. Panel-
 wide visual settings live in `[tome.row]`, `[tome.animation]`
-(`open` / `close` ∈ `off | fade | pop`), and `[tome.decoration]`
-(`border ∈ off | rainbow`). `[tome].layout` switches the panel
+(`open` / `close` ∈ `off | fade | pop`), `[tome.decoration]`
+(`shadow`, `line-pets`), and `[tome.decoration.border]` (`effect`). `[tome].layout` switches the panel
 between `list`, `toolbar`, and `labeled-toolbar`.
 
 Items can also produce **dynamic submenus**. Set `dynamic` to a
@@ -344,10 +344,10 @@ their own click-through windows:
 
 ```toml
 [cast.fire.burst]
-kind = "burst"          # off | burst
+kind = "burst"          # off | burst | arcade-score
 
 [cast.fire.decal]
-kind = "ink-splatter"   # off | ink-splatter | paint-blob | scorch | star
+kind = "ink-splatter"   # off | ink-splatter
 duration-ms = 3000
 size = 60
 ```
