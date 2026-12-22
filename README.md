@@ -224,18 +224,14 @@ curl --create-dirs -o ~/.config/wand/config.toml \
 
 # One-time setup so the Accessibility grant persists across upgrades
 $(brew --prefix)/share/wand/setup-signing-cert.sh   # create the signing identity (asks for your login password once)
-wand daemon --resign                                # re-sign + restart
-
-open "$(brew --prefix)/opt/wand/Wand.app"   # triggers AX prompt
+wand daemon --resign                                # re-sign + start as a login service
 ```
 
 Then grant **Accessibility** to *wand* (System Settings → Privacy
-& Security → Accessibility) and launch the daemon with `wand`.
-
-To start it automatically at login:
+& Security → Accessibility) and restart the daemon:
 
 ```sh
-brew services start wand
+brew services restart wand
 ```
 
 After every `brew upgrade wand`, run `wand daemon --resign` once.
