@@ -19,9 +19,17 @@ class Wand < Formula
   depends_on macos: :tahoe
 
   def install
+    # A plist that holds only the version, for the linker to put into the
+    # binary. Started through the bin/wand symlink, wand does not find
+    # Wand.app, and Bundle.main reads this plist.
+    system "/usr/libexec/PlistBuddy", "-c",
+           "Add :CFBundleShortVersionString string #{version}", buildpath/"version.plist"
+
     # SwiftPM resolves sill / swift-toml-edit from GitHub at build time;
     # --disable-sandbox lets swiftpm write its cache.
-    system "swift", "build", "--disable-sandbox", "-c", "release"
+    system "swift", "build", "--disable-sandbox", "-c", "release",
+           "-Xlinker", "-sectcreate", "-Xlinker", "__TEXT",
+           "-Xlinker", "__info_plist", "-Xlinker", buildpath/"version.plist"
 
     app = prefix/"Wand.app"
     (app/"Contents/MacOS").mkpath
@@ -38,9 +46,8 @@ class Wand < Formula
     system "/usr/libexec/PlistBuddy", "-c",
            "Set :CFBundleShortVersionString #{version}", app/"Contents/Info.plist"
 
-    # Ship the signing helper under share/ so users can recover the
-    # persistent-TCC path later via `brew reinstall`, without needing to
-    # clone the source repo.
+    # Ship the signing script under share/: the user runs it once in a
+    # terminal to create the persistent identity (the caveats).
     pkgshare.install "setup-signing-cert.sh"
     chmod 0755, pkgshare/"setup-signing-cert.sh"
 
@@ -131,9 +138,10 @@ class Wand < Formula
   test do
     wand = prefix/"Wand.app/Contents/MacOS/wand"
     assert_path_exists wand
-    # --version prints the CFBundleShortVersionString that install stamps.
-    # The test starts the binary inside Wand.app (as halo's and facet's
-    # formulas do), so it reads that bundle's Info.plist.
+    # Started through the bin/wand symlink, wand prints the version in the
+    # binary's own plist. Started inside Wand.app, it prints the version in
+    # the bundle's Info.plist.
+    assert_equal "wand #{version}\n", shell_output("#{bin}/wand --version")
     assert_equal "wand #{version}\n", shell_output("#{wand} --version")
     # `config --emit-schema` prints config.toml's JSON Schema and exits
     # before wand starts the daemon.
