@@ -184,6 +184,8 @@ wand の存在理由に反する:
 （[Sources/WandAdapterMacOS/FailsafeMonitor.swift](Sources/WandAdapterMacOS/FailsafeMonitor.swift)）である。中身は、ボタンの
 押しっぱなしの timeout（`mouse-hold-timeout-seconds`）と、緊急解放キー（`emergency-release-key`）。緊急解放キーは受動的な
 `NSEvent` の global monitor で、解放の手順は冪等であり、実際に何かを解放したときだけ log を書く。log が空なら健全である。
+cast の trigger のボタンだけは、mouseUp を post せず、tap に stroke を終わらせる（`MacOSMouseSource.abandonStroke`）。tap が
+down を飲み込んだので、system は押されたことを知らず、合成した mouseUp は wand 自身の tap に戻って rule を発火させる。
 それぞれの設定の振る舞いは、config.toml の key のところに書いてある。
 
 **roadmap に関係なく、今成り立っている規則:**

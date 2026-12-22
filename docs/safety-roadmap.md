@@ -26,14 +26,20 @@ any single layer; combine them so one failure mode can't cascade.
    daemon force-posts a mouseUp at the current cursor position.
    Catches both wand-origin stuck states and external HID layers
    (Karabiner-Elements / Logitech Options / KVMs) that drop the
-   real up event. SHIPPED.
+   real up event. The trigger button of a cast is the exception: the
+   cast tap swallowed its down, so the system reads it as up and
+   there is nothing to release. The tap ends the stroke instead:
+   nothing fires, no mouseUp is posted, motion reaches the apps
+   again, and the button's real up passes through (`FailsafeCastTests`).
+   SHIPPED.
 2. **Emergency release key** — `[failsafe].emergency-release-key`,
    default `"esc"`. Implemented via
    `NSEvent.addGlobalMonitorForEvents` (passive observer — Esc
    still flows to the underlying app, so modals / cancels keep
    working). The release sequence is **idempotent**: releasing an
    un-held button is a no-op, so the firehose of normal Esc
-   presses is harmless. Only logs `log.line` when it *actually*
+   presses is harmless. A cast in progress ends the same way as in
+   layer 1. Only logs `log.line` when it *actually*
    released something, so an empty log = healthy. SHIPPED.
 3. **CLI escape hatch** — `wand --release-all` over the existing
    DNC channel. Works from a second shell / ssh / a keyboard

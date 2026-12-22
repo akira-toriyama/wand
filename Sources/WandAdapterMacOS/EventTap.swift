@@ -67,7 +67,8 @@ public final class MacOSMouseSource: MouseSource, @unchecked Sendable {
 
     private var tap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
-    private var handler: (@Sendable (WandEvent) -> Void)?
+    /// Set by `start`; tests set it alone, to install no tap.
+    var handler: (@Sendable (WandEvent) -> Void)?
 
     /// Overlay hooks; both run on the main-thread tap callback. Not
     /// `@Sendable` (unlike the protocol's `handler`) so the closures
@@ -77,6 +78,10 @@ public final class MacOSMouseSource: MouseSource, @unchecked Sendable {
     public var onStrokeEnd: (() -> Void)?
 
     private var capturing = false
+    /// The trigger button's last down was swallowed, so the system never
+    /// saw the button go down and has nothing to release. Outlives
+    /// `capturing`: a stroke the failsafe ends leaves the button held.
+    private var downSwallowed = false
     private var samples: [Sample] = []
     private var currentTarget: Target?
     private var strokeStart: TimeInterval = 0
@@ -105,6 +110,10 @@ public final class MacOSMouseSource: MouseSource, @unchecked Sendable {
     /// into capture. Arbitrary 64-bit sentinel — collisions are
     /// vanishingly unlikely with any real producer.
     private static let replaySentinel: Int64 = 0x5354_524B_E115
+
+    /// The one target lookup. A property only so that tests, which run
+    /// without the Accessibility grant, can stand in a target.
+    var resolveTarget: (CGPoint) -> Target? = AXTarget.resolveAt(point:)
 
     /// Probe whether a session event tap can be installed right now —
     /// the definitive Accessibility check for `wand config --doctor`.
@@ -223,9 +232,35 @@ public final class MacOSMouseSource: MouseSource, @unchecked Sendable {
         cancelWindowMs = cfg.recognition.cancelWindowMs
     }
 
+    /// Seconds the trigger button has been held in the stroke in
+    /// progress; nil without one.
+    var strokeHeldFor: TimeInterval? {
+        capturing ? CACurrentMediaTime() - strokeStart : nil
+    }
+
+    /// The button whose down this tap swallowed and whose up it has not
+    /// seen. `FailsafeMonitor` must not post a mouse-up for it: the event
+    /// would come back into this tap, where `handleUp` fires a rule or
+    /// replays a click.
+    var swallowedButton: Trigger.Button? {
+        downSwallowed ? trigger.button : nil
+    }
+
+    /// End the stroke in progress for the failsafe: nothing fires, no
+    /// click is replayed, the trail clears, and motion reaches the apps
+    /// again while the button is still down. The button's real up passes
+    /// through. False without a stroke.
+    @discardableResult
+    func abandonStroke() -> Bool {
+        guard capturing else { return false }
+        forceStrokeEnd()
+        return true
+    }
+
     /// Drop all in-progress stroke state without firing recognition
     /// or dispatch — used by paths that need to abandon mid-gesture
-    /// (mid-stroke config reload, tap-disable recovery). `onStrokeEnd`
+    /// (mid-stroke config reload, tap-disable recovery, the failsafe
+    /// through `abandonStroke`). `onStrokeEnd`
     /// clears the overlay trail so the user sees the gesture cancel
     /// visually. Precondition: caller has logged the reason.
     private func forceStrokeEnd() {
@@ -238,13 +273,16 @@ public final class MacOSMouseSource: MouseSource, @unchecked Sendable {
         onStrokeEnd?()
     }
 
-
-    private func handle(type: CGEventType,
+    /// The tap callback's body; internal so tests can feed it events
+    /// without a tap.
+    func handle(type: CGEventType,
                         event: CGEvent) -> Unmanaged<CGEvent>? {
         // The system disables our tap on timeout / heavy load; the
         // documented recovery is to simply flip it back on.
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
+            // The button may have come up and gone down again unseen.
+            downSwallowed = false
             // Promoted to log.line: a flapping tap is a real symptom
             // (system load, handler too slow) the user should be able
             // to see without WAND_DEBUG. Repeated firings are still
@@ -312,7 +350,10 @@ public final class MacOSMouseSource: MouseSource, @unchecked Sendable {
         // the user keeps normal mouse semantics (e.g. cmd+right-click
         // still raises the regular context menu).
         guard event.matches(expectedFlags: CGModifier.flags(trigger.modifiers))
-        else { return Unmanaged.passUnretained(event) }
+        else {
+            downSwallowed = false
+            return Unmanaged.passUnretained(event)
+        }
 
         // `event.location` is CG global coords (origin top-left,
         // Y grows DOWN). AX target resolution and click replay both
@@ -327,7 +368,7 @@ public final class MacOSMouseSource: MouseSource, @unchecked Sendable {
         // position — the `max|dx|=0` symptom (every sample identical).
         let cg = event.location
         downPoint = cg
-        currentTarget = AXTarget.resolveAt(point: cg)
+        currentTarget = resolveTarget(cg)
         // Focused-fallback synthesis — when the cursor-anchored AX
         // walk + CG fallback both failed (Desktop / Dock / menu bar),
         // synthesise a `Target` from `NSWorkspace.frontmostApplication`
@@ -346,6 +387,7 @@ public final class MacOSMouseSource: MouseSource, @unchecked Sendable {
                 isFocusedFallback: true)
         }
         capturing = true
+        downSwallowed = true
         strokeStart = CACurrentMediaTime()
         lastTurn = strokeStart
         lastDirCount = 0
@@ -431,6 +473,7 @@ public final class MacOSMouseSource: MouseSource, @unchecked Sendable {
     }
 
     private func handleUp(event: CGEvent) -> Unmanaged<CGEvent>? {
+        downSwallowed = false
         guard capturing else { return Unmanaged.passUnretained(event) }
         let expired = strokeExpired         // capture before resetting state
         let wasCancelled = cancelled

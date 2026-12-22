@@ -155,7 +155,7 @@ entries.
 | right click | tome entry, list layout | row context menu |
 | click elsewhere | tome open | closes it |
 | Esc | tome open | closes it |
-| Esc | a mouse button is held down | releases the button (`[failsafe].emergency-release-key`) |
+| Esc | a mouse button is held down | releases the button, or ends the cast without firing (`[failsafe].emergency-release-key`) |
 
 ## 7. CLI
 
