@@ -17,16 +17,14 @@
 // (measured 2026-12-22 with `sips -g pixelWidth` and `iconutil -c iconset`).
 //
 // The symbol's shape comes from the macOS that runs this script, so compare the
-// new icon with the committed one before you commit it. The shape has changed
-// once: the icon drawn as `wand.and.stars` on 2026-05-26 is the shape that
-// macOS 26.7.3 draws as `wand.and.stars.inverse`.
+// new icon with the committed one before you commit it.
 
 import AppKit
 import ImageIO
 import UniformTypeIdentifiers
 
 let icns = "assets/Wand.icns"
-let symbolName = "wand.and.stars.inverse"
+let symbolName = "wand.and.stars"
 let background = NSColor(srgbRed: 0.36, green: 0.22, blue: 0.78, alpha: 1)
 let foreground = NSColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)
 
@@ -83,10 +81,15 @@ func renderIcon(pixels: Int, symbolSize: CGSize) -> CGImage {
     // In a layer of its own, `sourceAtop` paints only where the symbol has
     // alpha, not the square below it.
     ctx.beginTransparencyLayer(auxiliaryInfo: nil)
-    symbol.draw(in: CGRect(x: (side - symbolSize.width) / 2,
-                           y: (side - symbolSize.height) / 2,
-                           width: symbolSize.width,
-                           height: symbolSize.height))
+    // The light and the dark appearance fill opposite ends of this symbol's
+    // wand (measured on macOS 26.7.3, 2026-12-22). Fix one, or the icon follows
+    // the setting of the Mac that runs this.
+    NSAppearance(named: .darkAqua)!.performAsCurrentDrawingAppearance {
+        symbol.draw(in: CGRect(x: (side - symbolSize.width) / 2,
+                               y: (side - symbolSize.height) / 2,
+                               width: symbolSize.width,
+                               height: symbolSize.height))
+    }
     foreground.setFill()
     canvas.fill(using: .sourceAtop)
     ctx.endTransparencyLayer()
