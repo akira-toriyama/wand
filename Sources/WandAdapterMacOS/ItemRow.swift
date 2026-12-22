@@ -149,7 +149,7 @@ final class ItemRow: NSView {
     func applyTheme(_ colors: TomeColors) {
         themeColors = colors
         rowAccent = colors.accentRandomSplatoon
-            ? NSColorParse.randomSplatoonInk()
+            ? Inks.randomSplatoon()
             : nil
         applyIdleStyle()
     }

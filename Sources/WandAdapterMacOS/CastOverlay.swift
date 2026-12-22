@@ -19,6 +19,7 @@ import CoreGraphics
 import Effects   // drawLinePets (shared line-pet drawing; re-exports Palette)
 import Gesture
 import Palette
+import PaletteKit   // NSColor.parseToken
 import ScreenCoords
 import WandCore
 
@@ -160,7 +161,7 @@ public final class CastOverlay {
                                     fallback: .white)
         view.badgeBackgroundColor = palette.badgeBackgroundColor.isEmpty
             ? nil
-            : NSColorParse.nsColor(palette.badgeBackgroundColor)
+            : NSColor.parseToken(palette.badgeBackgroundColor)
         view.effectIntensity = CGFloat(cfg.intensity.multiplier)
         view.minStrokePx = CGFloat(cfg.recognition.minStrokePx)
         view.finalHoldDuration = TimeInterval(ov.trail.finalHoldMs) / 1000.0

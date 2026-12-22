@@ -51,9 +51,9 @@ let package = Package(
         // neon flash data + `drawLinePets`, plus `PaletteKit` + `ThemeKitUI`
         // for ONE widget: the row context menu is sill's `ThemedMenu`
         // (wand#128), fed a `ResolvedPalette` derived from the same
-        // `TomeColors` the rows are painted with. Everything else keeps
-        // wand's own NSColorParse. sill 0.6.0 moves the pure `LinePet`
-        // vocabulary into
+        // `TomeColors` the rows are painted with. PaletteKit also reads
+        // the config's color tokens (`NSColor.parseToken`). sill 0.6.0
+        // moves the pure `LinePet` vocabulary into
         // `Palette` (so a no-AppKit Core can validate it) and adds
         // `drawLinePets(…chaseGap:)` — both consumed by wand's line-pets
         // dedup. WandCore also takes the `Toml` module — the family's ONE
@@ -108,8 +108,11 @@ let package = Package(
         // the status file.
         // Floor 10.5.0 — the first tag with `Glob` and `ScreenCoords`
         // (sill#261).
+        // Floor 11.1.0 — `NSColor.parseToken` (11.0.0, sill#262) replaces
+        // wand's own color parser. The 11.0.0 major removed the chomp trail
+        // parts and renamed the unit of a frozen frame; wand uses neither.
         .package(url: "https://github.com/akira-toriyama/sill.git",
-                 .upToNextMinor(from: "10.5.0")),
+                 .upToNextMinor(from: "11.1.0")),
         // swift-toml-edit — the family's ONE TOML implementation (Sill-1).
         // Provides the `Toml` module WandCore reads config with
         // (`Toml.parseFlat`, whose `Document{tables,arrays}` matches wand's
@@ -189,6 +192,8 @@ let package = Package(
                 .product(name: "DaemonKit", package: "sill"),
                 .product(name: "Gesture", package: "sill"),
                 .product(name: "ScreenCoords", package: "sill"),
+                // PaletteKit: `NSColor.parseToken`, for the burst's color.
+                .product(name: "PaletteKit", package: "sill"),
             ]),
         .testTarget(
             name: "WandCoreTests",

@@ -5,6 +5,7 @@
 // surfaces (SF:<name> / emoji / file paths / app:<bundle-id>).
 
 import AppKit
+import PaletteKit   // NSColor.parseToken
 import WandCore
 
 /// Stateless icon resolver. Every call is independent — no per-row
@@ -159,7 +160,7 @@ enum IconResolver {
                     NSImage.SymbolConfiguration(paletteColors: [tintColor]))
             } else if !tintColors.isEmpty {
                 let resolved: [NSColor] = tintColors.compactMap { spec in
-                    if let c = NSColorParse.nsColor(spec) { return c }
+                    if let c = NSColor.parseToken(spec) { return c }
                     log.line("icon-resolver: unknown tint-colors entry "
                              + "\"\(spec)\" on SF Symbol — skipped")
                     return nil
@@ -169,7 +170,7 @@ enum IconResolver {
                         NSImage.SymbolConfiguration(paletteColors: resolved))
                 }
             } else if !tint.isEmpty {
-                if let c = NSColorParse.nsColor(tint) {
+                if let c = NSColor.parseToken(tint) {
                     cfg = cfg.applying(
                         NSImage.SymbolConfiguration(hierarchicalColor: c))
                 } else {

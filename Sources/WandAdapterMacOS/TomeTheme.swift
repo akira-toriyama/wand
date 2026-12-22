@@ -3,6 +3,7 @@
 // NSColor mirror of Core's `TomeThemePalette` (Core stays AppKit-free).
 
 import AppKit
+import PaletteKit   // NSColor.parseToken
 import WandCore
 
 /// Per-kind stroke colour for non-animated `TomeBorder` cases.
@@ -58,7 +59,7 @@ struct TomeColors {
     /// (chomp / terminal black, mono OLED, etc).
     let background: NSColor?
     /// When `true`, each `ItemRow` rolls its own random ink from
-    /// `NSColorParse.splatoonInks` at init time and keeps it
+    /// `Inks.splatoon` at init time and keeps it
     /// across every hover. Set when the palette's `accentColor` is
     /// the `"splatoon"` token. Panel-open creates fresh `ItemRow`
     /// instances → fresh per-row inks; the colour only changes
@@ -68,7 +69,7 @@ struct TomeColors {
 
     static func resolve(_ palette: TomeThemePalette) -> TomeColors {
         let pick: (String) -> NSColor? = { s in
-            s.isEmpty ? nil : NSColorParse.nsColor(s)
+            s.isEmpty ? nil : NSColor.parseToken(s)
         }
         let isSplatoonAccent = palette.accentColor
             .trimmingCharacters(in: .whitespaces)

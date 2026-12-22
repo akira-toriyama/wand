@@ -199,8 +199,9 @@ domain, default and effect.
 `splatoon`, and `random`.
 
 Color names in the config (`red`, `teal`, …) are macOS system colors, which differ
-between light and dark. sill's `parseColorToken` maps names to fixed sRGB values and
-does not know `teal`, `indigo`, `brown` or the `system*` names.
+between light and dark. `cyan` and `magenta` are fixed sRGB values. sill's
+`NSColor.parseToken` reads every color token; its `parseColorToken` maps `red` and the
+other names to fixed values too, so wand does not call it.
 
 ## 9. Distribution
 
@@ -244,7 +245,6 @@ AppKit that is not its own class:
 | `NSAnimationContext`: open, close, decal fade | `PanelController.swift`, `DecalManager.swift` | sill `ShellFade` for `fade`; SwiftUI for `pop` and the decal | t-akz8, t-ppa0 |
 | global mouse-down and Esc monitors | `PanelController.swift` | stays, or a sill part; sill's `ShellDismissMonitor` watches local events only | t-e6x0 |
 | `lockFocus` image drawing | `IconResolver.swift`, `BurstManager.swift` | SwiftUI for the icon chip and the tint of card icons; deleted for the particle | t-akz8, t-zcdp, t-ppa0 |
-| color tokens (no AppKit view) | `NSColorParse.swift` | sill `PaletteKit` | t-rr8d |
 
 The release build of `main` on 2026-12-22 reports five Swift 6 concurrency warnings, all
 in this code: `DecalManager.swift` lines 96 and 97 and `PanelController.swift` lines 378
