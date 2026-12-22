@@ -252,10 +252,10 @@ Deleting every child of a folder hides the folder too (on the next panel
 open; the live panel keeps the chevron row in place, unresponsive to
 hover). Native middle-click tome only: absent from `tome --open` and
 from the child rows of a [[dynamic submenu]].
-- Code: `WandCore/TomeHidden` (the pure filter core),
-  `PanelTree.applyHidden` / `PanelController.showDeleteMenu` /
-  `PanelController.handleDelete` (adapter side), `Controller.tomeHidden`
-  (session state)
+- Code: `WandCore/TomeHidden` (the filter for one panel level),
+  `WandCore/PanelTree.applyHidden` (the walk over the folders),
+  `PanelController.showDeleteMenu` / `PanelController.handleDelete`
+  (adapter side), `Controller.tomeHidden` (session state)
 - **Don't call it:** right-click menu (in code / docs), NSMenu
 
 ### excludes

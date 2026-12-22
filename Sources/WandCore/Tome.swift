@@ -43,8 +43,8 @@ public struct TomeTemplate: Sendable, Equatable {
 /// hints (`group`, `separatorBefore`).
 public struct TomeItem: Sendable, Equatable {
     public let name: String
-    /// Path of parent submenus (top-down). Empty = top level. Adapter
-    /// builds the tree by walking items in document order: a group
+    /// Path of parent submenus (top-down). Empty = top level.
+    /// `PanelTree.build` walks the items in document order: a group
     /// folder is created on first reference and items append into it.
     public let group: [String]
     /// Draw a separator immediately above this item. Lets the user

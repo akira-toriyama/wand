@@ -125,32 +125,3 @@ public enum TomePanel {
         controller.show()
     }
 }
-
-/// One node in the panel tree. Built from the flat `[TomeItem]`
-/// list by `PanelTree.build`. `separatorBefore` is carried on
-/// `.item` only — folder nodes don't need it because each item that
-/// opens a new section keeps its own flag.
-///
-/// `.placeholder` is used for synthesized disabled rows (e.g. "(no
-/// items)" when a dynamic-item expansion's shell command returned
-/// nothing). It's NOT in the tree at build time; only injected into
-/// expansion results at hover time.
-indirect enum PanelNode {
-    case item(TomeItem)
-    case folder(name: String, children: [PanelNode])
-    case placeholder(label: String)
-
-    /// Stable-within-a-session identity for the DnD sort override
-    /// (wand#127). Keyed on the display name — two same-named items
-    /// at one level share an id and keep their relative order (see
-    /// `TomeOrder.apply`). `nil` = the node never participates
-    /// in reordering. The id is threaded into each `ItemRow` at
-    /// build time so rows and nodes can't drift apart.
-    var orderID: String? {
-        switch self {
-        case .item(let i):             return "item:\(i.name)"
-        case .folder(let name, _):     return "folder:\(name)"
-        case .placeholder:             return nil
-        }
-    }
-}
