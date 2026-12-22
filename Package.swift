@@ -106,8 +106,10 @@ let package = Package(
         // between the daemon and its CLI: liveness by a locked
         // /tmp/wand.lock (it replaced wand's `pgrep -f`), the DNC post,
         // the status file.
+        // Floor 10.5.0 — the first tag with `Glob` and `ScreenCoords`
+        // (sill#261).
         .package(url: "https://github.com/akira-toriyama/sill.git",
-                 .upToNextMinor(from: "10.4.0")),
+                 .upToNextMinor(from: "10.5.0")),
         // swift-toml-edit — the family's ONE TOML implementation (Sill-1).
         // Provides the `Toml` module WandCore reads config with
         // (`Toml.parseFlat`, whose `Document{tables,arrays}` matches wand's
