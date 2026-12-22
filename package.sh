@@ -64,7 +64,8 @@ fi
 
 # CFBundleIconFile = Wand (set in Info.plist) tells Launch Services
 # to look for Wand.icns in Resources/. Committed binary lives in
-# assets/; regenerate with scripts/make-icon.sh.
+# assets/; regenerate with
+# `swift packaging/icon/generate-wand-icon.swift`.
 if [[ -f assets/Wand.icns ]]; then
   cp assets/Wand.icns "$APP/Contents/Resources/Wand.icns"
 fi
