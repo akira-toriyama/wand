@@ -221,24 +221,25 @@ per row (process spawn), 100 ms hard timeout — use sparingly.
 brew install akira-toriyama/tap/wand
 curl --create-dirs -o ~/.config/wand/config.toml \
   https://raw.githubusercontent.com/akira-toriyama/wand/main/config.toml
-open "$(brew --prefix)/opt/wand/Wand.app"   # triggers AX prompt
+
+# One-time setup so the Accessibility grant persists across upgrades
+$(brew --prefix)/share/wand/setup-signing-cert.sh   # create the signing identity (asks for your login password once)
+wand daemon --resign                                # re-sign + start as a login service
 ```
 
 Then grant **Accessibility** to *wand* (System Settings → Privacy
-& Security → Accessibility) and launch the daemon with `wand`.
-
-To start it automatically at login:
+& Security → Accessibility) and restart the daemon:
 
 ```sh
-brew services start wand
+brew services restart wand
 ```
 
-The formula bundles a `Wand.app` (LSUIElement — no Dock icon) plus
-a stable self-signed code-signing identity created in your login
-keychain on first install, so the Accessibility grant persists across
-`brew upgrade wand`. If the keychain isn't reachable during install,
-the formula falls back to ad-hoc signing and prints a loud warning
-with a one-line recovery path. Details:
+After every `brew upgrade wand`, run `wand daemon --resign` once.
+The formula installs a `Wand.app` (LSUIElement — no Dock icon) that is
+signed ad-hoc, because an install cannot reach your login keychain, and
+macOS drops the Accessibility grant of an ad-hoc-signed app on every
+upgrade. `wand daemon --resign` signs the app with the persistent
+identity and restarts the daemon. Details:
 [packaging/homebrew/](packaging/homebrew/).
 
 ## Configuration
