@@ -13,9 +13,6 @@
 # App bundles produced by local build scripts (M5)
 *.app/
 
-# Icon generator scratch (packaging/icon/generate-wand-icon.swift)
-Wand.iconset/
-
 # Code signing (M5: setup-signing-cert.sh writes the identity name here)
 .signing-id
 
