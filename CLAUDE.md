@@ -408,7 +408,7 @@ commit の慣習の参考資料は、fleet の [CONTRIBUTING.md](https://github.
   [`docs/DESIGN.md`](https://github.com/akira-toriyama/sill/blob/main/docs/DESIGN.md)。wand が使うもの: `Palette` /
   `Effects`（line-pet、border） / `CLIKit`（CLI の文法） / `ConfigSchema`（taplo の schema） / `LogKit`（logger） /
   `FileWatch`（設定の hot reload） / `DaemonKit`（daemon とその CLI をつなぐ link: lock、DNC の post、status ファイル） /
-  `Gesture`（stroke の認識）。
+  `Gesture`（stroke の認識） / `Glob`（bundle id と title の `*` / `?` の照合）。
 - **[swift-toml-edit](https://github.com/akira-toriyama/swift-toml-edit)** — family で唯一の TOML の実装（`Toml` module。
   toml_edit の Swift への移植）。wand は config.toml の parse に使う。
 

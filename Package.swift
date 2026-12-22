@@ -142,6 +142,9 @@ let package = Package(
                 // `WandEvent` carries its `Sample`, so every target that
                 // reads samples links it too.
                 .product(name: "Gesture", package: "sill"),
+                // Glob: the `*` / `?` match behind `apps`, `[exclude].apps`
+                // and `filter-title`.
+                .product(name: "Glob", package: "sill"),
             ]),
         .target(
             name: "WandAdapterMacOS",

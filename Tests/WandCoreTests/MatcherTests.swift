@@ -1,12 +1,12 @@
-// Matcher / glob / candidates / resolve / exclude.
+// Matcher: match / candidates / resolve / exclude, and `filter-title`.
+// The glob itself is sill's `Glob`, tested there.
 
 import XCTest
 @testable import WandCore
 
 /// Test helper: build a minimal `Target` from a bundle id for the
-/// match callsites that don't exercise title / pid / frame /
-/// windowID. The empty title means filter-title tests must pass it
-/// explicitly (none of these tests do).
+/// match callsites that don't exercise pid / frame / windowID.
+/// The filter-title tests pass a title.
 private func tgt(_ bid: String, title: String = "") -> Target {
     Target(pid: 0, bundleID: bid, title: title,
            frame: .zero, windowID: 0)
@@ -139,18 +139,21 @@ final class MatcherTests: XCTestCase {
                             rules: rules, excludes: ["com.apple.finder"]))
     }
 
-    func testGlobWildcards() {
-        XCTAssertTrue(Matcher.glob("*chrome*", "com.google.chrome"))
-        XCTAssertTrue(Matcher.glob("com.apple.?afari", "com.apple.safari"))
-        XCTAssertFalse(Matcher.glob("com.apple.safari", "com.google.chrome"))
+    func testFilterTitleGlobsTheWholeTitleIgnoringCase() {
+        XCTAssertEqual(ruleForTitle("Pull requests · GitHub", filter: "*github*"), "hit")
+        XCTAssertNil(ruleForTitle("Pull requests · GitHub", filter: "github*"))
     }
 
-    func testGlobLeadingTrailingStarsAndQuestion() {
-        XCTAssertTrue(Matcher.glob("*", "anything"))
-        XCTAssertTrue(Matcher.glob("", ""))             // both empty → match
-        XCTAssertFalse(Matcher.glob("?", ""))           // ? needs one char
-        XCTAssertTrue(Matcher.glob("a*b", "axxxb"))
-        XCTAssertTrue(Matcher.glob("a*b", "ab"))        // * can match zero
-        XCTAssertFalse(Matcher.glob("a*b", "axx"))      // tail must match
+    func testFilterTitleMatchesATitleThatContainsAsterisks() {
+        // Emacs titles a window `*scratch*`. A `*` in the title must not
+        // use up the wildcard of the filter.
+        XCTAssertEqual(ruleForTitle("*scratch* - Emacs", filter: "*emacs"), "hit")
+        XCTAssertEqual(ruleForTitle("*scratch*", filter: "*"), "hit")
+    }
+
+    private func ruleForTitle(_ title: String, filter: String) -> String? {
+        Matcher.match(pattern: "D", target: tgt("org.gnu.Emacs", title: title),
+                      rules: [Rule(name: "hit", pattern: "D", apps: ["*"],
+                                   filterTitle: filter, action: .key("cmd+w"))])?.name
     }
 }
