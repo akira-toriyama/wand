@@ -9,6 +9,7 @@
 
 import XCTest
 import CoreGraphics
+import Gesture
 @testable import WandCore
 import WandAdapterTest
 

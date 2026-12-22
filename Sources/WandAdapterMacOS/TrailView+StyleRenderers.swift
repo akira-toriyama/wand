@@ -6,6 +6,7 @@
 
 import AppKit
 import CoreGraphics
+import Gesture
 import WandCore
 
 extension TrailView {

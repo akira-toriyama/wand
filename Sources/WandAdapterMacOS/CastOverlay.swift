@@ -17,7 +17,9 @@
 import AppKit
 import CoreGraphics
 import Effects   // drawLinePets (shared line-pet drawing; re-exports Palette)
+import Gesture
 import Palette
+import ScreenCoords
 import WandCore
 
 /// What the overlay shows next to the cursor: the shape drawn so far
@@ -503,7 +505,7 @@ final class TrailView: NSView {
         }
         self.valid = valid
         self.hint = hint
-        let cocoa = ScreenCoords.cocoaPoint(fromCG: cg)
+        let cocoa = appKitPoint(fromCG: cg, primaryHeight: NSScreen.primaryHeight)
         let p = CGPoint(x: cocoa.x - originOffset.x,
                         y: cocoa.y - originOffset.y)
         if origin == nil {

@@ -8,6 +8,8 @@
 import AppKit
 import DaemonKit
 import Foundation
+import Gesture
+import ScreenCoords
 import WandCore
 import WandAdapterMacOS
 
@@ -225,7 +227,8 @@ public final class Controller: @unchecked Sendable {
         TomePanel.present(
             filteredItems: visibleItems,
             target: event.target,
-            cocoaPoint: ScreenCoords.cocoaPoint(fromCG: event.point),
+            cocoaPoint: appKitPoint(fromCG: event.point,
+                                    primaryHeight: NSScreen.primaryHeight),
             layout: cfg.tome.layout,
             shortcutBadge: cfg.tome.row.shortcutBadge,
             iconChip: cfg.tome.row.iconChip,

@@ -130,10 +130,10 @@ XCTest の制約は facet と同じ。CommandLineTools だけではテストを�
   - [Sources/WandAdapterMacOS/CGTrigger.swift](Sources/WandAdapterMacOS/CGTrigger.swift) —
     `Trigger.Button` から CGEvent の mask / type / ボタン番号への変換と、両方の tap が使う、修飾キーの厳密な一致判定の
     ための `CGModifier.flags`。
-  - [Sources/WandAdapterMacOS/ScreenCoords.swift](Sources/WandAdapterMacOS/ScreenCoords.swift) —
-    CG（Y が下向き）と Cocoa（Y が上向き）の相互変換。primary の画面の高さを基準にした反転は、**すべての** display で
-    正しい。**呼び出しごとに `NSScreen.main.frame.height` から反転を導かない**。カーソルが primary の外にある、複数
-    display の構成で壊れる。
+  - [Sources/WandAdapterMacOS/PrimaryScreen.swift](Sources/WandAdapterMacOS/PrimaryScreen.swift) —
+    `NSScreen.primaryHeight`。CG（Y が下向き）と AppKit（Y が上向き）の相互変換は、sill の `ScreenCoords` の関数に、
+    この高さを渡して行う。primary の画面の高さを基準にした反転は、**すべての** display で正しい。
+    **`NSScreen.main.frame.height` を渡さない**。カーソルが primary の外にある、複数 display の構成で壊れる。
   - [Sources/WandAdapterMacOS/AppIconCache.swift](Sources/WandAdapterMacOS/AppIconCache.swift) —
     `(bundleID) → (localizedName, resized NSImage)` の対応を持つ cache。
     `NSRunningApplication.runningApplications(withBundleIdentifier:)` は、忙しいマシンでは 1 回の呼び出しに 5–20 ms
@@ -240,17 +240,19 @@ wand の存在理由に反する:
 
 ### 認識のアルゴリズム
 
-アルゴリズムそのもの（優勢な軸での量子化、`L U R D` のアルファベット、連続した同じ方向の統合）は、
-[docs/architecture.md → Recognition](docs/architecture.md#recognition) の 1 か所で説明している。コードは
-[Sources/WandCore/Recognition.swift](Sources/WandCore/Recognition.swift)。制約:
+認識器は sill の `Gesture` module である。アルゴリズム（優勢な軸での量子化、`L U R D` のアルファベット、連続した同じ
+方向の統合）は sill の
+[`Recognition.swift`](https://github.com/akira-toriyama/sill/blob/main/Sources/Gesture/Recognition.swift) に、wand が
+決める分（しきい値、時間、Y の向き）は [docs/architecture.md → Recognition](docs/architecture.md#recognition) にある。
+制約:
 
-- **Y 軸は上に向かって増える**。`dy > 0` ⇒ `.up`。これを反転させない。テストの fixture（`testStraightDownThenRight`）が
-  この慣習を固定している。adapter の sample は `CGEvent.location`（CG の global 座標、Y が下向き）から来ており、
+- **Y 軸は上に向かって増える**。`dy > 0` ⇒ `.up`。これを反転させない。sill の `testFourCardinalDirections` と、wand の
+  `PipelineTests` が、この慣習を固定している。adapter の sample は `CGEvent.location`（CG の global 座標、Y が下向き）から来ており、
   [Sources/WandAdapterMacOS/EventTap.swift](Sources/WandAdapterMacOS/EventTap.swift) の `flipY` で符号を反転させている。
   **`NSEvent.mouseLocation` に切り替えて「単純化」しない**。tap がドラッグのイベントを飲み込むと、AppKit はそれを処理
   しない。そのため `NSEvent.mouseLocation` の元になるカーソルの cache は button-down の位置で固まり、どの sample も同じ
   座標を返す。M2 の初回の実行で学んだ（samples=600, max|dx|=0）。
-- **config.toml の `[cast].min-stroke-px` で調整できる**。`WandConfig.parse` が 4..200 にクランプする。
+- **config.toml の `[cast.recognition].min-stroke-px` で調整できる**。`WandConfig.parse` が 4..200 にクランプする。
 
 ### log
 
@@ -405,7 +407,9 @@ commit の慣習の参考資料は、fleet の [CONTRIBUTING.md](https://github.
 - **[sill](https://github.com/akira-toriyama/sill)** — theme と CLI の共有の土台。設計 →
   [`docs/DESIGN.md`](https://github.com/akira-toriyama/sill/blob/main/docs/DESIGN.md)。wand が使うもの: `Palette` /
   `Effects`（line-pet、border） / `CLIKit`（CLI の文法） / `ConfigSchema`（taplo の schema） / `LogKit`（logger） /
-  `FileWatch`（設定の hot reload） / `DaemonKit`（daemon とその CLI をつなぐ link: lock、DNC の post、status ファイル）。
+  `FileWatch`（設定の hot reload） / `DaemonKit`（daemon とその CLI をつなぐ link: lock、DNC の post、status ファイル） /
+  `Gesture`（stroke の認識） / `Glob`（bundle id と title の `*` / `?` の照合） /
+  `ScreenCoords`（CG と AppKit の座標の変換）。
 - **[swift-toml-edit](https://github.com/akira-toriyama/swift-toml-edit)** — family で唯一の TOML の実装（`Toml` module。
   toml_edit の Swift への移植）。wand は config.toml の parse に使う。
 

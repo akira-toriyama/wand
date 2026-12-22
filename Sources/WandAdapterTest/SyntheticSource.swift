@@ -8,6 +8,7 @@
 
 import CoreGraphics
 import Foundation
+import Gesture
 import WandCore
 
 public final class SyntheticMouseSource: MouseSource, @unchecked Sendable {

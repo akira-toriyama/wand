@@ -5,6 +5,7 @@ import AppKit
 import Foundation
 import CLIKit
 import DaemonKit
+import Gesture
 import WandCore
 import WandAdapterMacOS
 
@@ -109,7 +110,7 @@ extension WandApp {
         source.start { event in
             let dirs = Recognition.recognize(samples: event.samples,
                                               minStrokePx: cfg.recognition.minStrokePx)
-            let (dx, dy) = event.samples.span
+            let (dx, dy) = event.samples.excursion
             guard !dirs.isEmpty else {
                 FileHandle.standardOutput.write(Data((
                     "(too short)  samples=\(event.samples.count)  "

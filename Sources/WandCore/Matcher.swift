@@ -1,4 +1,5 @@
 import Foundation
+import Glob
 
 /// Predicate evaluator for `filter-shell` rows. Returns `true` when
 /// the shell command exits 0 inside the adapter's bounded budget.
@@ -55,12 +56,11 @@ public enum Matcher {
                                   rules: [Rule],
                                   isFocusedFallback: Bool = false) -> [Rule] {
         guard !prefix.isEmpty else { return [] }
-        let bid = bundleID.lowercased()
         let want: RuleContext = isFocusedFallback ? .focused : .cursor
         return rules.filter {
             $0.pattern.hasPrefix(prefix)
                 && $0.context == want
-                && appsAllow($0.apps, bundleID: bid)
+                && appsAllow($0.apps, bundleID: bundleID)
         }
     }
 
@@ -77,8 +77,7 @@ public enum Matcher {
     }
 
     public static func isExcluded(bundleID: String, by excludes: [String]) -> Bool {
-        let bid = bundleID.lowercased()
-        return excludes.contains { glob($0.lowercased(), bid) }
+        excludes.contains { globMatch(bundleID, pattern: $0) }
     }
 
     /// Tome counterpart of `match` — filters items by both the
@@ -113,12 +112,9 @@ public enum Matcher {
                                      target: Target,
                                      evalShell: ShellFilterEval)
         -> Bool {
-        let bid = target.bundleID.lowercased()
-        if !appsAllow(apps, bundleID: bid) { return false }
-        if !filterTitle.isEmpty {
-            let title = target.title.lowercased()
-            if !glob(filterTitle.lowercased(), title) { return false }
-        }
+        if !appsAllow(apps, bundleID: target.bundleID) { return false }
+        if !filterTitle.isEmpty,
+           !globMatch(target.title, pattern: filterTitle) { return false }
         if !filterShell.isEmpty {
             if !evalShell(filterShell) { return false }
         }
@@ -138,32 +134,12 @@ public enum Matcher {
         for f in filters {
             if f.hasPrefix("!") {
                 let pat = String(f.dropFirst())
-                if glob(pat.lowercased(), bundleID) { return false }
+                if globMatch(bundleID, pattern: pat) { return false }
             } else {
                 anyPositive = true
-                if glob(f.lowercased(), bundleID) { anyMatch = true }
+                if globMatch(bundleID, pattern: f) { anyMatch = true }
             }
         }
         return anyPositive ? anyMatch : true
-    }
-
-    /// Case sensitivity: caller lowercases both sides before calling.
-    static func glob(_ pattern: String, _ s: String) -> Bool {
-        let p = Array(pattern), t = Array(s)
-        var pi = 0, ti = 0
-        var starPi = -1, starTi = 0
-        while ti < t.count {
-            if pi < p.count, (p[pi] == "?" || p[pi] == t[ti]) {
-                pi += 1; ti += 1
-            } else if pi < p.count, p[pi] == "*" {
-                starPi = pi; starTi = ti; pi += 1
-            } else if starPi != -1 {
-                pi = starPi + 1; starTi += 1; ti = starTi
-            } else {
-                return false
-            }
-        }
-        while pi < p.count, p[pi] == "*" { pi += 1 }
-        return pi == p.count
     }
 }
