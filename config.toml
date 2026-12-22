@@ -276,9 +276,10 @@ color-cycle-ms = 2000
 #                     moved enough to recognise any direction)
 #   color-no-match  — once the shape matches no rule (e.g. you set
 #                     up "RD" but drew "RL")
-# Accepts a name (blue red green orange purple pink yellow white
-# black, or "accent" for the system accent color), a hex string
-# ("#rgb" / "#rrggbb" / "#rrggbbaa"), or a reserved dynamic token:
+# Accepts a name (blue red green orange purple pink yellow teal
+# indigo brown gray white black cyan magenta, or "accent" for the
+# system accent color), a hex string ("#rgb" / "#rrggbb" /
+# "#rrggbbaa"), or a reserved dynamic token:
 #
 #   "rainbow"   — smooth hue cycle (~3s period)
 #   "neon"      — electric palette interpolated on a ~2s cycle

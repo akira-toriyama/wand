@@ -2,8 +2,8 @@
 // cast HUD (gesture trail + assist cards) and the tome panel —
 // each carry a String-token palette (`CastThemePalette` /
 // `TomeThemePalette`) whose values flow on to the per-key config
-// defaults and are resolved to `NSColor` at draw time by the adapter's
-// `NSColorParse`. This file is the seam that DERIVES those String tokens
+// defaults and are resolved to `NSColor` at draw time by the adapter,
+// with sill's `NSColor.parseToken`. This file is the seam that DERIVES those String tokens
 // from sill's authoritative `ThemeSpec` instead of hand-keeping a wand
 // palette per theme, so "stop saying copy facet's theme" holds in code:
 // one sill catalog change reaches both wand surfaces.
@@ -128,7 +128,7 @@ extension CastThemePalette {
         badgeBackgroundColor: "#0f0a1f")
 
     /// `splatoon` — per-stroke random Turf-War ink (the `"splatoon"`
-    /// token rolls one ink from `NSColorParse.splatoonInks` per stroke).
+    /// token rolls one ink from `Inks.splatoon` per stroke).
     static let wandSplatoon = CastThemePalette(
         trailColor: "splatoon",
         trailColorNoMatch: "#000000",
@@ -183,8 +183,8 @@ extension TomeThemePalette {
 }
 
 /// Format a sill `HexColor` as a wand color token: `#RRGGBB`, or
-/// `#RRGGBBAA` when the color carries a non-opaque alpha. The adapter's
-/// `NSColorParse` accepts both forms.
+/// `#RRGGBBAA` when the color carries a non-opaque alpha. sill's
+/// `NSColor.parseToken`, which the adapter reads tokens with, accepts both.
 func themeHex(_ c: HexColor) -> String {
     if c.alpha >= 1.0 { return String(format: "#%06X", c.rgb) }
     let a = Int((c.alpha * 255).rounded())

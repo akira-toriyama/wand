@@ -5,6 +5,7 @@ import AppKit
 import DaemonKit
 import Foundation
 import FileWatch
+import PaletteKit   // NSColor.parseToken
 import ScreenCoords
 import WandCore
 import WandAdapterMacOS
@@ -231,8 +232,8 @@ extension WandApp {
                     // mix of team inks at the cursor.
                     decalManager.emit(
                         at: cocoaPoint,
-                        color: NSColorParse.randomSplatoonInk(),
-                        palette: NSColorParse.splatoonInks,
+                        color: Inks.randomSplatoon(),
+                        palette: Inks.splatoon,
                         kind: decalSpec.kind,
                         durationSec: TimeInterval(decalSpec.durationMs)
                             / 1000.0,
@@ -250,9 +251,9 @@ extension WandApp {
                     case "", "trail":
                         burstColor = color
                     case "splatoon":
-                        burstColor = NSColorParse.randomSplatoonInk()
+                        burstColor = Inks.randomSplatoon()
                     default:
-                        burstColor = NSColorParse.nsColor(
+                        burstColor = NSColor.parseToken(
                             burstSpec.color) ?? color
                     }
                     burstManager.emit(
