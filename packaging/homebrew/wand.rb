@@ -135,6 +135,11 @@ class Wand < Formula
     # The test starts the binary inside Wand.app (as halo's and facet's
     # formulas do), so it reads that bundle's Info.plist.
     assert_equal "wand #{version}\n", shell_output("#{wand} --version")
+    # `config --emit-schema` prints config.toml's JSON Schema and exits
+    # before wand starts the daemon.
+    schema = shell_output("#{wand} config --emit-schema")
+    assert_match "http://json-schema.org/draft-07/schema#", schema
+    assert_match "\"title\" : \"wand config.toml\"", schema
     # `config --validate` touches no event tap / AX — safe in the test
     # sandbox. wand finds ~ through CoreFoundation, which reads
     # CFFIXED_USER_HOME and ignores the HOME that brew sets to testpath:
