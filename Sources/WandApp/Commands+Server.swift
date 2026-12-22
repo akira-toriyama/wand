@@ -264,7 +264,7 @@ extension WandApp {
         }
         controller.start()
 
-        let failsafe = FailsafeMonitor(config: cfg.failsafe)
+        let failsafe = FailsafeMonitor(config: cfg.failsafe, cast: source)
         failsafe.start()
 
         // Everything the daemon runs on must outlive the run loop by

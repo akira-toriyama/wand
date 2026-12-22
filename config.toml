@@ -106,13 +106,15 @@ apps = []
 # Maximum time (seconds) any mouse button may stay reported as
 # `down` before wand force-releases it. Catches both wand-origin
 # stuck states and external HID layers (Karabiner-Elements,
-# Logitech Options, KVMs) that drop the real up event.
+# Logitech Options, KVMs) that drop the real up event. A cast held
+# this long ends without firing.
 # Clamped 5..300.
 mouse-hold-timeout-seconds = 30
 
 # Emergency release key. Observed via NSEvent global monitor —
 # passively, so the underlying app still receives the key (Esc still
-# closes modals, cancels input, etc). The release sequence is
+# closes modals, cancels input, etc). It also ends a cast in
+# progress, without firing. The release sequence is
 # idempotent: releasing an un-held button is a no-op, so the
 # firehose of normal Esc presses is harmless. Only logs when wand
 # actually released something — quiet log = healthy, an entry =

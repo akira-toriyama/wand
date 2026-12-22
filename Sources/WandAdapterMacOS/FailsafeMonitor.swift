@@ -4,6 +4,12 @@
 //   • Esc emergency-release key (Layer 2)
 // See CLAUDE.md and the `[failsafe]` block in the bundled
 // `config.toml` for the WHY of each layer; this file just wires them.
+//
+// Both layers release a held button in one of two ways:
+//   • a button the system saw go down: post its mouse-up.
+//   • the cast trigger's button: its down was swallowed by wand's own tap,
+//     so `CGEventSource.buttonState` reads it as up and there is no down to
+//     pair a mouse-up with. The tap ends the stroke instead.
 
 import AppKit
 import CoreGraphics
@@ -14,12 +20,14 @@ import WandCore
 public final class FailsafeMonitor: @unchecked Sendable {
 
     private let config: FailsafeConfig
+    private let cast: MacOSMouseSource
     private var escMonitor: Any?
     private var holdTimer: Timer?
     private var buttonDownSince: [UInt32: Date] = [:]
 
-    public init(config: FailsafeConfig) {
+    public init(config: FailsafeConfig, cast: MacOSMouseSource) {
         self.config = config
+        self.cast = cast
     }
 
     @MainActor
@@ -61,11 +69,14 @@ public final class FailsafeMonitor: @unchecked Sendable {
     }
 
     @MainActor
-    private func fireEmergencyRelease() {
+    func fireEmergencyRelease() {
+        if let held = cast.strokeHeldFor, cast.abandonStroke() {
+            log.line("[failsafe] emergency release fired "
+                + "(ended the cast after \(Int(held))s, nothing fires)")
+        }
         var released: [String] = []
         for entry in mouseButtons {
-            if CGEventSource.buttonState(
-                .combinedSessionState, button: entry.button) {
+            if seenDown(entry.button) {
                 postMouseUp(button: entry.button)
                 released.append(entry.name)
                 buttonDownSince[entry.button.rawValue] = nil
@@ -94,12 +105,18 @@ public final class FailsafeMonitor: @unchecked Sendable {
     }
 
     @MainActor
-    private func checkButtonHold() {
+    func checkButtonHold() {
+        if let held = cast.strokeHeldFor,
+           held >= Double(config.mouseHoldTimeoutSec) {
+            log.line("[failsafe] cast trigger held \(Int(held))s"
+                + " (> \(config.mouseHoldTimeoutSec)s)"
+                + " — ending the cast, nothing fires")
+            cast.abandonStroke()
+        }
         let now = Date()
         for entry in mouseButtons {
             let key = entry.button.rawValue
-            let down = CGEventSource.buttonState(
-                .combinedSessionState, button: entry.button)
+            let down = seenDown(entry.button)
             if down {
                 if let since = buttonDownSince[key] {
                     let elapsed = now.timeIntervalSince(since)
@@ -119,6 +136,14 @@ public final class FailsafeMonitor: @unchecked Sendable {
                 buttonDownSince[key] = nil
             }
         }
+    }
+
+    /// Whether the system holds this button as down, so that a mouse-up
+    /// would release it. Never true for a button the cast tap swallowed.
+    private func seenDown(_ button: CGMouseButton) -> Bool {
+        cast.swallowedButton?.cgButtonNumber != Int64(button.rawValue)
+            && CGEventSource.buttonState(.combinedSessionState,
+                                         button: button)
     }
 
     @MainActor

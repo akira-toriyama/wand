@@ -204,6 +204,11 @@ let package = Package(
             name: "WandIntegrationTests",
             dependencies: ["WandCore", "WandAdapterTest",
                            .product(name: "Gesture", package: "sill")]),
+        // The cast tap and the failsafe, fed CGEvents directly: no tap is
+        // installed and no Accessibility grant is needed.
+        .testTarget(
+            name: "WandAdapterMacOSTests",
+            dependencies: ["WandAdapterMacOS", "WandCore"]),
         // The command line: `WandApp.grammar` resolved and dispatched the
         // way `main` does, minus the exit. `@testable import` of the
         // executable target is why `@main enum WandApp` is not a
