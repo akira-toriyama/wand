@@ -325,8 +325,8 @@ wand は **headless** である（`LSUIElement`、Dock のアイコンもウィ�
 - **文法は 1 つの表 `WandApp.grammar` である**（[Sources/WandApp/Main.swift](Sources/WandApp/Main.swift)）。sill の
   `CLIKit.Grammar` で書く。ほかはすべて CLIKit がそこから導く: argv の解決、どの handler が走るか、`--help`（全体と domain
   ごと）、`--version`、すべての使い方のエラー（exit `2`。答えになる help で終わる `wand: …` の 1 行）、EXIT CODES の表。
-  規則（1 つの domain に verb は 1 つ、modifier はそれを挙げている verb でだけ使える、`requires`、引数の数、値としての負の数、
-  did-you-mean）は sill のもので、`Sources/CLIKit/CLIKit.swift` と導入の手引き
+  規則（1 回の呼び出しで domain に渡す verb は 1 つ、modifier はそれを挙げている verb でだけ使える、`requires`、引数の
+  数、値としての負の数、did-you-mean）は sill のもので、`Sources/CLIKit/CLIKit.swift` と導入の手引き
   [`docs/clikit.md`](https://github.com/akira-toriyama/sill/blob/main/docs/clikit.md) にある。wand が持つのは、語彙、要約、値の
   **意味**（`--at` は 2 つの有限な数でなければならず、`cast --test` の PATTERN は認識器が作れるものでなければならない。
   どちらも違えば exit `2`）、それぞれの handler である。
