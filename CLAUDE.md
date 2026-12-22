@@ -10,7 +10,7 @@
 
 UI と設定の用語は、すべて [`docs/glossary.md`](docs/glossary.md) に従う。正式な名前を使い、`Don't call it:` に
 挙がっている同義語は **使わない**。正式な名前は、**cast**、**tome**、assist card、badge、trail、fire burst、
-fire decal、chomp、line-pet、non-activating panel、child panel、tome entry、tome layout、dynamic submenu、
+fire decal、line-pet、non-activating panel、child panel、tome entry、tome layout、dynamic submenu、
 AX target、external trigger、excludes、… である。用語の追加と改名は、コードの変更と同じ PR に入れる。
 
 CLI の verb と TOML の table 名も、同じように足並みを揃える。文章と help には、今使われている形

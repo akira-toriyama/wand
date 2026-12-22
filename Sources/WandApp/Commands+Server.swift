@@ -99,14 +99,6 @@ extension WandApp {
                                     config: cfg)
         reloadTarget = controller
 
-        // Fire-moment effect managers — owned here for the
-        // daemon's lifetime. Declared up here (instead of after the
-        // overlay block) so the overlay's `onCherryEaten` hook can
-        // close over `arcadeScoreManager` directly.
-        let decalManager = DecalManager()
-        let burstManager = BurstManager()
-        let arcadeScoreManager = ArcadeScoreManager()
-
         // Cast-trail overlay (passive observer of the sample
         // stream). Held for the process lifetime via `app.run()`.
         // Declared `outside` the `if` so the live-reload hook below
@@ -115,30 +107,6 @@ extension WandApp {
         if cfg.overlay.enabled {
             overlay = CastOverlay(cfg)
             overlay?.show()
-            // Chomp cherry pickup — `+N` arcade-score popup floats
-            // up from the cherry's screen position when the face
-            // catches it. Always uses the `.arcadeScore` kind here
-            // (independent of `[cast.fire.burst].kind` which only
-            // governs the rule-fire moment); cherries are a chomp-
-            // theme flourish and the popup is part of that vibe.
-            overlay?.onCherryEaten = { [weak controller] cocoaPt in
-                MainActor.assumeIsolated {
-                    guard let cfg = controller?.config else { return }
-                    // Trail colour resolved per-fire so the popup
-                    // matches the live theme even if the user has
-                    // overridden `[cast.overlay.trail].color`.
-                    let color = TrailColorMode.parse(
-                        cfg.overlay.trail.color, fallback: .systemYellow
-                    ).currentColor(
-                        at: CACurrentMediaTime(),
-                        strokeSeed: UInt64.random(in: 0..<UInt64.max),
-                        cyclePeriod: TimeInterval(
-                            cfg.overlay.colorCycleMs) / 1000.0)
-                    arcadeScoreManager.emit(
-                        at: cocoaPt, color: color,
-                        kind: .arcadeScore)
-                }
-            }
             // Cache the target app icon across drag samples — a single
             // NSRunningApplication lookup per stroke (the bundleID is
             // frozen at button-down) keeps the per-sample path cheap.
@@ -165,8 +133,8 @@ extension WandApp {
                     // exact-match-fires-now: drawing just `D` when
                     // rules `DL` / `DLU` exist is still on-track and
                     // should keep the trail in the match colour
-                    // (and skip the chomp ghost + GAME OVER cues
-                    // until a non-prefix direction lands). The exact-
+                    // (and skip the GAME OVER banner until a
+                    // non-prefix direction lands). The exact-
                     // match-fires signal is still available — any
                     // `hint.rows.fires = true` carries it.
                     let cands = Matcher.candidates(
@@ -233,10 +201,10 @@ extension WandApp {
         // explosion). Both live in their own click-through windows,
         // INDEPENDENT of `[cast.overlay].enabled`, so the user can
         // disable the trail HUD and still get the cursor-anchored
-        // fire effects. The managers themselves are declared
-        // earlier (so the overlay's cherry hook can close over the
-        // arcade-score manager); here we just wire the rule-fire
-        // dispatch into them.
+        // fire effects. The managers are owned here for the daemon's
+        // lifetime.
+        let decalManager = DecalManager()
+        let burstManager = BurstManager()
         controller.onGestureFire = { [weak controller] cgPoint in
             MainActor.assumeIsolated {
                 guard let cfg = controller?.config else { return }
@@ -285,17 +253,10 @@ extension WandApp {
                         burstColor = NSColorParse.nsColor(
                             burstSpec.color) ?? color
                     }
-                    // Dispatch by kind — only one of the managers
-                    // gates on the kind it handles (others no-op),
-                    // so the same call shape works regardless of
-                    // which arcade-flavour the user picked.
                     burstManager.emit(
                         at: cocoaPoint, color: burstColor,
                         kind: burstSpec.kind,
                         intensity: CGFloat(cfg.intensity.multiplier))
-                    arcadeScoreManager.emit(
-                        at: cocoaPoint, color: burstColor,
-                        kind: burstSpec.kind)
                 }
             }
         }
@@ -310,8 +271,7 @@ extension WandApp {
         // FailsafeMonitor drops its emergency-release key, and the effect
         // managers own their click-through windows.
         withExtendedLifetime((controller, watcher, failsafe,
-                              decalManager, burstManager,
-                              arcadeScoreManager)) {
+                              decalManager, burstManager)) {
             app.run()
         }
         exit(0)

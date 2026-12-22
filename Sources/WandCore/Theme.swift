@@ -10,18 +10,13 @@
 //
 // Mirrors perch's `perchThemeSpec` bridge. The projection is maximally
 // sill-driven (atelier Q5): every surface that has a sensible sill role
-// derives from it. Three exceptions stay wand-local because sill has no
+// derives from it. Two exceptions stay wand-local because sill has no
 // equivalent or the surface is an ENGINE, not a static palette:
 //   * `neon` / `splatoon` — dynamic engine themes (per-frame neon cycle,
 //     per-stroke Splatoon ink). No sill *theme* exists for them; the
 //     dynamic tokens (`"neon"` / `"splatoon"`) are resolved by the
 //     adapter's `TrailColorMode`. Their surrounding chrome stays the
 //     hand-tuned wand palette.
-//   * `chomp` — IS a sill catalog theme; its arcade constants derive
-//     from the typed `Theme.chomp.spec` (see `Chomp`), but the wall-blue
-//     outline/border arrangement + the rainbow firing border are wand
-//     motion, so the special `Chomp.castPalette` / `.tomePalette` shape
-//     is kept (over sill values).
 //   * `system` — the native look (OS control-accent trail + frosted
 //     vibrancy surfaces); sill's `system` spec is a vibrancy sentinel,
 //     not a concrete palette, so wand expresses it with empty-string
@@ -97,13 +92,12 @@ private func wandSpec(_ name: String) -> ThemeSpec {
 
 /// Project a (canonical) theme name onto the cast HUD's String-token
 /// palette. Standard themes derive every surface from sill roles;
-/// `neon` / `splatoon` / `chomp` / `system` are the documented
-/// exceptions (see file header).
+/// `neon` / `splatoon` / `system` are the documented exceptions (see
+/// file header).
 public func wandCastPalette(_ name: String) -> CastThemePalette {
     switch name.lowercased() {
     case "neon":     return .wandNeon
     case "splatoon": return .wandSplatoon
-    case "chomp":    return Chomp.castPalette       // sill-derived constants
     case "system":   return .wandSystem
     default:
         let spec = wandSpec(name)                   // sill canonical palette
@@ -115,9 +109,8 @@ public func wandCastPalette(_ name: String) -> CastThemePalette {
             cardsBorderColor:     themeHex(spec.primary),
             cardsBodyColor:       bg,
             cardsTextColor:       themeHex(spec.foreground),
-            // firing card inherits trail accent / directional text /
-            // directional border (the historical "" semantics); a solid
-            // themed badge backdrop so the icon doesn't float on frost.
+            // A solid themed badge backdrop, so the icon doesn't float
+            // on frost.
             badgeBackgroundColor: bg)
     }
 }
@@ -164,7 +157,6 @@ public func wandTomePalette(_ name: String) -> TomeThemePalette {
     switch name.lowercased() {
     case "neon":     return .wandNeon
     case "splatoon": return .wandSplatoon
-    case "chomp":    return Chomp.tomePalette       // sill-derived constants
     case "system":   return TomeThemePalette()      // all empty → native vibrancy
     default:
         let spec = wandSpec(name)

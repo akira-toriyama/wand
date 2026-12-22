@@ -9,6 +9,5 @@ KVMs
 Logitech
 LSUIElement
 NSMenu
-pacman
 pyonkichi
 scry

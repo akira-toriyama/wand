@@ -7,9 +7,9 @@ import AppKit
 import Effects   // LinePet / drawLinePets (shared line-pet drawing; re-exports Palette)
 import WandCore
 
-/// Click-through view that paints one or more chomp "pets"
-/// (`chomp`, `ghost`) walking the panel's rounded outline. Pets
-/// share a single 60 fps timer so the rim doesn't accumulate
+/// Click-through view that paints the line-pets (`chomp`, `ghost`)
+/// walking the panel's rounded outline. Pets share a single 60 fps
+/// timer so the rim doesn't accumulate
 /// independent animation loops. Each pet's centre traces `bgFrame`
 /// directly; the configured outer margin gives them room to spill
 /// past the border. The leader is at the live time `t`; subsequent
@@ -21,8 +21,8 @@ final class TomePetsView: NSView {
     private let bgFrameInView: CGRect
     private let cornerRadius: CGFloat
     private let pets: [LinePet]
-    /// Scale factor multiplied into every pet's geometry (pellet
-    /// radius / ghost dimensions) and the chase gap. Derived from
+    /// Scale factor multiplied into every pet's geometry and
+    /// the chase gap. Derived from
     /// `[tome.row].font-size` so a larger panel gets proportionally
     /// larger pets — without this, the ghost shrinks visually as the
     /// panel grows.

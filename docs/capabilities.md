@@ -12,6 +12,9 @@ when, and why).
 - **How:** read from the source, the committed schema and the CI log. **Nothing here
   was exercised on a Mac for this document.** A row that a task proves wrong is
   corrected in that task's pull request.
+- **Removed by decision:** the animated trail of the `chomp` theme and the rising `+N`
+  score (2026-12-22, the maintainer's decision: they are dropped, not moved onto sill).
+  `chomp` stays as a plain color theme, a tome border effect and a line-pet.
 - **Who reads it:** each task that replaces a surface copies the rows of that surface
   into its acceptance list, ports the behavior into tests before it deletes the old
   implementation, and checks the rows again on the VM gate.
@@ -32,9 +35,7 @@ to move.
 | badge | the target app's icon at the point where the stroke started | `HUDContentView.draw(_:)` | SwiftUI |
 | assist cards | the directions reachable from here, and the card that fires on release | `HUDContentView.draw(_:)` over an `NSVisualEffectView` masked to the card shapes | SwiftUI over a sill backdrop |
 | no-match banner | `GAME OVER` at the cursor | `TrailView.draw(_:)` | SwiftUI |
-| chomp | corridor, pellets, face and ghost in place of the trail | `ChompRenderer`, called from `TrailView.draw(_:)` | sill chomp part driven by the stroke |
 | fire burst | particles at the cursor when a cast fires | `BurstManager`: one `NSWindow` and one `CAEmitterLayer` per fire | sill `OverlayShell` + a sill particle part |
-| fire burst, `arcade-score` | a rising `+N` | `ArcadeScoreManager`: one `NSWindow` and one `CATextLayer` per fire | sill `OverlayShell` + a sill score part |
 | fire decal | an ink splatter that stays, then fades | `DecalManager`: one `NSWindow` and one `DecalView.draw(_:)` per fire | sill `OverlayShell` + `InkSplatterView` |
 | tome panel and child panels | the tome entries, in one of three tome layouts | `NonActivatingPanel` + `NSStackView` + `ItemRow` | sill window shell + sill list / toolbar parts |
 | tome decoration | border, line-pets, shadow | `CALayer` border, `TomePetsView.draw(_:)`, the window's shadow | SwiftUI stroke or `AnimatedBorderView`, `LinePetsView` |
@@ -50,7 +51,7 @@ to move.
 | Trail color tokens: a color name, hex, `accent`, `rainbow`, `neon`, `splatoon`; an empty value takes the theme's color | `rainbow` and `neon` cycle in `color-cycle-ms`; `splatoon` picks one ink per stroke |
 | Outline behind the trail | `color-outline`; an empty value takes the theme's, and `system` has none |
 | Eight trail styles: `normal`, `dashed`, `dotted`, `pixel`, `ascii`, `rainbow-road`, `arrow`, `paws` | for `pixel`, `ascii` and `rainbow-road`, `width` counts cells or glyphs across the line; `normal`, `dashed` and `dotted` glow in the trail color |
-| During a stroke outside the chomp theme, the trail and the no-match banner redraw only when the cursor moves | with the cursor still, `rainbow`, `neon` and the blink stop |
+| During a stroke, the trail and the no-match banner redraw only when the cursor moves | with the cursor still, `rainbow`, `neon` and the blink stop; while the exit effect of the cards that left runs, both also redraw for 0.2 s after the shape stops matching |
 | `straighten-on-turn` snaps finished segments to the axis; off draws the raw cursor path | recognition is the same either way |
 | After a fire the trail holds, then fades | `final-hold-ms`; the fade starts at 66%; `0` clears the trail at once; with `straighten-on-turn` the last segment snaps to its axis first |
 | The badge, the cards and the no-match banner stay inside the rectangle around all displays | near the edge between two displays, one of them can span both |
@@ -59,8 +60,8 @@ to move.
 | One assist card per next direction, placed on that side of the cursor, plus a separate card for the rule that fires on release | the firing card picks a corner that overlaps no other card |
 | At most six reachable rules are listed | arrows show the remaining strokes only |
 | A card row is `arrow [icon] name`; icons scale with `font-size` | the next arrow is larger, bold and in the match color |
-| The firing card is filled in the match color and carries the target app's icon | `fires-app-icon`; 50% opaque, 78% without the blur; under the chomp theme it has the other cards' background and a rainbow border |
-| The theme sets the color of the cards' text and border | border 1 pt, 3 pt under the chomp theme; under `neon` it cycles, under `splatoon` it takes the ink of the stroke |
+| The firing card is filled in the match color and carries the target app's icon | `fires-app-icon`; 50% opaque, 78% without the blur |
+| The theme sets the color of the cards' text and border | border 1 pt; under `neon` it cycles, under `splatoon` it takes the ink of the stroke |
 | Card background: the theme's body color over the blur; without the blur, black at 80% | `blur-enabled`; the blur is the `.menu` material cut to the card and badge shapes; `system` has no body color |
 | Badge background: the theme's color at 95%; under `system`, the blur, or black at 80% without it | |
 | Armed cue on the firing card: `pulse`, `glow`, `shake`, `sparkle`, `marching` | |
@@ -70,19 +71,6 @@ to move.
 | A stroke that is cancelled or has expired shows the no-match color and its cards leave | |
 | Animations ignore the system's Reduce Motion setting | sill's parts honor it, so moving onto them changes what a Reduce Motion user sees |
 
-### Chomp theme
-
-`[cast.chomp].size` multiplies the sizes below by 2 / 3 / 4.5 for `s` / `m` / `l`.
-
-| Capability | Notes |
-|---|---|
-| The trail is a corridor of pellets, and a face follows the cursor and eats the bonuses it passes; plain pellets stay | pellet 4, pellet interval 14, corridor 32, wall 2.5, face radius 16, face lag 90 |
-| The chomp theme fixes the trail's style, width and straightening | `[cast.overlay.trail]` values for these are ignored |
-| Bonuses replace some pellets: a cherry, or the target app's icon | 4% each, fixed by position, so they do not flicker |
-| Eating a bonus pops a `+N` score and flashes the walls in rainbow colors | 0.45 s |
-| No match: the face turns into a ghost, the pellets dim to 30%, the walls flash red | flash 0.2 s |
-| After a fire the face runs to the end of the trail and eats the app icon there | 1.10 s in all, in place of `final-hold-ms`; skipped when that is `0` or the target has no icon |
-
 ## 3. Cast: what is drawn when it fires
 
 Both effects run at the cursor, in click-through windows, even when the overlay is off.
@@ -90,8 +78,7 @@ Both effects run at the cursor, in click-through windows, even when the overlay 
 | Capability | Notes |
 |---|---|
 | `burst`: particles in five hues around the burst color | about 36·`k` particles at 220·`k` ± 70·`k` pt/s, falling at 80·`k` pt/s², gone after 0.9 s |
-| `arcade-score`: `+100` … `+5000`, picked at random | 22 pt bold monospaced; rises 40 pt and fades in 0.8 s |
-| Burst color, also the color of `arcade-score`: `trail`, `splatoon`, a name or hex; empty means `trail` | `[cast.fire.burst].color` |
+| Burst color: `trail`, `splatoon`, a name or hex; empty means `trail` | `[cast.fire.burst].color` |
 | `ink-splatter` decal: 2 to 3 blots from ten inks, a new shape each time | holds for 66% of `duration-ms`, then fades; `size` is its width; not scaled by `k` |
 | Fires in quick succession overlap; none cuts another short | one window per fire |
 
@@ -198,7 +185,6 @@ domain, default and effect.
 | `[cast.overlay.badge]` | `enabled`, `size`, `anim-enabled` | 2 |
 | `[cast.overlay.cards]` | `fire`, `cancel`, `armed`, `line-pets`, `font-size`, `fires-app-icon` | 2 |
 | `[cast.overlay.no-match]` | `kind` | 2 |
-| `[cast.chomp]` | `size` | 2 |
 | `[cast.fire.burst]` | `kind`, `color` | 3 |
 | `[cast.fire.decal]` | `kind`, `duration-ms`, `size` | 3 |
 | `[[cast.cursor.rule]]`, `[[cast.focused.rule]]` | `name`, `pattern`, `apps`, `icon`, `filter-title`, `filter-shell`, `action-type`, `action-keys`, `action-verb`, `action-cmd`, `action-url` | 2, 5 |
@@ -237,7 +223,7 @@ The view, window and layer code in `Sources` at this baseline, and the task on t
 
 | Class | File | Today | Goes to | Task |
 |---|---|---|---|---|
-| `TrailView` | `CastOverlay.swift`, `TrailView+*.swift` | trail, chomp, no-match banner, stroke state | SwiftUI `Canvas`; geometry to `WandCore` | t-jzwg, t-zcdp |
+| `TrailView` | `CastOverlay.swift`, `TrailView+*.swift` | trail, no-match banner, stroke state | SwiftUI `Canvas`; geometry to `WandCore` | t-jzwg, t-zcdp |
 | `HUDContentView` | `HUDContentView.swift` | assist cards, badge, armed cue | SwiftUI; layout to `WandCore` | t-jzwg, t-zcdp |
 | `DecalView` | `DecalManager.swift` | ink splatter | sill `InkSplatterView` | t-ppa0 |
 | `NonActivatingPanel` | `PanelController.swift` | tome panel | floor: sill `makeWindowShell`, key mode `.never` | t-akz8 |
@@ -249,10 +235,9 @@ AppKit that is not its own class:
 | What | Where | Goes to | Task |
 |---|---|---|---|
 | overlay `NSWindow` | `CastOverlay.swift` | sill `OverlayShell` | t-zcdp |
-| one `NSWindow` per fire (three places) | `BurstManager.swift`, `DecalManager.swift`, `ArcadeScoreManager.swift` | sill `OverlayShell` | t-ppa0 |
+| one `NSWindow` per fire (two places) | `BurstManager.swift`, `DecalManager.swift` | sill `OverlayShell` | t-ppa0 |
 | `CAEmitterLayer` | `BurstManager.swift` | sill particle part | t-ppa0 |
 | `CAEmitterLayer` | `TrailView+Particles.swift` | sill `ParticleBurstView` | t-zcdp |
-| `CATextLayer` + `CABasicAnimation` | `ArcadeScoreManager.swift` | sill score part | t-nghp, t-ppa0 |
 | `NSVisualEffectView`, `.menu` | `CastOverlay.swift`, `PanelLayout.swift` | sill `ThemedBackdropView` with a blur | t-b0qv, then t-zcdp and t-akz8 |
 | `NSStackView`, `NSBox`, `NSTextField`, `NSImageView`, `NSTrackingArea`, `NSDraggingSource` | `PanelLayout.swift`, `ItemRow.swift` | sill `ThemedListView` and `ThemedToolBarView` | t-akz8 |
 | `CAKeyframeAnimation` border | `PanelController.swift` | sill `AnimatedBorderView` (`rainbow`), a SwiftUI stroke (the still ones) | t-akz8 |
@@ -271,7 +256,7 @@ capsule's `wand` profile (`make verify PROFILE=wand`) builds with `package.sh` a
 checks, on one display: the tome's event tap installs, a middle click opens the panel,
 its entries are in the AX tree, and a right click followed by `Delete` hides one entry.
 
-No gate covers the trail, badge, assist cards, chomp, the fire effects, the toolbar
+No gate covers the trail, badge, assist cards, the fire effects, the toolbar
 layouts, child panels, DnD sort, decoration, animations, `wand tome --open`, a second
 display, or the Homebrew build. The task that moves one of these surfaces adds its gate
 before it deletes the old implementation.

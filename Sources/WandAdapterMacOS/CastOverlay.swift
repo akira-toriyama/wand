@@ -106,17 +106,6 @@ public final class CastOverlay {
         view.originIcon = icon
     }
 
-    /// Called when Chomp's face crosses a cherry on the trail
-    /// (`[cast].theme = "chomp"` only). The point is in Cocoa
-    /// global screen coordinates (Y-up) — same shape
-    /// `ArcadeScoreManager.emit(at:)` and the rest of the App-layer
-    /// fire-moment effects expect, so the App layer can wire this
-    /// straight in.
-    public var onCherryEaten: ((CGPoint) -> Void)? {
-        get { view.onCherryEatenGlobal }
-        set { view.onCherryEatenGlobal = newValue }
-    }
-
     /// Apply a config change live — drives `[cast.overlay]` hot-reload
     /// from the config watcher. Every overlay field is reflected without a
     /// daemon restart, including `blur-enabled` (the blur subview is
@@ -139,19 +128,8 @@ public final class CastOverlay {
             : TrailColorMode.parse(ov.trail.colorOutline,
                                     fallback: .black)
         view.colorCyclePeriod = TimeInterval(ov.colorCycleMs) / 1000.0
-        // Chomp special theme: scale + straighten come from
-        // `[cast.chomp]`, not from `[cast.overlay.trail]`.
-        // `cfg.chomp` is `nil` under every other theme — the
-        // historical width / style / straighten path then applies
-        // unchanged.
-        view.chomp = cfg.chomp
-        if let pm = cfg.chomp {
-            view.strokeWidth = pm.size.scale
-            view.straightenOnTurn = true
-        } else {
-            view.strokeWidth = CGFloat(ov.trail.width)
-            view.straightenOnTurn = ov.trail.straightenOnTurn
-        }
+        view.strokeWidth = CGFloat(ov.trail.width)
+        view.straightenOnTurn = ov.trail.straightenOnTurn
         view.trailStyle = ov.trail.style
         view.badgeEnabled = ov.badge.enabled
         view.badgeSize = CGFloat(ov.badge.size)
@@ -178,18 +156,6 @@ public final class CastOverlay {
             ? .static(.white)
             : TrailColorMode.parse(palette.cardsTextColor,
                                     fallback: .white)
-        view.cardFiresMode = palette.cardsFiresColor.isEmpty
-            ? nil
-            : TrailColorMode.parse(palette.cardsFiresColor,
-                                    fallback: .systemBlue)
-        view.cardFiresTextMode = palette.cardsFiresTextColor.isEmpty
-            ? nil
-            : TrailColorMode.parse(palette.cardsFiresTextColor,
-                                    fallback: .white)
-        view.cardFiresBorderMode = palette.cardsFiresBorderColor.isEmpty
-            ? nil
-            : TrailColorMode.parse(palette.cardsFiresBorderColor,
-                                    fallback: NSColor.white.withAlphaComponent(0.18))
         view.badgeBackgroundColor = palette.badgeBackgroundColor.isEmpty
             ? nil
             : NSColorParse.nsColor(palette.badgeBackgroundColor)
@@ -252,12 +218,6 @@ final class TrailView: NSView {
     /// style — it flows from `[cast.overlay.trail].color` (see
     /// `TrailStyle`).
     var trailStyle: TrailStyle = .normal
-    /// `[cast.chomp]` payload. Non-nil flips the whole
-    /// trail render path to `ChompRenderer` (bypassing the
-    /// `trailStyle` switch entirely) and locks straighten-on-turn.
-    /// `nil` under every theme other than `.chomp`, so the
-    /// historical `trailStyle` switch is the default path.
-    var chomp: ChompSpec? = nil
     /// When `true` (default), every committed turn snaps the
     /// just-completed segment onto its axis so the trail reads as a
     /// clean orthogonal polyline — the historical hard-coded
@@ -289,10 +249,10 @@ final class TrailView: NSView {
     /// the tick loop in `kickExitAnimationTick` so the animation
     /// keeps running even when the cursor holds still mid-gesture.
     var effectArmed: ArmedEffect = .off
-    /// Chomp "pets" walking the firing card's outline. Each entry
+    /// Line-pets walking the firing card's outline. Each entry
     /// is rendered every frame at a position lagging the previous
     /// one in the array, so listing `["chomp", "ghost"]` reads as
-    /// the ghost chasing chomp. Empty array = no decoration.
+    /// the ghost chasing the chomp. Empty array = no decoration.
     /// Theme-agnostic — silhouettes carry their own colour.
     var cardLinePets: [LinePet] = []
     /// `[cast.overlay.cards].fires-app-icon` — prepend the target-
@@ -333,27 +293,6 @@ final class TrailView: NSView {
     /// `splatoon`) animate alongside the trail using the same cycle
     /// period and stroke seed.
     var cardTextMode: TrailColorMode = .static(.white)
-    /// Body fill mode for the **firing** card (`nil` = inherit the
-    /// trail accent, the historical default). Set live from
-    /// `[cast.overlay.cards].fires-color`. Themes can flash the
-    /// firing card in a different palette from the trail.
-    var cardFiresMode: TrailColorMode? = nil
-    /// Text colour mode for the firing card only (`nil` = inherit
-    /// `cardTextMode`, the same text colour as directional cards).
-    /// Set live from `[cast.overlay.cards].fires-text-color`. Lets
-    /// a theme invert the firing card cleanly — e.g. directional
-    /// cards run yellow-on-black and the firing card flips to
-    /// black-on-yellow.
-    var cardFiresTextMode: TrailColorMode? = nil
-    /// Border colour mode for the firing card only (`nil` = inherit
-    /// `cardBorderMode`, same border as directional cards). Set
-    /// live from `[cast].theme`'s palette via
-    /// `cardsFiresBorderColor`. Lets a theme reserve one border
-    /// colour for the directional state and a different one for
-    /// the firing state — e.g. chomp: blue maze-wall border on
-    /// directional cards, yellow body-matched border on the firing
-    /// tile so the blue stays the "approach" signal.
-    var cardFiresBorderMode: TrailColorMode? = nil
     /// Solid backdrop for the app-icon badge. `nil` (the default)
     /// keeps the historical frosted-blur behind the badge — the
     /// icon rides on whatever vibrancy the `[cast.overlay].blur-
@@ -391,7 +330,7 @@ final class TrailView: NSView {
     /// Every raw mouse sample of the in-progress stroke, never
     /// trimmed at corner commits. Drives the `straightenOnTurn=false`
     /// render path so the trail shows the literal hand path. Reset
-    /// in `_actualReset` alongside the other stroke state.
+    /// in `clearStroke` alongside the other stroke state.
     var rawTrail: [CGPoint] = []
     /// Index in `freehandPoints` of the most recent anchor update —
     /// samples *after* this index are the transition between the old
@@ -408,45 +347,12 @@ final class TrailView: NSView {
     private var anchor: CGPoint?
     private var lastDir: Direction?
     var valid = true            // current match state of the trail
-    /// Wall-time of the moment the trail's match state transitioned
-    /// from `true` to `false`. Used by the chomp wall-flash effect:
-    /// for `noMatchFlashDurationMs` after this timestamp the corridor
-    /// walls render in red instead of the theme outline colour,
-    /// signalling "you've just fallen off every rule". `nil` outside
-    /// the flash window. Re-armed on every fresh true → false
-    /// transition, so a no-match → re-match → no-match sequence
-    /// flashes again on the second drop.
-    var noMatchFlashStartedAt: TimeInterval?
-    static let noMatchFlashDurationMs: Double = 200
-    /// Wall-time of the most recent cherry-eaten event under the
-    /// chomp theme. While within `cherryFlashDurationMs` of this
-    /// timestamp, the corridor walls render as a hue-cycling rainbow
-    /// instead of the theme outline — the visible "bonus!" beat when
-    /// Chomp catches a cherry along the trail. Set by the
-    /// `onCherryEaten` callback wired into `ChompRenderer.draw`,
-    /// cleared at stroke end.
-    fileprivate var cherryFlashStartedAt: TimeInterval?
-    fileprivate static let cherryFlashDurationMs: Double = 450
-    /// Face's arc-length from the origin on the previous frame.
-    /// Fed back into `ChompRenderer.draw` so cherry-crossing
-    /// detection can compare against a stable reference frame.
-    /// Reset to 0 at stroke end.
-    fileprivate var prevFaceArcLength: CGFloat = 0
-    /// App-layer hook called once per cherry the face eats, with
-    /// the cherry's Cocoa-global position (Y-up). `CastOverlay`
-    /// exposes this via its own `onCherryEaten` property so the
-    /// daemon's `ArcadeScoreManager` can fire a "+N" popup at the
-    /// exact cherry location.
-    var onCherryEatenGlobal: ((CGPoint) -> Void)?
-    /// Wall-time of the most recent `true` → `false` transition that
-    /// HASN'T been cleared yet. Drives the chomp "GAME OVER" arcade
-    /// overlay rendered above the stroke's origin point. Distinct
-    /// from `noMatchFlashStartedAt` (a brief 200 ms wall flash):
-    /// `gameOverStartedAt` lingers for the rest of the stroke (or
-    /// until the gesture re-matches a rule) so the "you're off-track
-    /// → no rule will fire on release" message stays visible. `nil`
-    /// when no GAME OVER is currently shown.
-    fileprivate var gameOverStartedAt: TimeInterval?
+    /// When the shape last fell off every rule: the start time of the
+    /// no-match banner. `nil` once it matches again or the stroke ends.
+    var noMatchSince: TimeInterval?
+    /// How long after the transition a running tick keeps redrawing the
+    /// trail, so the banner's pop-in finishes while the cursor is still.
+    static let bannerPopRedrawDuration: TimeInterval = 0.2
     fileprivate var hint: CastHint?      // shape + reachable rules
     /// Icon of the target app the gesture is acting on, drawn as a
     /// small badge at `origin`. Tells the user "you're operating
@@ -527,50 +433,6 @@ final class TrailView: NSView {
     /// Reflected live via `CastOverlay.applyConfig(_:)`.
     fileprivate var finalHoldDuration: TimeInterval = 0.40
 
-    //
-    // chomp theme only: when a rule fires, place the target-app icon
-    // one chomp-cell past the trail's snapped end, advance the face
-    // forward over `chompFireAdvanceDuration` to catch up, then fire
-    // the same `onCherryEaten` callback the regular cherry / icon-
-    // pellet pickups use so the arcade-score "+N" floats up from the
-    // icon's position. After the eat moment the icon stops drawing
-    // and the trail continues its normal fade-out.
-    //
-    // All four fields are non-nil ONLY between fire-time and the
-    // matching `_actualReset()`; they're set together in `_reset()`'s
-    // chomp branch and cleared together in `_actualReset()`.
-    fileprivate var chompFireStartedAt: TimeInterval?
-    /// Cursor position (TrailView-local) at the moment the gesture
-    /// fired, AFTER `commitFinalSegment` snapped it onto the
-    /// lastDir axis. Source of truth for the advance animation's
-    /// start point.
-    fileprivate var chompFireSnapStart: CGPoint?
-    /// Where the target-app icon sits — one chomp cell forward of
-    /// `chompFireSnapStart` along `lastDir`. The animation ends with
-    /// the face arriving here.
-    fileprivate var chompFireBonusPos: CGPoint?
-    /// `true` once the face has crossed `chompFireBonusPos` and the
-    /// arcade-score popup has been emitted. Stops the icon rendering
-    /// for the remainder of the hold so it disappears the moment
-    /// Chomp "bites" it.
-    fileprivate var chompFireBonusEaten: Bool = false
-    /// Seconds the bonus icon hangs at `chompFireBonusPos` BEFORE
-    /// the face starts sprinting toward it. Without a beat here the
-    /// icon flashes in and gets eaten in the same eye-blink, so the
-    /// user only registers the score popup — never the icon itself.
-    /// 0.18 s is roughly two frames at human-noticeable resolution.
-    fileprivate static let chompFirePreAdvanceDuration: TimeInterval = 0.18
-    /// Seconds it takes the face to advance from `chompFireSnapStart`
-    /// to `chompFireBonusPos` AFTER the pre-advance beat. Slower than
-    /// the original 0.22 s — the deliberate glide reads as Pac-Man
-    /// closing in on the pellet rather than a snap-eat.
-    fileprivate static let chompFireAdvanceDuration: TimeInterval = 0.42
-    /// Total post-fire hold under chomp. Reserves time AFTER the eat
-    /// moment so the arcade-score popup gets a beat to register
-    /// before the trail fades out underneath it. Sized as
-    /// pre-advance + advance + ~0.5 s tail.
-    fileprivate static let chompFireHoldDuration: TimeInterval = 1.10
-
     /// Behind-window vibrant blur, masked to the union of all current
     /// card + badge rounded rects so blur only appears where the HUD
     /// actually is — the rest of the overlay window stays fully
@@ -627,24 +489,17 @@ final class TrailView: NSView {
         // holding its snapped polyline — collapse the hold instantly
         // so the new gesture's trail doesn't overlay the old one.
         if holdingFinal {
-            _actualReset()
+            clearStroke()
         }
         if self.hint == nil && hint != nil {
             badgeAppearedAt = CACurrentMediaTime()
         }
-        // Detect the true → false transition for the chomp wall
-        // flash. Re-armed each time so a re-match → no-match
-        // sequence flashes again on the second drop. GAME OVER
-        // arcade overlay piggybacks on the same transition but
-        // lingers (cleared on re-match below or on stroke end) so
-        // the user keeps seeing "you're off-track" until they
-        // recover or release.
+        // The no-match banner goes up when the shape falls off every
+        // rule and stays until it matches again or the stroke ends.
         if self.valid && !valid {
-            noMatchFlashStartedAt = CACurrentMediaTime()
-            gameOverStartedAt = CACurrentMediaTime()
-        } else if !self.valid && valid {
-            // Recovered onto a matching shape — pull the overlay.
-            gameOverStartedAt = nil
+            noMatchSince = CACurrentMediaTime()
+        } else if valid {
+            noMatchSince = nil
         }
         self.valid = valid
         self.hint = hint
@@ -704,12 +559,8 @@ final class TrailView: NSView {
         layoutHUD()
         needsDisplay = true
         hudContent.needsDisplay = true
-        // Chomp's wall-flash animation needs redraws between
-        // mouse samples — the flash starts the instant `valid`
-        // flips false (which can happen on a single sample that
-        // also doesn't move the cursor any further), so without
-        // the ticker the flash window would never get a second
-        // frame. No-op when nothing chomp-flavoured is active.
+        // `layoutHUD` starts the tick only when an exit effect is
+        // configured; the armed cue and the line-pets need it too.
         kickExitAnimationTick()
     }
 
@@ -744,79 +595,29 @@ final class TrailView: NSView {
         // driven by the same `Controller.onGestureFire` hook the
         // decal uses.
 
-        // Rule fired: snap the in-progress freehand onto the lastDir
-        // axis so the completed gesture renders as a clean orthogonal
-        // polyline, then hold for a beat before clearing. Skipped when
-        // already holding (re-entrant `reset` during the hold), and
-        // skipped when nothing fired (immediate clear, as before).
+        // Rule fired: hold the completed gesture on screen for a beat
+        // before clearing it. A re-entrant `reset` during the hold, and
+        // a stroke that fired nothing, clear at once.
         if firedThisStroke && !holdingFinal && finalHoldDuration > 0 {
-            commitFinalSegment()
-            // Chomp eat sequence: stage the bonus-icon target one
-            // chomp cell forward in `lastDir`. The draw loop reads
-            // these fields each frame to interpolate the face's
-            // advance cursor and to draw the icon at the destination
-            // until it gets "eaten". `originIcon` stays alive across
-            // this branch (every other theme nils it out below) so
-            // the icon has something to render.
-            let runFireEat = chomp != nil
-                && originIcon != nil
-                && lastDir != nil
-                && cursor != nil
-            if runFireEat,
-               let snapStart = cursor,
-               let dir = lastDir
-            {
-                // Spacing matches `ChompRenderer.pelletInterval`
-                // (14pt) scaled by the same `strokeWidth`
-                // multiplier the renderer uses, so the bonus pellet
-                // lands exactly where the next chomp pellet would
-                // have been on a longer stroke. Slight extra (1.4×)
-                // gives the face room to visibly traverse instead
-                // of snapping onto the icon in a single frame.
-                let cellStep: CGFloat = 14.0 * strokeWidth * 1.4
-                let dx: CGFloat
-                let dy: CGFloat
-                switch dir {
-                case .left:  dx = -cellStep; dy = 0
-                case .right: dx =  cellStep; dy = 0
-                case .up:    dx = 0; dy =  cellStep
-                case .down:  dx = 0; dy = -cellStep
-                }
-                chompFireSnapStart = snapStart
-                chompFireBonusPos = CGPoint(x: snapStart.x + dx,
-                                             y: snapStart.y + dy)
-                chompFireStartedAt = CACurrentMediaTime()
-                chompFireBonusEaten = false
-            }
-            hint = nil
-            // Keep originIcon alive across the chomp eat sequence;
-            // clear it for every other theme so the historical
-            // hold-then-fade path is unchanged.
-            if !runFireEat { originIcon = nil }
-            badgeAppearedAt = nil
-            cardLayouts.removeAll()
-            badgeLayout = nil
-            holdingFinal = true
-            finalizeStartedAt = CACurrentMediaTime()
-            // Chomp's eat sequence needs longer than the historical
-            // 0.40 s hold — the face has to advance, the popup needs
-            // a beat to register, and only then does the trail fade.
-            let holdSec = runFireEat
-                ? Self.chompFireHoldDuration
-                : finalHoldDuration
-            DispatchQueue.main.asyncAfter(deadline: .now() + holdSec) {
-                [weak self] in
-                guard let self = self, self.holdingFinal else { return }
-                self._actualReset()
-            }
-            layoutHUD()
-            needsDisplay = true
-            hudContent.needsDisplay = true
-            kickExitAnimationTick()
-            return
+            holdFinalTrail()
+        } else {
+            clearStroke()
         }
+    }
 
-        _actualReset()
+    /// Snap the last segment onto its axis so the completed gesture
+    /// renders as a clean orthogonal polyline, drop the HUD, and keep
+    /// the trail up for `finalHoldDuration`.
+    private func holdFinalTrail() {
+        commitFinalSegment()
+        holdingFinal = true
+        finalizeStartedAt = CACurrentMediaTime()
+        DispatchQueue.main.asyncAfter(deadline: .now() + finalHoldDuration) {
+            [weak self] in
+            guard let self = self, self.holdingFinal else { return }
+            self.clearStroke()
+        }
+        clearHUD()
     }
 
     /// Snap the in-progress freehand tail into a final straight segment
@@ -832,9 +633,9 @@ final class TrailView: NSView {
         self.cursor = snappedEnd
     }
 
-    /// `reset()` defers here either immediately (no fire) or after
-    /// `finalHoldDuration` (fire).
-    private func _actualReset() {
+    /// Return to the idle state: no trail, no HUD. Runs at stroke end,
+    /// or after `finalHoldDuration` when a rule fired.
+    private func clearStroke() {
         holdingFinal = false
         finalizeStartedAt = nil
         origin = nil
@@ -845,25 +646,21 @@ final class TrailView: NSView {
         anchorIndex = 0
         anchor = nil
         lastDir = nil
-        hint = nil
-        originIcon = nil
-        badgeAppearedAt = nil
-        cardLayouts.removeAll()
-        badgeLayout = nil
-        noMatchFlashStartedAt = nil
-        gameOverStartedAt = nil
-        cherryFlashStartedAt = nil
-        prevFaceArcLength = 0
-        chompFireStartedAt = nil
-        chompFireSnapStart = nil
-        chompFireBonusPos = nil
-        chompFireBonusEaten = false
+        noMatchSince = nil
         // Re-roll the stroke seed so the NEXT stroke's `splatoon`-
         // mode trail picks a different team colour. The seed is also
         // ignored by static / rainbow / neon modes (they read time
         // or the literal colour), so the cost is one cheap roll per
         // stroke end across the board.
         strokeSeed = UInt64.random(in: 0..<UInt64.max)
+        clearHUD()
+    }
+
+    /// Take the cards and the badge off the screen and redraw.
+    private func clearHUD() {
+        hint = nil
+        originIcon = nil
+        badgeAppearedAt = nil
         layoutHUD()
         needsDisplay = true
         hudContent.needsDisplay = true
@@ -916,20 +713,12 @@ final class TrailView: NSView {
 
         // While holding the post-fire snapped polyline, fade the trail
         // out over the last third of the hold so it doesn't pop off.
-        // Chomp's eat sequence overrides `finalHoldDuration` (0.40 s
-        // default) with the longer `chompFireHoldDuration`;
-        // the fade timing has to track THAT, otherwise the trail goes
-        // transparent at 0.40 s — well before the eat animation, the
-        // bonus-icon overlay, and the arcade-score popup are done.
         var alpha: CGFloat = 1.0
         if holdingFinal, let t0 = finalizeStartedAt {
             let elapsed = CACurrentMediaTime() - t0
-            let totalHold = chompFireStartedAt != nil
-                ? Self.chompFireHoldDuration
-                : finalHoldDuration
-            let fadeStart = totalHold * 0.66
+            let fadeStart = finalHoldDuration * 0.66
             if elapsed > fadeStart {
-                let p = (elapsed - fadeStart) / (totalHold - fadeStart)
+                let p = (elapsed - fadeStart) / (finalHoldDuration - fadeStart)
                 alpha = max(0.0, 1.0 - CGFloat(p))
             }
         }
@@ -939,187 +728,7 @@ final class TrailView: NSView {
             NSGraphicsContext.current?.cgContext.setAlpha(alpha)
         }
 
-        // Chomp special theme: skip the `trailStyle` switch
-        // entirely and hand off to the dedicated renderer.
-        // Branching here (rather than carrying a `.chomp` case in
-        // `TrailStyle`) keeps style-decoration and theme-identity
-        // on separate axes — `trailStyle` is "which dash pattern",
-        // `chomp` is "the whole render shape is locked".
-        if chomp != nil {
-            // Wall colour during the no-match flash window: swap
-            // the theme outline (arcade-blue) for hot red so the
-            // moment the gesture falls off every rule, the
-            // corridor walls briefly read as "danger" before
-            // settling back to the standard signal-blue. After
-            // `noMatchFlashDurationMs` the override expires and
-            // the original `outlineColor` (theme outline) flows
-            // through again.
-            var chompOutline = outlineColor
-            if let flashStart = noMatchFlashStartedAt {
-                let elapsedMs = (CACurrentMediaTime() - flashStart) * 1000
-                if elapsedMs < Self.noMatchFlashDurationMs {
-                    chompOutline = NSColor(
-                        srgbRed: 1.00, green: 0.10,
-                        blue: 0.10, alpha: 1.0)
-                }
-            }
-            // Cherry-eaten flash overrides the standard / no-match
-            // wall colour with a hue-cycling rainbow for a brief
-            // "bonus!" beat. Picks the latest event (no-match red
-            // and cherry rainbow rarely coincide; if they do the
-            // cherry win is the more interesting beat to show).
-            if let cherryStart = cherryFlashStartedAt {
-                let now = CACurrentMediaTime()
-                let elapsedMs = (now - cherryStart) * 1000
-                if elapsedMs < Self.cherryFlashDurationMs {
-                    let cycleHz = 6.0   // ~3 full hue cycles in 450 ms
-                    let hue = (now * cycleHz)
-                        .truncatingRemainder(dividingBy: 1)
-                    chompOutline = NSColor(
-                        hue: CGFloat(hue),
-                        saturation: 1.0,
-                        brightness: 1.0,
-                        alpha: 1.0)
-                } else {
-                    cherryFlashStartedAt = nil
-                }
-            }
-            // Chomp post-fire eat sequence: interpolate the cursor
-            // forward from `chompFireSnapStart` to `chompFireBonusPos`
-            // over `chompFireAdvanceDuration`. The polyline ChompRenderer
-            // walks lengthens accordingly, so the face visibly lurches
-            // forward toward the bonus icon. The icon itself is drawn
-            // separately below the renderer call so it sits on top of
-            // the trail until the eat moment.
-            //
-            // The historical `faceLag * strokeWidth` (~90 × scale, so
-            // 270 pt at chomp `.m`) parks the face well behind the
-            // cursor during a live stroke — fine for the chase feel,
-            // but it means a bare cursor advance leaves the face
-            // stranded at the last corner. We ramp `faceLagOverride`
-            // from the full lag down to zero alongside the cursor
-            // advance so the face glides forward to MEET the icon at
-            // the trail tip on the final frame.
-            //
-            // Only the chomp branch of `_reset()` populates these
-            // fields — every other theme keeps them nil and falls
-            // through to the historical `cursor` + default lag.
-            var drawCursor = cursor
-            var faceLagOverride: CGFloat? = nil
-            if let start = chompFireSnapStart,
-               let bonus = chompFireBonusPos,
-               let fireT = chompFireStartedAt
-            {
-                let elapsed = CACurrentMediaTime() - fireT
-                // Two-phase timing: first the icon hangs in place
-                // (`chompFirePreAdvanceDuration`) so the user
-                // actually SEES it; then the face glides forward
-                // over `chompFireAdvanceDuration` to the bonus.
-                // Without the hang, the icon flashes in and out in
-                // a single eye-blink and only the score popup
-                // registers.
-                let advanceElapsed = elapsed
-                    - Self.chompFirePreAdvanceDuration
-                let rawProgress = advanceElapsed
-                    / Self.chompFireAdvanceDuration
-                let progress = min(max(rawProgress, 0), 1.0)
-                // Ease-out cubic on the advance — face sets off fast
-                // and decelerates onto the icon, reading as a
-                // deliberate "bite" rather than a constant glide.
-                let eased = 1 - pow(1 - CGFloat(progress), 3)
-                drawCursor = CGPoint(
-                    x: start.x + (bonus.x - start.x) * eased,
-                    y: start.y + (bonus.y - start.y) * eased)
-                // Collapse the lag in lock-step with the advance so
-                // the face arrives at the cursor (= bonus) on the
-                // final frame. Constant `lagBase` rather than reading
-                // ChompRenderer's static is fine — both come from the
-                // same `90 * scale` formula and the renderer caps the
-                // override at `>= 0` anyway.
-                let lagBase: CGFloat = 90 * strokeWidth
-                faceLagOverride = lagBase * (1.0 - eased)
-                if progress >= 1.0 && !chompFireBonusEaten {
-                    chompFireBonusEaten = true
-                    // Same beat the cherry / icon-pellet pickups
-                    // use: rainbow corridor flash + arcade-score
-                    // popup floating up from the bonus position.
-                    // Bypassing ChompRenderer's eat detection
-                    // (which only triggers on hash-banded pellets)
-                    // is intentional — the bonus icon is a one-off
-                    // forced pellet, not part of the renderer's
-                    // pellet stream.
-                    cherryFlashStartedAt = CACurrentMediaTime()
-                    let cocoaGlobal = CGPoint(
-                        x: bonus.x + originOffset.x,
-                        y: bonus.y + originOffset.y)
-                    onCherryEatenGlobal?(cocoaGlobal)
-                    kickExitAnimationTick()
-                }
-            }
-            // Keep the chomp cycle alive across the WHOLE post-fire
-            // hold under chomp — through the advance to the bonus
-            // icon AND the idle beat after the bite while the
-            // arcade-score popup floats up. The historical wide-open
-            // freeze (`isFinalHold = true` during `holdingFinal`)
-            // would lock the mouth as soon as the rule fires; the
-            // chomp theme reads better with Pac-Man continuing to
-            // chomp in place, like it's still hungry for the next
-            // pellet. Non-chomp-fire branches fall back to the
-            // historical freeze.
-            let faceFinalHold = chompFireStartedAt != nil
-                ? false
-                : holdingFinal
-            let newFaceArc = ChompRenderer.draw(
-                state: ChompRenderer.State(
-                    origin: origin,
-                    cursor: drawCursor,
-                    corners: corners,
-                    rawTrail: rawTrail,
-                    lastDir: lastDir,
-                    straightenOnTurn: straightenOnTurn,
-                    strokeWidth: strokeWidth,
-                    valid: valid,
-                    isFinalHold: faceFinalHold,
-                    previousFaceArcLength: prevFaceArcLength,
-                    onCherryEaten: { [weak self] cherryPt in
-                        guard let self = self else { return }
-                        self.cherryFlashStartedAt = CACurrentMediaTime()
-                        self.kickExitAnimationTick()
-                        // Forward the cherry's screen position so the
-                        // App layer can fire the arcade-score popup.
-                        // `cherryPt` is in TrailView-local coords;
-                        // `originOffset` shifts back to Cocoa global.
-                        let cocoaGlobal = CGPoint(
-                            x: cherryPt.x + self.originOffset.x,
-                            y: cherryPt.y + self.originOffset.y)
-                        self.onCherryEatenGlobal?(cocoaGlobal)
-                    },
-                    originIcon: originIcon,
-                    faceLagOverride: faceLagOverride),
-                color: color, outline: chompOutline)
-            prevFaceArcLength = newFaceArc
-            // Bonus icon overlay — drawn after the trail/face so it
-            // sits visually on top of the corridor until Chomp eats
-            // it (`chompFireBonusEaten` flips at the eat moment and
-            // the icon stops drawing). Sized at ~1.5 chomp pellets so
-            // it reads as an arcade pickup tile, not a giant overlay.
-            if let bonus = chompFireBonusPos, !chompFireBonusEaten,
-               let icon = originIcon
-            {
-                let iconSize = 14.0 * strokeWidth * 1.5
-                let rect = NSRect(x: bonus.x - iconSize / 2,
-                                   y: bonus.y - iconSize / 2,
-                                   width: iconSize, height: iconSize)
-                icon.draw(in: rect, from: .zero,
-                          operation: .sourceOver, fraction: 1.0,
-                          respectFlipped: true, hints: nil)
-            }
-            drawNoMatchBannerIfNeeded(cursor: cursor)
-            NSGraphicsContext.restoreGraphicsState()
-            return
-        }
-
-        // Every remaining style shares the hybrid corner + freehand
+        // Every style shares the hybrid corner + freehand
         // polyline and only swaps the dash pattern. Colour always
         // comes from the resolved `color` so the match-vs-no-match
         // signal stays legible regardless of dash.
@@ -1147,30 +756,23 @@ final class TrailView: NSView {
         NSGraphicsContext.restoreGraphicsState()
     }
 
-    /// Shared dispatch for the `[cast.overlay.no-match]` banner —
-    /// pulled out of the chomp trail branch so every theme can opt
-    /// in. The banner only renders when the in-progress stroke is
-    /// currently off every reachable rule (`gameOverStartedAt != nil`,
-    /// re-armed on each fresh true→false match transition).
+    /// Draw the `[cast.overlay.no-match]` banner while the in-progress
+    /// stroke is off every reachable rule.
     private func drawNoMatchBannerIfNeeded(cursor: CGPoint) {
-        guard let gameOverAt = gameOverStartedAt else { return }
+        guard let noMatchSince else { return }
         switch noMatchBanner {
         case .off:
             return
         case .gameOver:
-            drawGameOverOverlay(cursor: cursor, startedAt: gameOverAt)
+            drawGameOverOverlay(cursor: cursor, startedAt: noMatchSince)
         }
     }
 
     /// Arcade "GAME OVER" banner anchored at the assist-card position
     /// (upper-right diagonal off `cursor` by `gap`) so the message
     /// lands where the firing card would have appeared had a rule
-    /// been reachable. Chomp theme only — called from the chomp
-    /// branch of `draw`, gated on `gameOverStartedAt != nil`.
-    ///
-    /// Pop-then-blink is the classic arcade "respawn screen" cue, and
-    /// hot arcade-red on black with a yellow outline matches chomp's
-    /// danger palette.
+    /// been reachable. Pop-then-blink is the classic arcade "respawn
+    /// screen" cue.
     private func drawGameOverOverlay(cursor: CGPoint,
                                       startedAt: TimeInterval) {
         let now = CACurrentMediaTime()
@@ -1290,7 +892,7 @@ final class TrailView: NSView {
             var dirTexts: [Character: NSAttributedString] = [:]
             var dirSizes: [Character: CGSize] = [:]
             for (arrow, rows) in byDir {
-                let s = cardText(rows, textMode: cardTextMode)
+                let s = cardText(rows)
                 dirTexts[arrow] = s
                 dirSizes[arrow] = cardSize(s)
             }
@@ -1328,10 +930,7 @@ final class TrailView: NSView {
                 // flush against the rule icon / name.
                 let firingLeadingIcon: NSImage? =
                     firesAppIcon ? originIcon : nil
-                let s = cardText(fires,
-                                  textMode: cardFiresTextMode
-                                    ?? cardTextMode,
-                                  leadingAppIcon: firingLeadingIcon)
+                let s = cardText(fires, leadingAppIcon: firingLeadingIcon)
                 let size = cardSize(s)
                 // Fires card fill: accent on its own over blur (alpha
                 // 0.5 lets the frost show through). Without blur the
@@ -1364,33 +963,10 @@ final class TrailView: NSView {
                         break
                     }
                 }
-                // Firing card body fill priority:
-                //   1. `cardFiresMode` (palette's `cardsFiresColor`)
-                //      → flash colour explicitly chosen by theme.
-                //   2. `nil` under chomp when `cardFiresMode` is
-                //      empty → the firing card opts out of the
-                //      accent fallback so it lands on the same
-                //      frosted backdrop as the directional cards;
-                //      the rainbow border carries the "fires on
-                //      release" signal alone.
-                //   3. trail `accent` — historical default for
-                //      every other theme that doesn't override.
-                let firesFill: NSColor?
-                if let mode = cardFiresMode {
-                    let base = mode.currentColor(
-                        at: CACurrentMediaTime(),
-                        strokeSeed: strokeSeed,
-                        cyclePeriod: colorCyclePeriod)
-                    firesFill = base.withAlphaComponent(firesAlpha)
-                } else if chomp != nil {
-                    firesFill = nil
-                } else {
-                    firesFill = accent.withAlphaComponent(firesAlpha)
-                }
                 cardLayouts.append(CardLayout(
                     kind: .fires,
                     rect: firesRect, text: s,
-                    fill: firesFill))
+                    fill: accent.withAlphaComponent(firesAlpha)))
             }
             // With blur disabled, regular cards still need a fill —
             // the frost would have been their backdrop. Re-run and
@@ -1511,7 +1087,6 @@ final class TrailView: NSView {
     /// iconless). Candidate cards always pass `nil`; only the firing
     /// card surfaces the cursor-anchored target's identity.
     fileprivate func cardText(_ rows: [CastHint.Row],
-                               textMode: TrailColorMode,
                                leadingAppIcon: NSImage? = nil) -> NSAttributedString {
         // Suffix renders in two styles. The FIRST arrow (`nextArrow*`)
         // is the direction the user has to draw next — boosted in
@@ -1538,10 +1113,7 @@ final class TrailView: NSView {
             arrowMax = max(arrowMax, w1 + w2)
         }
 
-        // Resolve current text colour from the supplied mode —
-        // honours dynamic tokens (`rainbow` / `neon` / `splatoon`)
-        // alongside static hex / named values.
-        let textColor = textMode.currentColor(
+        let textColor = cardTextMode.currentColor(
             at: CACurrentMediaTime(),
             strokeSeed: strokeSeed,
             cyclePeriod: colorCyclePeriod)

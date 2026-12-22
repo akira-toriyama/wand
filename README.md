@@ -345,7 +345,7 @@ their own click-through windows:
 
 ```toml
 [cast.fire.burst]
-kind = "burst"          # off | burst | arcade-score
+kind = "burst"          # off | burst
 
 [cast.fire.decal]
 kind = "ink-splatter"   # off | ink-splatter

@@ -174,7 +174,7 @@ enum PanelLayout {
         let content = NSView()
         content.addSubview(bg)
         // `outerMargin > 0` insets bg from content on all four sides
-        // so a decoration view layered above bg (chomp pellet, …) has
+        // so a decoration view layered above bg (the line-pets) has
         // room to draw OUTSIDE bg's rounded edge without being
         // clipped by the panel window. The panel's frame is then
         // sized to `stack.fittingSize + 2 * outerMargin` so the
