@@ -18,8 +18,9 @@ CLAUDE.md.
 ## Five layers of defense
 
 The full target architecture. Layers 1 and 2 ship today
-(`FailsafeMonitor`); layers 3–5 are tracked follow-ups. Don't lean on
-any single layer; combine them so one failure mode can't cascade.
+(`FailsafeMonitor`), and so does layer 4 except for one check; layers 3
+and 5 are tracked follow-ups. Don't lean on any single layer; combine
+them so one failure mode can't cascade.
 
 1. **Button-hold timeout** — `[failsafe].mouse-hold-timeout-seconds`.
    If any mouse button stays `down` longer than the timeout, the
@@ -45,10 +46,9 @@ any single layer; combine them so one failure mode can't cascade.
    DNC channel. Works from a second shell / ssh / a keyboard
    shortcut app when the mouse itself is unusable. PLANNED — not
    yet wired; do not reference as if available.
-4. **Tap-internal invariants** (see below). The relevant tap
-   doesn't yet exist (only bolt posts synthetic mouseUp, and bolt
-   itself is PLANNED). The invariants below are the contract that
-   tap will be held to.
+4. **Tap-internal invariants** (see below). SHIPPED for the two
+   places that post mouse events. The re-check after a mouseUp is
+   PLANNED: it lands with bolt, which is itself PLANNED.
 5. **Tap watchdog** — `[failsafe].tap-watchdog-interval-sec`.
    `CGEventTap` can be disabled by the OS under load; the daemon
    periodically checks and reinstalls. `wand config --doctor` flags any
@@ -56,31 +56,44 @@ any single layer; combine them so one failure mode can't cascade.
    `--release-all`. PLANNED — neither the config key nor the
    watchdog exists yet.
 
-## Tap-internal invariants (code level — PLANNED, lands with bolt)
+## Tap-internal invariants (code level)
 
-These apply to any code path that posts synthetic mouse events.
-Today no such path exists; bolt (the planned shake-to-shelf
-trigger) will be the first. Codifying them here so the bolt PR
-honours them by construction.
+These apply to every code path in the daemon that posts mouse events.
+There are two:
 
-- **A synthetic `.leftMouseUp` post is the single most dangerous
-  code path.** Before posting, check `CGEventSource.buttonState`:
-  if it's already `false` (user released naturally), skip the
-  post. After posting, re-check; if still `true`, retry once.
-  Keep this the *only* place wand posts a synthetic mouseUp.
+| Where | What it posts | What it requires first |
+|---|---|---|
+| `replayClick` in [`EventTap.swift`](../Sources/WandAdapterMacOS/EventTap.swift) | the down and the up of a trigger click that drew no stroke | both events exist |
+| `postMouseUp` in [`FailsafeMonitor.swift`](../Sources/WandAdapterMacOS/FailsafeMonitor.swift) | the mouseUp of a held button, on the hold timeout or on Esc | `CGEventSource.buttonState` reads the button as down |
+
+`git grep -n 'CGEvent(' Sources` lists them, together with the
+keystroke that `Dispatch.swift` posts. The scripts under `scripts/`
+also post mouse events, from their own process: they draw the gestures
+for the demo pictures.
+
+- **A mouseUp posted on its own is the single most dangerous code
+  path.** Before posting, check `CGEventSource.buttonState`: if it's
+  already `false` (user released naturally), skip the post. bolt (the
+  planned shake-to-shelf trigger) also re-checks after its post and
+  retries once if the button is still down: PLANNED. `FailsafeMonitor`
+  has no such re-check. Its hold timeout keeps polling, and posts again
+  when the button stays down for another full timeout.
 - **The cast tap must never swallow mouseUp on any error path.**
   A crashed daemon is recoverable (the OS auto-uninstalls the
   tap); a tap that holds the mouseUp is not. Audit every CGReturn
   / error branch in
   [`Sources/WandAdapterMacOS/EventTap.swift`](../Sources/WandAdapterMacOS/EventTap.swift)
   to confirm mouseUp always reaches AppKit.
-- **No "synthetic-down-in-flight" state** in the daemon. wand may
-  post mouseUp synthetically; it must never post mouseDown
-  synthetically. The asymmetry is the whole point: if wand
-  crashes between a synthetic-down and the matching synthetic-up,
-  the OS has no way to recover. Crashing with no synthetic-down
-  in flight is safe because the OS uninstalls the tap and every
-  real event flows through.
+- **No "synthetic-down-in-flight" state** in the daemon. If wand
+  crashes between a synthetic down and the matching synthetic up, the
+  OS has no way to recover. So a posted down never waits for a later
+  event to bring its up. `replayClick` is the only place that posts a
+  mouseDown: it creates both events first, then posts the up right
+  after the down, in the same call. It cannot be left out. The cast tap
+  swallows the trigger's down before it can know whether a stroke
+  follows, so without the replay a plain right click would never reach
+  the app. Crashing at any other moment is safe because the OS
+  uninstalls the tap and every real event flows through.
 
 ## Adding a new trigger family
 
@@ -90,7 +103,8 @@ AX observation, anything future) goes through this checklist:
 1. If the daemon crashes mid-trigger, can the user still use the
    mouse normally?
 2. Does the trigger post synthetic mouse events? If yes, only
-   mouseUp, and only after a `buttonState` precondition check.
+   mouseUp, and only after a `buttonState` precondition check. Add it
+   to the table above. `replayClick` stays the only mouseDown.
 3. Is the trigger's progress state cleared by the emergency
    release sequence? Wire it into the release path.
 4. Does `wand config --doctor` report the trigger's health? Add a probe.
