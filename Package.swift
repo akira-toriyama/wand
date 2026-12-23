@@ -51,8 +51,9 @@ let package = Package(
         // neon flash data, `drawLinePets` and the numbers of a particle
         // burst, plus `PaletteKit` + `ThemeKitUI`: the row context menu is
         // sill's `ThemedMenu` (wand#128), fed a `ResolvedPalette` derived from
-        // the same `TomeColors` the rows are painted with, and the fire
-        // effects are sill views in its `OverlayShell`. PaletteKit also reads
+        // the same `TomeLook` as the rows, the tome is its list in its
+        // window shell (`ThemeKit`), with drag values from `ListCore`, and the
+        // fire effects are sill views in its `OverlayShell`. PaletteKit also reads
         // the config's color tokens (`NSColor.parseToken`). sill 0.6.0
         // moves the pure `LinePet` vocabulary into
         // `Palette` (so a no-AppKit Core can validate it) and adds

@@ -37,8 +37,8 @@ to move.
 | no-match banner | `GAME OVER` at the cursor | `TrailView.draw(_:)` | SwiftUI |
 | fire burst | particles at the cursor when a cast fires | sill `ParticleBurstView`, one `OverlayShell` per fire (`FireEffects`) | done |
 | fire decal | an ink splatter that stays, then fades | sill `InkSplatterView`, one `OverlayShell` per fire (`FireEffects`) | done |
-| tome panel and child panels | the tome entries, in one of three tome layouts | `NonActivatingPanel` + `NSStackView` + `ItemRow` | sill window shell + sill list / toolbar parts |
-| tome decoration | border, line-pets, shadow | `CALayer` border, `TomePetsView.draw(_:)`, the window's shadow | SwiftUI stroke or `AnimatedBorderView`, `LinePetsView` |
+| tome panel and child panels | the tome entries, in one of three tome layouts | sill window shell with sill `ThemedListView`, or wand's SwiftUI buttons in the two toolbars | done |
+| tome decoration | border, line-pets, shadow | a SwiftUI stroke or sill `AnimatedBorderView`, sill `LinePetsView`, the window's shadow | done |
 | row context menu | `Delete` on a tome entry | sill `ThemedMenu` | done |
 
 ## 2. Cast: what is drawn during the stroke
@@ -95,7 +95,7 @@ Both effects run at the cursor, in click-through windows, even when the overlay 
 | Over the Dock, the menu bar or the desktop, entries that match any app still show | |
 | `list` layout: entries 240 wide and 26 high (38 with a subtitle), sections, separators, and a header with the target app's icon and name | entry heights scale by `font-size` / 13; the panel adds 5 pt on each side and has corner radius 8 |
 | The tome draws in the dark appearance, whatever the system's setting | its panels are `darkAqua` |
-| `toolbar` layout: a row of 34 pt icon buttons, name on hover | without an icon, an entry shows the first two letters of its name, and a group shows a blank button |
+| `toolbar` layout: a row of 34 pt icon buttons, name on hover | without an icon, an entry or a group shows the first two letters of its name |
 | `labeled-toolbar` layout: 28 pt pills with icon and name | |
 | Hovering an entry fills it with the accent color | under `splatoon`, a random ink per entry; the theme also sets the text color, at rest and on hover |
 | Entry decorations: chevron for a group, shortcut badge for `key` actions, `✓` / `–` state mark, icon chip | chevron and badge in the `list` layout only; badge and chip have switches in `[tome.row]` |
@@ -115,15 +115,6 @@ Both effects run at the cursor, in click-through windows, even when the overlay 
 | Optional window shadow | |
 | Background: the theme's color, or the `.menu` blur when the theme has none | |
 | `wand tome --open` opens the same panel with entries, layout and position from the caller, for the frontmost app | theme, fonts, animations and decoration come from `config.toml`; no DnD sort and no row context menu |
-
-Known defects at this baseline:
-
-- After a DnD sort inside a child panel, hovering its group again restores the old order
-  (projects t-d847).
-- A child panel always shows the shortcut badge and the icon chip:
-  `PanelController.openChild` does not pass the two switches on.
-- A `dynamic` entry shows no `subtitle` and plays no `icon-anim`. A web icon on it that is
-  not cached stays a placeholder until the panel opens again.
 
 ## 5. Input, target and action
 
@@ -228,9 +219,6 @@ The view, window and layer code in `Sources` at this baseline, and the task on t
 |---|---|---|---|---|
 | `TrailView` | `CastOverlay.swift`, `TrailView+*.swift` | trail, no-match banner; the geometry is in `WandCore` | SwiftUI `Canvas` | t-zcdp |
 | `HUDContentView` | `HUDContentView.swift` | assist cards, badge, armed cue; the layout is in `WandCore` | SwiftUI | t-zcdp |
-| `NonActivatingPanel` | `PanelController.swift` | tome panel | floor: sill `makeWindowShell`, key mode `.never` | t-akz8 |
-| `ItemRow` | `ItemRow.swift` | tome entry in all three layouts, hover, click, DnD sort | sill `ThemedListView` and `ThemedToolBarView` | t-e6x0, t-akz8 |
-| `TomePetsView` | `ItemRow.swift` | line-pets around the panel | sill `LinePetsView` | t-akz8 |
 
 AppKit that is not its own class:
 
@@ -238,15 +226,13 @@ AppKit that is not its own class:
 |---|---|---|---|
 | overlay `NSWindow` | `CastOverlay.swift` | sill `OverlayShell` | t-zcdp |
 | `CAEmitterLayer` | `TrailView+Particles.swift` | sill `ParticleBurstView` | t-zcdp |
-| `NSVisualEffectView`, `.menu` | `CastOverlay.swift`, `PanelLayout.swift` | sill `ThemedBackdropView` with a blur | t-b0qv, then t-zcdp and t-akz8 |
-| `NSStackView`, `NSBox`, `NSTextField`, `NSImageView`, `NSTrackingArea`, `NSDraggingSource` | `PanelLayout.swift`, `ItemRow.swift` | sill `ThemedListView` and `ThemedToolBarView` | t-akz8 |
-| `CAKeyframeAnimation` border | `PanelController.swift` | sill `AnimatedBorderView` (`rainbow`), a SwiftUI stroke (the still ones) | t-akz8 |
-| `NSAnimationContext`: open, close | `PanelController.swift` | sill `ShellFade` for `fade`; SwiftUI for `pop` | t-akz8 |
-| global mouse-down and Esc monitors | `PanelController.swift` | stays, or a sill part; sill's `ShellDismissMonitor` watches local events only | t-e6x0 |
-| `lockFocus` image drawing | `IconResolver.swift` | SwiftUI for the icon chip and the tint of card icons | t-akz8, t-zcdp |
+| `NSVisualEffectView`, `.menu` | `CastOverlay.swift` | sill `ThemedBackdropView` with a blur | t-zcdp |
+| `lockFocus` image drawing | `IconResolver.swift` | SwiftUI for the tint of card icons | t-zcdp |
 
-The build reports two Swift 6 concurrency warnings (2026-12-23), both in this code:
-`PanelController.swift` lines 378 and 395. They go away with it.
+The global mouse-down and Esc monitors of `PanelController.swift` stay: sill's
+`ShellDismissMonitor` watches local events only. So do the pictures that
+`IconResolver` and `TomeEntry` draw for a list row, which takes its icons and its
+trailing mark as `NSImage`s.
 
 ## 11. What the VM gate covers
 
@@ -255,8 +241,9 @@ The table in [its README](https://github.com/akira-toriyama/capsule#readme) says
 each one checks:
 
 - `wand-cast`: the rule that a cast fires, the fire burst and the fire decal.
-- `wand`: the entries of the tome and of its child panels, the context menu,
-  `wand tome --open` and the DnD sort.
+- `wand`: the entries of the tome and of its child panels, the row context menu down to
+  the last entry, the DnD sort in both, the `shortcut-badge` switch in a child panel, and
+  `wand tome --open`.
 
 Both also film their surfaces in every look, for a comparison by eye.
 

@@ -231,7 +231,7 @@ extension WandConfig {
             // the parent: those rows parse cleanly but are silently
             // dropped because the dynamic branch renders the parent
             // as a folder (no action, no selectability), and the
-            // dynamic-folder render path bypasses `renderItemLabel`
+            // dynamic-folder render path ignores `state`
             // entirely (so `state = "on"` / `state = "shell:..."`
             // never produces a checkmark or runs the shell).
             //
