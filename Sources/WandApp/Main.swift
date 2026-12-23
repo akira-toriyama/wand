@@ -49,11 +49,13 @@ enum WandApp {
                         "re-read config.toml (also on save;\n"
                             + "[cast]/[tome] button + modifiers and\n"
                             + "[tome].enabled need a restart)",
-                        run: daemonReload),
+                        needsDaemon: true, run: daemonReload),
                     CLIKit.Verb(
                         "--show", "rule count, trigger, last gestures,\ncounters, last reload",
-                        run: daemonShow),
-                    CLIKit.Verb("--quit", "terminate the running daemon", run: daemonQuit),
+                        needsDaemon: true, run: daemonShow),
+                    CLIKit.Verb(
+                        "--quit", "terminate the running daemon",
+                        needsDaemon: true, run: daemonQuit),
                     CLIKit.Verb(
                         "--resign",
                         "re-sign Wand.app with \"wand Local\n"
@@ -85,7 +87,7 @@ enum WandApp {
                             + "file's rows (via the running daemon;\n"
                             + "for an upstream trigger)",
                         modifiers: ["--selection", "--title"], requires: ["--items", "--at"],
-                        run: tomeOpen),
+                        needsDaemon: true, run: tomeOpen),
                     CLIKit.Verb(
                         "--validate", "check a standalone items file",
                         requires: ["--items"], run: tomeValidate),

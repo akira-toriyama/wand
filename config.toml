@@ -15,9 +15,10 @@
 #     https://raw.githubusercontent.com/akira-toriyama/wand/main/config.toml
 #
 # wand only ever READS this file. Out-of-range / unknown values are
-# silently clamped to safe defaults rather than rejected — a typo
-# can never break the daemon. Validate explicitly with
-# `wand config --validate`.
+# clamped to safe defaults rather than rejected — a typo in a key or
+# a value can never break the daemon. A file that is not valid TOML is
+# refused whole: a running wand keeps the config it has, and wand does
+# not start on it. Validate explicitly with `wand config --validate`.
 
 
 # -----------------------------------------------------------------

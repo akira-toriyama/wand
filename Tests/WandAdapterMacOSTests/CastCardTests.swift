@@ -11,8 +11,8 @@ import WandCore
 final class CastCardTests: XCTestCase {
 
     private func overlay(theme: String, blur: Bool = true,
-                         trail: String = "") -> CastOverlay {
-        let overlay = CastOverlay(WandConfig.parse("""
+                         trail: String = "") throws -> CastOverlay {
+        let overlay = CastOverlay(try WandConfig.parse("""
             [failsafe]
             [cast]
             theme = "\(theme)"
@@ -97,7 +97,7 @@ final class CastCardTests: XCTestCase {
 
     /// Every color on the cards of `theme`: readable, or the one the theme has.
     private func check(_ theme: String, blur: Bool, inkOfSplatoon: Int = 0) throws {
-        let overlay = overlay(theme: theme, blur: blur)
+        let overlay = try overlay(theme: theme, blur: blur)
         overlay.view.strokeSeed = UInt64(inkOfSplatoon)
         stroke(overlay)
         let own = wandCastPalette(theme).cardsTextColor
@@ -142,7 +142,7 @@ final class CastCardTests: XCTestCase {
     /// The card is judged by the match color in use, not by the theme's.
     func testAMatchColorFromTheConfigCounts() throws {
         for (color, name) in [("#ffff00", HexColor(0x000000)), ("rainbow", HexColor(0xFFFFFF))] {
-            let overlay = overlay(theme: "system", blur: false, trail: "color = \"\(color)\"")
+            let overlay = try overlay(theme: "system", blur: false, trail: "color = \"\(color)\"")
             stroke(overlay)
             let firing = try inks(overlay, blur: false).first { $0.what == "firing name" }
             XCTAssertEqual(firing?.color, name, color)
@@ -151,8 +151,8 @@ final class CastCardTests: XCTestCase {
 
     // MARK: badge
 
-    func testAStrokeDuringTheHoldShowsItsIcon() {
-        let overlay = overlay(theme: "system", trail: "final-hold-ms = 2000")
+    func testAStrokeDuringTheHoldShowsItsIcon() throws {
+        let overlay = try overlay(theme: "system", trail: "final-hold-ms = 2000")
         overlay.setOriginIcon(NSImage(size: NSSize(width: 8, height: 8)))
         stroke(overlay)
         overlay.clear()
@@ -169,7 +169,7 @@ final class CastCardTests: XCTestCase {
     /// The first fire's hold is over when the next stroke starts, so the end
     /// scheduled for it must not cut the second fire's hold short.
     func testAFireDuringTheHoldHoldsForItsWholeTime() async throws {
-        let overlay = overlay(theme: "system", trail: "final-hold-ms = 300")
+        let overlay = try overlay(theme: "system", trail: "final-hold-ms = 300")
         stroke(overlay)
         overlay.clear()
         try await Task.sleep(for: .milliseconds(150))

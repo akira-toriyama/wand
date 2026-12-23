@@ -181,7 +181,8 @@ wand の存在理由に反する:
 - DnD を離せない（合成した mouseUp が失われる、または tap がドラッグの流れを掴んだままになる）
 
 **`[failsafe]` は必須の設定 block である。** block が無ければ wand は起動を拒み、`wand config --validate` はそれを致命的な
-問題として示す。既定値にクランプする規則を意図して逆にしているのは、ここだけ。理由は
+問題として示す。TOML として読めないファイルでは block を確かめられないので、そのときも起動を拒む。既定値にクランプする
+規則を意図して逆にしているのは、ここだけ。理由は
 [config.toml](config.toml) の `[failsafe]` の block のコメントの 1 か所にだけ書く。そこに置いたままにし、README とこの
 ファイルは、それを指すだけにする。
 
@@ -219,7 +220,9 @@ down を飲み込んだので、system は押されたことを知らず、合�
 - **設定の GUI は無い**。設計としてそうしている。NSPanel による環境設定を足す提案をしない。ユーザーは、すべての選択肢を
   すでに 1 つの TOML ファイルで見られる。メモリ: facet の `config-default-behavior` のパターン。
 - **TOML の key は、範囲外の値や未知の値を、どれも拒否せずに既定値にクランプする**。typo が cast の認識を壊すことは決して
-  ない。typo のある rule は黙って落ち、残りは読み込まれる。明示的に検証する手段は `wand config --validate` である。
+  ない。typo のある rule は、警告を出して落ち、残りは読み込まれる。明示的に検証する手段は `wand config --validate` である。
+- **TOML として読めないファイルは、全体を拒む。** `WandConfig.load()` と `parse` が throw する。動いている daemon は前の
+  設定を使い続け、log と `daemon --show` の `last-reload` に理由を出す。壊れた行だけを飛ばして残りを読むことはしない。
 - **機能を足したり形を変えたりするときは、schema の破壊的変更をしてよい。** wand は config.toml で動き、テンプレートの
   `curl` の行を実行した人のほかにユーザーはいない。廃止した key の形を、shim や移行の警告で残さない。その場で改名し、
   古い形を捨て、同梱の `config.toml` を同じ PR で更新する。
@@ -239,15 +242,19 @@ down を飲み込んだので、system は押されたことを知らず、合�
 ### TOML の parser と action の語彙
 
 - **TOML の parse は、swift-toml-edit の `Toml` module に任せる**（family で唯一の TOML の実装）。wand は
-  [Sources/WandCore/Config.swift](Sources/WandCore/Config.swift) の `Toml.parseFlat` を通して設定を読む。これは table の配列
-  （`[[cast.cursor.rule]]` / `[[cast.focused.rule]]` / `[[tome.cursor.item]]`）にネイティブで対応している。parser を二度と
+  [Sources/WandCore/Config.swift](Sources/WandCore/Config.swift) の `Toml.parse` を通して設定を読む。parser を二度と
   手書きしない。dotted-key 式の action の書き方（`action-type` + `action-keys` / `action-verb` / `action-cmd` /
   `action-url`）は慣習であって、parser の制限ではない。
+- **table と key の宣言は `WandConfig.configSpec` の 1 つだけ**（sill の `ConfigSchema.Spec`。書き方は sill の
+  [`docs/config-schema.md`](https://github.com/akira-toriyama/sill/blob/main/docs/config-schema.md)）。decode、
+  `config --validate`、`config --emit-schema` は、どれもそこから出る。`[[cast.cursor.rule]]` / `[[cast.focused.rule]]` /
+  `[[tome.cursor.item]]` の行も `.rows` で宣言し、宣言だけでは言えない判断（action の組み合わせ、認識器が作れない
+  pattern）は `finish` に置く。行を落とすときは、`finish` が `Entry.report` で理由を言う。
 - **action の語彙**: `key`（`raise` の後のキー入力）、`ax`（`Action.axVerbs` の verb。フォーカスを切り替えない）、
   `shell`（環境変数が target を運ぶ）、`url`（`NSWorkspace.shared.open`。`https://`、`file://` と、インストール済みの
   アプリが公開する任意の独自 scheme を扱う）。新しい variant を足すときに要るもの:
   [Sources/WandCore/Models.swift](Sources/WandCore/Models.swift) の `Action` の case、
-  [Sources/WandCore/Config.swift](Sources/WandCore/Config.swift) の `parseAction` の parse の分岐、
+  [Sources/WandCore/Config.swift](Sources/WandCore/Config.swift) の `ActionRow` の key と分岐、
   [Sources/WandAdapterMacOS/Dispatch.swift](Sources/WandAdapterMacOS/Dispatch.swift) の dispatch の分岐、
   `actionDescription`（[Sources/WandApp/Commands+Cast.swift](Sources/WandApp/Commands+Cast.swift) にある、
   `cast --test` の formatter）の文字列。忘れた箇所は、compiler の網羅的 switch のエラーが示す。
@@ -357,9 +364,9 @@ wand は **headless** である（`LSUIElement`、Dock のアイコンもウィ�
   表も同じことを書いている。
 - **`exit()` を呼ぶ場所は `CLIKit.finish` の 1 つだけ。** handler は `CLIKit.Outcome`（`.ok(text)` / `.fail(code, "wand: …")` /
   handler がすでに出力したときの `.code(n)`）を返す。`main` は `CLIKit.dispatch` を呼び、その outcome を `CLIKit.finish` に
-  渡す。`CLITests`（WandAppTests）は、終了せずに argv を dispatch する。`runServer` にある 2 つの `exit()` は意図したもの
-  （`[failsafe]` の block が無いときに `1` で起動を拒むところと、app loop の終わり）。handler のあちこちに `exit()` を
-  散らさ **ない**。
+  渡す。`CLITests`（WandAppTests）は、終了せずに argv を dispatch する。`runServer` の `exit()` は意図したもの
+  （ほかの daemon が lock を持つときと、設定が起動を許さないとき（`refuseToStart`）の `1`、app loop の終わり）。handler の
+  あちこちに `exit()` を散らさ **ない**。
 - **`wand config --doctor`** は、sill の CLIKit の `DoctorReport` である（family で 1 つの layout と `--json` の形）。`✓` / `✗` の
   判定が付くのは、Accessibility（`AXTarget.isTrusted()`）、Config（`config --validate` と同じ判断）、cast の event tap、
   `[tome].enabled` のときは tome の tap（`canInstallTap()`。listen-only の tap を作って、すぐ壊す）。`·` の事実として出るのは、
@@ -422,7 +429,7 @@ commit の慣習の参考資料は、fleet の [CONTRIBUTING.md](https://github.
 
 - **[sill](https://github.com/akira-toriyama/sill)** — theme と CLI の共有の土台。設計 →
   [`docs/DESIGN.md`](https://github.com/akira-toriyama/sill/blob/main/docs/DESIGN.md)。wand が使うもの: `Palette` /
-  `Effects`（line-pet、border） / `CLIKit`（CLI の文法） / `ConfigSchema`（taplo の schema） / `LogKit`（logger） /
+  `Effects`（line-pet、border） / `CLIKit`（CLI の文法） / `ConfigSchema`（設定の宣言: decode、検証、taplo の schema） / `LogKit`（logger） /
   `FileWatch`（設定の hot reload） / `DaemonKit`（daemon とその CLI をつなぐ link: lock、DNC の post、status ファイル） /
   `Gesture`（stroke の認識） / `Glob`（bundle id と title の `*` / `?` の照合） /
   `ScreenCoords`（CG と AppKit の座標の変換）。

@@ -56,10 +56,10 @@ final class TomeTests: XCTestCase {
 
     // MARK: row parse — shape
 
-    func testGroupPathIsPreservedInOrder() {
+    func testGroupPathIsPreservedInOrder() throws {
         // `PanelTree.build` makes folders by walking `group` top-down; a
         // resort or flatten here would move rows between submenus.
-        let file = WandConfig.parseItems("""
+        let file = try WandConfig.parseItems("""
         [[tome.cursor.item]]
         name = "Deep"
         group = ["Edit", "Advanced", "More"]
@@ -75,8 +75,8 @@ final class TomeTests: XCTestCase {
                        [["Edit", "Advanced", "More"], []])
     }
 
-    func testPresentationFieldsRoundTrip() {
-        let file = WandConfig.parseItems("""
+    func testPresentationFieldsRoundTrip() throws {
+        let file = try WandConfig.parseItems("""
         [[tome.cursor.item]]
         name = "Full"
         separator-before = true
@@ -104,10 +104,10 @@ final class TomeTests: XCTestCase {
             action: .url("https://example.com"))])
     }
 
-    func testEmptyAppsBecomesMatchAll() {
+    func testEmptyAppsBecomesMatchAll() throws {
         // `apps = []` and an omitted key both mean "any app" — the
         // matcher never sees an empty glob list.
-        let file = WandConfig.parseItems("""
+        let file = try WandConfig.parseItems("""
         [[tome.cursor.item]]
         name = "A"
         apps = []
@@ -122,21 +122,21 @@ final class TomeTests: XCTestCase {
         XCTAssertEqual(file.items.map(\.apps), [["*"], ["*"]])
     }
 
-    func testItemsFileLayoutDefaultsToListOnMissingOrUnknown() {
-        let missing = WandConfig.parseItems("""
+    func testItemsFileLayoutDefaultsToListOnMissingOrUnknown() throws {
+        let missing = try WandConfig.parseItems("""
         [[tome.cursor.item]]
         name = "A"
         action-type = "key"
         action-keys = "cmd+a"
         """)
         XCTAssertEqual(missing.layout, .list)
-        let unknown = WandConfig.parseItems("""
+        let unknown = try WandConfig.parseItems("""
         [tome]
         layout = "carousel"
         """)
         XCTAssertEqual(unknown.layout, .list)
         XCTAssertEqual(unknown.items, [])
-        let toolbar = WandConfig.parseItems("""
+        let toolbar = try WandConfig.parseItems("""
         [tome]
         layout = "labeled-toolbar"
         """)
@@ -145,8 +145,8 @@ final class TomeTests: XCTestCase {
 
     // MARK: row parse — drop rules
 
-    func testRowsWithoutNameOrActionDropButNeighboursSurvive() {
-        let file = WandConfig.parseItems("""
+    func testRowsWithoutNameOrActionDropButNeighboursSurvive() throws {
+        let file = try WandConfig.parseItems("""
         [[tome.cursor.item]]
         action-type = "key"
         action-keys = "cmd+1"
@@ -170,11 +170,11 @@ final class TomeTests: XCTestCase {
 
     // MARK: dynamic items + templates
 
-    func testDynamicItemKeepsTemplateRawAndUsesSentinelAction() {
+    func testDynamicItemKeepsTemplateRawAndUsesSentinelAction() throws {
         // `{line}` must reach the adapter untouched — it is the
         // substitution key — and the parent's action is the `.shell("")`
         // sentinel that expansion never runs.
-        let file = WandConfig.parseItems("""
+        let file = try WandConfig.parseItems("""
         [[tome.cursor.item]]
         name = "Recent"
         dynamic = "ls -t ~/Documents | head -5"
@@ -192,8 +192,8 @@ final class TomeTests: XCTestCase {
             name: "Open {line}", icon: "SF:doc"))
     }
 
-    func testTemplateNameDefaultsToLinePlaceholder() {
-        let file = WandConfig.parseItems("""
+    func testTemplateNameDefaultsToLinePlaceholder() throws {
+        let file = try WandConfig.parseItems("""
         [[tome.cursor.item]]
         name = "Tabs"
         dynamic = "echo a; echo b"
@@ -205,10 +205,10 @@ final class TomeTests: XCTestCase {
         XCTAssertEqual(file.items.first?.template?.payload, "cmd+{line}")
     }
 
-    func testTemplateAxVerbMustBeKnownOrCarryLine() {
+    func testTemplateAxVerbMustBeKnownOrCarryLine() throws {
         // A literal verb is checked against `Action.axVerbs` at parse
         // time; a `{line}`-bearing verb is deferred to expansion.
-        let file = WandConfig.parseItems("""
+        let file = try WandConfig.parseItems("""
         [[tome.cursor.item]]
         name = "Literal"
         dynamic = "echo x"
@@ -232,8 +232,8 @@ final class TomeTests: XCTestCase {
                        ["close", "{line}"])
     }
 
-    func testDynamicItemWithoutUsableTemplateDrops() {
-        let file = WandConfig.parseItems("""
+    func testDynamicItemWithoutUsableTemplateDrops() throws {
+        let file = try WandConfig.parseItems("""
         [[tome.cursor.item]]
         name = "No template"
         dynamic = "echo x"
@@ -258,10 +258,10 @@ final class TomeTests: XCTestCase {
         XCTAssertEqual(file.items.map(\.name), ["Static neighbour"])
     }
 
-    func testDynamicParentIgnoresItsOwnActionFieldsButStillParses() {
+    func testDynamicParentIgnoresItsOwnActionFieldsButStillParses() throws {
         // Stray `action-*` on a dynamic parent only warns; the row
         // stays and still carries the sentinel, not the stray action.
-        let file = WandConfig.parseItems("""
+        let file = try WandConfig.parseItems("""
         [[tome.cursor.item]]
         name = "Folder"
         dynamic = "echo x"

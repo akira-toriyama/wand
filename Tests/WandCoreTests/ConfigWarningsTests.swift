@@ -8,9 +8,9 @@ final class ConfigWarningsTests: XCTestCase {
 
     /// A clamped value and a dropped rule are each one warning, in parse
     /// order, and the parse result is handed back untouched.
-    func testCollectReturnsTheParsersWarningsInOrder() {
-        let (cfg, warnings) = ConfigWarnings.collect {
-            WandConfig.parse("""
+    func testCollectReturnsTheParsersWarningsInOrder() throws {
+        let (cfg, warnings) = try ConfigWarnings.collect {
+            try WandConfig.parse("""
             [cast.recognition]
             min-stroke-px = 1
 
@@ -23,13 +23,55 @@ final class ConfigWarningsTests: XCTestCase {
         XCTAssertEqual(cfg.rules.count, 0)
         XCTAssertEqual(warnings.count, 2, "\(warnings)")
         XCTAssertTrue(warnings[0].contains("min-stroke-px = 1 clamped to 4"), warnings[0])
-        XCTAssertTrue(warnings[1].hasPrefix("dropped [[cast.cursor.rule]]"), warnings[1])
+        XCTAssertTrue(
+            warnings[1].hasPrefix("dropped cast.cursor.rule[0]: \"no action\" — "), warnings[1])
+    }
+
+    /// Each row speaks for itself: its place in the file, the name the user
+    /// gave it, and whether it was dropped or only commented on.
+    func testRowWarningsNameTheRow() throws {
+        let (cfg, warnings) = try ConfigWarnings.collect {
+            try WandConfig.parse("""
+            [[cast.cursor.rule]]
+            pattern = "DD"
+            action-type = "key"
+            action-keys = "cmd+w"
+
+            [[cast.focused.rule]]
+            pattern = "R"
+            action-type = "key"
+            action-keys = "cmd+space"
+
+            [[tome.cursor.item]]
+            action-type = "key"
+            action-keys = "cmd+t"
+
+            [[tome.cursor.item]]
+            name = "Emoji"
+            icon = "🌐"
+            tint = "red"
+            action-type = "key"
+            action-keys = "cmd+t"
+            """)
+        }
+        XCTAssertEqual(cfg.rules.map(\.name), ["R"])
+        XCTAssertEqual(cfg.tome.items.map(\.name), ["Emoji"])
+        let starts = [
+            "dropped cast.cursor.rule[0]: ",
+            "cast.focused.rule[0]: \"R\" — `apps = [\"*\"]` dispatches",
+            "dropped tome.cursor.item[0]: `name` is required",
+            "tome.cursor.item[1]: \"Emoji\" — tint = \"red\" only apply",
+        ]
+        XCTAssertEqual(warnings.count, starts.count, "\(warnings)")
+        for (warning, start) in zip(warnings, starts) {
+            XCTAssertTrue(warning.hasPrefix(start), warning)
+        }
     }
 
     /// A clean config raises nothing.
-    func testCleanConfigCollectsNothing() {
-        let (_, warnings) = ConfigWarnings.collect {
-            WandConfig.parse("""
+    func testCleanConfigCollectsNothing() throws {
+        let (_, warnings) = try ConfigWarnings.collect {
+            try WandConfig.parse("""
             [cast.recognition]
             min-stroke-px = 20
             """)
