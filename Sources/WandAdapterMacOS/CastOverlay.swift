@@ -480,12 +480,6 @@ final class TrailView: NSView {
                               ?? false
         prevCardsByKind.removeAll()
 
-        // The trail-end burst used to fire here in v4; v5 moved it
-        // into a standalone `BurstManager` so the burst still fires
-        // when `[cast.overlay].enabled = false`. The manager is
-        // driven by the same `Controller.onGestureFire` hook the
-        // decal uses.
-
         // Rule fired: hold the completed gesture on screen for a beat
         // before clearing it. A re-entrant `reset` during the hold, and
         // a stroke that fired nothing, clear at once.
@@ -949,17 +943,5 @@ final class TrailView: NSView {
     private func textSize(_ s: NSAttributedString) -> CGSize {
         s.boundingRect(with: CGSize(width: 600, height: 800),
                        options: Self.textOpts).size
-    }
-}
-
-private extension HexColor {
-    /// The sRGB value of `color` in the current drawing appearance; nil for a
-    /// pattern, which has none.
-    init?(_ color: NSColor) {
-        guard let c = color.usingColorSpace(.sRGB) else { return nil }
-        func byte(_ v: CGFloat) -> UInt32 { UInt32((min(max(v, 0), 1) * 255).rounded()) }
-        self.init(byte(c.redComponent) << 16 | byte(c.greenComponent) << 8
-                    | byte(c.blueComponent),
-                  Double(c.alphaComponent))
     }
 }

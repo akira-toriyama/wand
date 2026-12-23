@@ -203,69 +203,12 @@ extension WandApp {
         FaviconCache.prewarm(from: controller.config)
         IconSetCache.prewarm(from: controller.config)
 
-        // Post-fire fire-moment effects — decal (Splatoon-style
-        // splatter/blob/scorch/star) AND trail-end burst (particle
-        // explosion). Both live in their own click-through windows,
-        // INDEPENDENT of `[cast.overlay].enabled`, so the user can
-        // disable the trail HUD and still get the cursor-anchored
-        // fire effects. The managers are owned here for the daemon's
-        // lifetime.
-        let decalManager = DecalManager()
-        let burstManager = BurstManager()
+        // The fire effects run whether or not the overlay does.
         controller.onGestureFire = { [weak controller] cgPoint in
             MainActor.assumeIsolated {
                 guard let cfg = controller?.config else { return }
-                let cocoaPoint = appKitPoint(
-                    fromCG: cgPoint, primaryHeight: NSScreen.primaryHeight)
-                // Resolve the trail colour via TrailColorMode so the
-                // decal "trail" fallback honours the dynamic modes
-                // (`rainbow` / `neon` / `splatoon`) rather than
-                // collapsing to `.systemBlue` when the user picks one.
-                let color = TrailColorMode.parse(
-                    cfg.overlay.trail.color, fallback: .systemBlue
-                ).currentColor(at: CACurrentMediaTime(),
-                               strokeSeed: UInt64.random(in: 0..<UInt64.max),
-                               cyclePeriod: TimeInterval(
-                                cfg.overlay.colorCycleMs) / 1000.0)
-                let decalSpec = cfg.fire.decal
-                if decalSpec.kind != .off, decalSpec.durationMs > 0 {
-                    // Decal is always the Splatoon multi-team palette
-                    // (#115 dropped the `color` knob). The full
-                    // palette flows through so each splat unit can
-                    // pick its own team colour — the Splatoon
-                    // "multi-shot" feel where one decal lands a
-                    // mix of team inks at the cursor.
-                    decalManager.emit(
-                        at: cocoaPoint,
-                        color: Inks.randomSplatoon(),
-                        palette: Inks.splatoon,
-                        kind: decalSpec.kind,
-                        durationSec: TimeInterval(decalSpec.durationMs)
-                            / 1000.0,
-                        size: CGFloat(decalSpec.size))
-                }
-                if cfg.fire.burst.kind != .off {
-                    // Resolve burst colour with the same three-mode
-                    // grammar as decal: `""` / `"trail"` inherits the
-                    // trail accent, `"splatoon"` picks a random ink,
-                    // anything else parses as static colour.
-                    let burstSpec = cfg.fire.burst
-                    let burstColor: NSColor
-                    switch burstSpec.color.trimmingCharacters(
-                        in: .whitespaces).lowercased() {
-                    case "", "trail":
-                        burstColor = color
-                    case "splatoon":
-                        burstColor = Inks.randomSplatoon()
-                    default:
-                        burstColor = NSColor.parseToken(
-                            burstSpec.color) ?? color
-                    }
-                    burstManager.emit(
-                        at: cocoaPoint, color: burstColor,
-                        kind: burstSpec.kind,
-                        intensity: CGFloat(cfg.intensity.multiplier))
-                }
+                showFireEffects(cfg, at: appKitPoint(
+                    fromCG: cgPoint, primaryHeight: NSScreen.primaryHeight))
             }
         }
         controller.start()
@@ -275,14 +218,40 @@ extension WandApp {
 
         // Everything the daemon runs on must outlive the run loop by
         // contract, not by the optimizer's choice of where a local's last
-        // use is: a released FileWatcher stops watching, a released
-        // FailsafeMonitor drops its emergency-release key, and the effect
-        // managers own their click-through windows.
-        withExtendedLifetime((controller, watcher, failsafe,
-                              decalManager, burstManager)) {
+        // use is: a released FileWatcher stops watching, and a released
+        // FailsafeMonitor drops its emergency-release key.
+        withExtendedLifetime((controller, watcher, failsafe)) {
             app.run()
         }
         exit(0)
+    }
+
+    /// `[cast.fire.decal]` and `[cast.fire.burst]` of `cfg`, at a point in
+    /// AppKit screen coordinates.
+    @MainActor
+    private static func showFireEffects(_ cfg: WandConfig, at point: CGPoint) {
+        let decal = cfg.fire.decal
+        if decal.kind != .off, decal.durationMs > 0 {
+            FireEffects.decal(at: point, size: CGFloat(decal.size),
+                              duration: TimeInterval(decal.durationMs) / 1000)
+        }
+        let burst = cfg.fire.burst
+        if burst.kind != .off {
+            // "" and "trail" take the color of the trail, `rainbow` and `neon`
+            // at this moment.
+            let token = burst.color.trimmingCharacters(in: .whitespaces).lowercased()
+            let trail = TrailColorMode.parse(cfg.overlay.trail.color,
+                                             fallback: .systemBlue)
+                .currentColor(at: CACurrentMediaTime(),
+                              strokeSeed: .random(in: .min ... .max),
+                              cyclePeriod: TimeInterval(cfg.overlay.colorCycleMs) / 1000)
+            let color = switch token {
+            case "", "trail": trail
+            case "splatoon": Inks.randomSplatoon()
+            default: NSColor.parseToken(token) ?? trail
+            }
+            FireEffects.burst(at: point, color: color, intensity: cfg.intensity)
+        }
     }
 
     /// The config does not let the daemon run. `reason` goes to the log,

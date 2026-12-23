@@ -48,10 +48,11 @@ let package = Package(
         // the pure `Palette` module (ThemeSpec → wand's String-token
         // CastThemePalette / TomeThemePalette bridge + EffectIntensity);
         // WandAdapterMacOS additionally takes `Effects` for the shared
-        // neon flash data + `drawLinePets`, plus `PaletteKit` + `ThemeKitUI`
-        // for ONE widget: the row context menu is sill's `ThemedMenu`
-        // (wand#128), fed a `ResolvedPalette` derived from the same
-        // `TomeColors` the rows are painted with. PaletteKit also reads
+        // neon flash data, `drawLinePets` and the numbers of a particle
+        // burst, plus `PaletteKit` + `ThemeKitUI`: the row context menu is
+        // sill's `ThemedMenu` (wand#128), fed a `ResolvedPalette` derived from
+        // the same `TomeColors` the rows are painted with, and the fire
+        // effects are sill views in its `OverlayShell`. PaletteKit also reads
         // the config's color tokens (`NSColor.parseToken`). sill 0.6.0
         // moves the pure `LinePet` vocabulary into
         // `Palette` (so a no-AppKit Core can validate it) and adds
@@ -216,7 +217,9 @@ let package = Package(
         // installed and no Accessibility grant is needed.
         .testTarget(
             name: "WandAdapterMacOSTests",
-            dependencies: ["WandAdapterMacOS", "WandCore"]),
+            dependencies: ["WandAdapterMacOS", "WandCore",
+                           .product(name: "Palette", package: "sill"),
+                           .product(name: "Effects", package: "sill")]),
         // The command line: `WandApp.grammar` resolved and dispatched the
         // way `main` does, minus the exit. `@testable import` of the
         // executable target is why `@main enum WandApp` is not a
