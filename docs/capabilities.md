@@ -35,8 +35,8 @@ to move.
 | badge | the target app's icon at the point where the stroke started | `HUDContentView.draw(_:)` | SwiftUI |
 | assist cards | the directions reachable from here, and the card that fires on release | `HUDContentView.draw(_:)` over an `NSVisualEffectView` masked to the card shapes | SwiftUI over a sill backdrop |
 | no-match banner | `GAME OVER` at the cursor | `TrailView.draw(_:)` | SwiftUI |
-| fire burst | particles at the cursor when a cast fires | `BurstManager`: one `NSWindow` and one `CAEmitterLayer` per fire | sill `OverlayShell` + a sill particle part |
-| fire decal | an ink splatter that stays, then fades | `DecalManager`: one `NSWindow` and one `DecalView.draw(_:)` per fire | sill `OverlayShell` + `InkSplatterView` |
+| fire burst | particles at the cursor when a cast fires | sill `ParticleBurstView`, one `OverlayShell` per fire (`FireEffects`) | done |
+| fire decal | an ink splatter that stays, then fades | sill `InkSplatterView`, one `OverlayShell` per fire (`FireEffects`) | done |
 | tome panel and child panels | the tome entries, in one of three tome layouts | `NonActivatingPanel` + `NSStackView` + `ItemRow` | sill window shell + sill list / toolbar parts |
 | tome decoration | border, line-pets, shadow | `CALayer` border, `TomePetsView.draw(_:)`, the window's shadow | SwiftUI stroke or `AnimatedBorderView`, `LinePetsView` |
 | row context menu | `Delete` on a tome entry | sill `ThemedMenu` | done |
@@ -78,10 +78,11 @@ Both effects run at the cursor, in click-through windows, even when the overlay 
 
 | Capability | Notes |
 |---|---|
-| `burst`: particles in five hues around the burst color | about 36·`k` particles at 220·`k` ± 70·`k` pt/s, falling at 80·`k` pt/s², gone after 0.9 s |
+| `burst`: flat dots in five hues around the burst color | 351·`k` dots, 10 to 14 pt wide, at 185·`k` to 255·`k` pt/s in every direction of space, falling at 80·`k` pt/s²; the first frame already shows a full disc of them; gone after 0.8 s |
 | Burst color: `trail`, `splatoon`, a name or hex; empty means `trail` | `[cast.fire.burst].color` |
 | `ink-splatter` decal: 2 to 3 blots from ten inks, a new shape each time | holds for 66% of `duration-ms`, then fades; `size` is its width; not scaled by `k` |
 | Fires in quick succession overlap; none cuts another short | one window per fire |
+| Under the system's Reduce Motion setting both effects show one still frame for their whole time | sill's views do this |
 
 ## 4. Tome
 
@@ -227,7 +228,6 @@ The view, window and layer code in `Sources` at this baseline, and the task on t
 |---|---|---|---|---|
 | `TrailView` | `CastOverlay.swift`, `TrailView+*.swift` | trail, no-match banner; the geometry is in `WandCore` | SwiftUI `Canvas` | t-zcdp |
 | `HUDContentView` | `HUDContentView.swift` | assist cards, badge, armed cue; the layout is in `WandCore` | SwiftUI | t-zcdp |
-| `DecalView` | `DecalManager.swift` | ink splatter | sill `InkSplatterView` | t-ppa0 |
 | `NonActivatingPanel` | `PanelController.swift` | tome panel | floor: sill `makeWindowShell`, key mode `.never` | t-akz8 |
 | `ItemRow` | `ItemRow.swift` | tome entry in all three layouts, hover, click, DnD sort | sill `ThemedListView` and `ThemedToolBarView` | t-e6x0, t-akz8 |
 | `TomePetsView` | `ItemRow.swift` | line-pets around the panel | sill `LinePetsView` | t-akz8 |
@@ -237,27 +237,29 @@ AppKit that is not its own class:
 | What | Where | Goes to | Task |
 |---|---|---|---|
 | overlay `NSWindow` | `CastOverlay.swift` | sill `OverlayShell` | t-zcdp |
-| one `NSWindow` per fire (two places) | `BurstManager.swift`, `DecalManager.swift` | sill `OverlayShell` | t-ppa0 |
-| `CAEmitterLayer` | `BurstManager.swift` | sill particle part | t-ppa0 |
 | `CAEmitterLayer` | `TrailView+Particles.swift` | sill `ParticleBurstView` | t-zcdp |
 | `NSVisualEffectView`, `.menu` | `CastOverlay.swift`, `PanelLayout.swift` | sill `ThemedBackdropView` with a blur | t-b0qv, then t-zcdp and t-akz8 |
 | `NSStackView`, `NSBox`, `NSTextField`, `NSImageView`, `NSTrackingArea`, `NSDraggingSource` | `PanelLayout.swift`, `ItemRow.swift` | sill `ThemedListView` and `ThemedToolBarView` | t-akz8 |
 | `CAKeyframeAnimation` border | `PanelController.swift` | sill `AnimatedBorderView` (`rainbow`), a SwiftUI stroke (the still ones) | t-akz8 |
-| `NSAnimationContext`: open, close, decal fade | `PanelController.swift`, `DecalManager.swift` | sill `ShellFade` for `fade`; SwiftUI for `pop` and the decal | t-akz8, t-ppa0 |
+| `NSAnimationContext`: open, close | `PanelController.swift` | sill `ShellFade` for `fade`; SwiftUI for `pop` | t-akz8 |
 | global mouse-down and Esc monitors | `PanelController.swift` | stays, or a sill part; sill's `ShellDismissMonitor` watches local events only | t-e6x0 |
-| `lockFocus` image drawing | `IconResolver.swift`, `BurstManager.swift` | SwiftUI for the icon chip and the tint of card icons; deleted for the particle | t-akz8, t-zcdp, t-ppa0 |
+| `lockFocus` image drawing | `IconResolver.swift` | SwiftUI for the icon chip and the tint of card icons | t-akz8, t-zcdp |
 
-The release build of `main` on 2026-12-22 reports five Swift 6 concurrency warnings, all
-in this code: `DecalManager.swift` lines 96 and 97 and `PanelController.swift` lines 378
-and 395. They go away with it.
+The build reports two Swift 6 concurrency warnings (2026-12-23), both in this code:
+`PanelController.swift` lines 378 and 395. They go away with it.
 
 ## 11. What the VM gate covers
 
-capsule's `wand` profile (`make verify PROFILE=wand`) builds with `package.sh` and
-checks, on one display: the tome's event tap installs, a middle click opens the panel,
-its entries are in the AX tree, and a right click followed by `Delete` hides one entry.
+capsule has two profiles for wand. Both build with `package.sh` and run on one display.
+The table in [its README](https://github.com/akira-toriyama/capsule#readme) says what
+each one checks:
 
-No gate covers the trail, badge, assist cards, the fire effects, the toolbar
-layouts, child panels, DnD sort, decoration, animations, `wand tome --open`, a second
+- `wand-cast`: the rule that a cast fires, the fire burst and the fire decal.
+- `wand`: the entries of the tome and of its child panels, the context menu,
+  `wand tome --open` and the DnD sort.
+
+Both also film their surfaces in every look, for a comparison by eye.
+
+No gate covers the trail, badge, assist cards, decoration, animations, a second
 display, or the Homebrew build. The task that moves one of these surfaces adds its gate
 before it deletes the old implementation.

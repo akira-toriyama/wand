@@ -83,10 +83,8 @@ public final class Controller: @unchecked Sendable {
     public var onConfigChanged: ((WandConfig) -> Void)?
     /// Fires immediately after a gesture rule's action has been
     /// dispatched, with the button-up point in CG global coords
-    /// (Y-down). Used by the decal manager wiring to drop a post-fire
-    /// splatter at the cursor — kept as an opt-in hook (rather than
-    /// hard-coded in `handle`) so a decal manager isn't required by
-    /// the type and so test builds can ignore it.
+    /// (Y-down). The daemon draws the fire effects from it; a hook, so that
+    /// a test can leave it nil.
     public var onGestureFire: (@Sendable (CGPoint) -> Void)?
 
     public init(source: MouseSource,
@@ -171,10 +169,7 @@ public final class Controller: @unchecked Sendable {
         log.line("controller: → rule \"\(rule.name)\"")
         writeStatus()
         Dispatch.execute(rule.action, on: target)
-        // Notify the decal-manager wiring (if any). Button-up point is
-        // the last sample's location; cursor-anchored callers don't
-        // need the target since the decal lives in its own click-
-        // through window above all apps.
+        // The button-up point is the last sample's location.
         //
         // `Sample.p` is Y-flipped (EventTap.flipY's `-p.y` trick)
         // because Recognition was written against a Y-up convention
@@ -184,8 +179,8 @@ public final class Controller: @unchecked Sendable {
         // left of the primary display) — re-flip here so the
         // callback's parameter actually matches the CG convention
         // its name implies. Skipping this step silently shifts the
-        // fire point by `2 * realCgY` and lands the decal/burst
-        // window in dead space outside every NSScreen.frame.
+        // fire point by `2 * realCgY` and lands the fire effects
+        // in dead space outside every NSScreen.frame.
         if let lastP = event.samples.last?.p {
             onGestureFire?(CGPoint(x: lastP.x, y: -lastP.y))
         }

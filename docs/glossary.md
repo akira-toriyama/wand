@@ -132,7 +132,7 @@ moment a gesture fires. Works independently even with
 `[cast.overlay].enabled = false`. `kind = "burst"` enables, `kind = "off"`
 disables.
 - Config: `[cast.fire.burst]`
-- Code: `WandAdapterMacOS/BurstManager`
+- Code: `WandAdapterMacOS/FireEffects`
 - **Don't call it:** particles, explosion, effect, flare
 
 ### fire decal
@@ -141,7 +141,7 @@ for a while before fading out. `kind = "ink-splatter"` enables, `kind = "off"`
 disables. Unlike the trail it is placed **once, at the moment of firing**, not
 while drawing.
 - Config: `[cast.fire.decal]` (`kind` / `duration-ms` / `size`)
-- Code: `WandAdapterMacOS/DecalManager`
+- Code: `WandAdapterMacOS/FireEffects`
 - **Don't call it:** splash, stain, mark, sticker
 
 ### line-pet
