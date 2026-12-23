@@ -329,10 +329,11 @@ wand は **headless** である（`LSUIElement`、Dock のアイコンもウィ�
 - **bundle id は `com.wand.wand`**（[Info.plist](Info.plist) で設定）。アクセシビリティの許可が署名の identity に結び付く
   理由と、永続する自己署名証明書が rebuild と `brew upgrade` をまたいで許可を保つ仕組みは、
   [setup-signing-cert.sh](setup-signing-cert.sh) のコメントの 1 か所で説明している（証明書が
-  `find-identity -v -p codesigning` に決して現れない理由も含む）。この script は fleet-sync が配る正本の写しなので、
-  直すときは `akira-toriyama/.github` の `fleet/setup-signing-cert.sh` を変える。[package.sh](package.sh) の header は、
-  `--dev` 版（`Wand-dev.app` / `com.wand.wand.dev`。Homebrew で入れたものと並ぶ、別の TCC の項目）を説明している。
+  `find-identity -v -p codesigning` に決して現れない理由も含む）。[package.sh](package.sh) の header は、`--dev` 版
+  （`Wand-dev.app` / `com.wand.wand.dev`。Homebrew で入れたものと並ぶ、別の TCC の項目）を説明している。
   言い直さずに、それらを指す。
+- **`package.sh` と `setup-signing-cert.sh` は、fleet-sync が配る正本の写しである**。直すときは、
+  `akira-toriyama/.github` の `fleet/` にある同じ名前の file を変える。wand の値は [app.vars](app.vars) に書く。
 - **`LSUIElement = true`** — Dock のアイコンも、メニューバーの項目も無い。daemon は意図して見えないようにしてある。
 
 ### CLI の表面
