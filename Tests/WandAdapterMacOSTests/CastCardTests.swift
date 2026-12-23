@@ -165,6 +165,20 @@ final class CastCardTests: XCTestCase {
         XCTAssertTrue(overlay.view.badgeLayout?.icon === icon)
         XCTAssertTrue(overlay.view.corners.isEmpty, "the held trail is gone")
     }
+
+    /// The first fire's hold is over when the next stroke starts, so the end
+    /// scheduled for it must not cut the second fire's hold short.
+    func testAFireDuringTheHoldHoldsForItsWholeTime() async throws {
+        let overlay = overlay(theme: "system", trail: "final-hold-ms = 300")
+        stroke(overlay)
+        overlay.clear()
+        try await Task.sleep(for: .milliseconds(150))
+        stroke(overlay)
+        overlay.clear()
+        let start = ContinuousClock.now
+        while overlay.view.holdingFinal { try await Task.sleep(for: .milliseconds(5)) }
+        XCTAssertGreaterThanOrEqual(ContinuousClock.now - start, .milliseconds(300))
+    }
 }
 
 /// `color` in sRGB, in the current drawing appearance.

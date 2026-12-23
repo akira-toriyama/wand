@@ -430,6 +430,9 @@ final class TrailView: NSView {
     /// before it fades out.
     var holdingFinal: Bool = false
     fileprivate var finalizeStartedAt: TimeInterval?
+    /// Ends the hold when its time is up. `clearStroke` cancels it: left
+    /// queued after the hold ended early, it would end the next one.
+    private var holdEnd: DispatchWorkItem?
     /// Seconds the post-fire snapped trail stays visible (hold +
     /// fade). Sourced from `[cast.overlay.trail].final-hold-ms`; `0`
     /// disables the hold and falls back to immediate clear.
@@ -618,11 +621,10 @@ final class TrailView: NSView {
         commitFinalSegment()
         holdingFinal = true
         finalizeStartedAt = CACurrentMediaTime()
-        DispatchQueue.main.asyncAfter(deadline: .now() + finalHoldDuration) {
-            [weak self] in
-            guard let self = self, self.holdingFinal else { return }
-            self.clearStroke()
-        }
+        let end = DispatchWorkItem { [weak self] in self?.clearStroke() }
+        holdEnd = end
+        DispatchQueue.main.asyncAfter(deadline: .now() + finalHoldDuration,
+                                      execute: end)
         clearHUD()
     }
 
@@ -648,6 +650,8 @@ final class TrailView: NSView {
     /// Return to the idle state: no trail, no HUD. Runs at stroke end,
     /// or after `finalHoldDuration` when a rule fired.
     private func clearStroke() {
+        holdEnd?.cancel()
+        holdEnd = nil
         holdingFinal = false
         finalizeStartedAt = nil
         origin = nil
