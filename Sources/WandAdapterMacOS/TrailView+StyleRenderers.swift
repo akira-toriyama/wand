@@ -6,6 +6,7 @@
 
 import AppKit
 import CoreGraphics
+import Effects   // resampleAlongPolyline
 import Gesture
 import WandCore
 
@@ -136,9 +137,10 @@ extension TrailView {
 
     /// Walk the same hybrid corner + freehand polyline that
     /// `buildHybridPath` produces, but instead of emitting a bezier,
-    /// invoke `step` once per `interval`-pt advance along the path.
-    /// Used by the pixel and ascii renderers to place discrete marks
-    /// at a fixed spacing regardless of original sample density.
+    /// invoke `step` with the point and the unit tangent once per
+    /// `interval`-pt advance along the path, and once at its end.
+    /// Used by the styles that place discrete marks at a fixed spacing
+    /// regardless of original sample density.
     private func walkPath(origin: CGPoint,
                            interval: CGFloat,
                            step: (CGPoint, CGPoint) -> Void) {
@@ -147,47 +149,10 @@ extension TrailView {
         let pts: [CGPoint] = straightenOnTurn
             ? ([origin] + corners + Array(freehandPoints.dropFirst()))
             : rawTrail
-        guard !pts.isEmpty, interval > 0 else { return }
-        // Tangent for the very first point: peek forward to the first
-        // non-zero segment so the leading mark is oriented along the
-        // path instead of an arbitrary axis. Defaults to (1, 0) until
-        // a real direction is available.
-        var lastTangent = CGPoint(x: 1, y: 0)
-        if pts.count > 1 {
-            for i in 1..<pts.count {
-                let dx = pts[i].x - pts[i - 1].x
-                let dy = pts[i].y - pts[i - 1].y
-                let len = hypot(dx, dy)
-                if len > 0 {
-                    lastTangent = CGPoint(x: dx / len, y: dy / len)
-                    break
-                }
-            }
+        for mark in resampleAlongPolyline(pts, interval: interval) {
+            step(CGPoint(x: mark.point.x, y: mark.point.y),
+                 CGPoint(x: mark.tangent.x, y: mark.tangent.y))
         }
-        step(pts[0], lastTangent)
-        var carry: CGFloat = 0
-        for i in 1..<pts.count {
-            let a = pts[i - 1]
-            let b = pts[i]
-            let dx = b.x - a.x
-            let dy = b.y - a.y
-            let segLen = hypot(dx, dy)
-            if segLen <= 0 { continue }
-            let ux = dx / segLen
-            let uy = dy / segLen
-            lastTangent = CGPoint(x: ux, y: uy)
-            var t = interval - carry
-            while t <= segLen {
-                step(CGPoint(x: a.x + ux * t, y: a.y + uy * t),
-                     lastTangent)
-                t += interval
-            }
-            carry = segLen - (t - interval)
-        }
-        // Always emit the final sample (== cursor for live strokes) so
-        // the head of the trail is marked even when the last segment
-        // is shorter than `interval`.
-        step(pts[pts.count - 1], lastTangent)
     }
 
     /// Fixed grid cell size for the `pixel` style (pt). Small enough
