@@ -1,18 +1,15 @@
 // WandConfig+Spec — the ONE declarative description of wand's
 // `config.toml` surface. sill's `ConfigSchema.Spec` turns this single
-// source into BOTH:
+// source into:
 //
-//   • the UNIFORM half of the decode (`WandConfig.parse` →
-//     `configSpec.decode` populates a scratch `Decoded` value)
+//   • the decode (`WandConfig.parse` → `configSpec.decode` populates a
+//     scratch `Decoded` value, rows included)
+//   • the check (`WandConfig.validate`)
 //   • the JSON Schema (`wand config --emit-schema`) taplo uses for editor
 //     completion + validation
 //
-// so a plain scalar/table key can never be in the parser but missing
-// from the schema (or vice-versa). The `apply` closures reproduce the
-// old hand-written clamp / enum-parse / theme-resolve EXACTLY (same
-// `Toml.Value` accessor, same clamp bounds, write-only-when-present),
-// so the resolved config is byte-identical — proven by the temp
-// `wandparityharness` against the shipped + a synthetic every-key TOML.
+// so a key can never be in the parser but missing from the schema (or
+// vice-versa).
 //
 // Enum DOMAINS come from the single sources of truth: sill's
 // `canonicalLinePetNames` (pets) + the wand theme name set
@@ -21,21 +18,15 @@
 // `CaseIterable` enums (`Effect` / `ArmedEffect` / `TrailStyle` /
 // `DecalKind` / `TomeBorder` / `TomeOpenAnim` /
 // `TomeCloseAnim` / `NoMatchBanner` / `TrailEndKind` / `TomeLayout`
-// / `Trigger.Button` / `Modifier`). Numeric `min`/`max` mirror the
-// `clampInt` / `clampMs` bounds in `parse`
-// (advisory in the editor; the app still clamps at runtime so a typo
-// can't break recognition).
+// / `Trigger.Button` / `Modifier`). Numeric `min`/`max` are what the
+// decode clamps to.
 //
-// NOT decoded here — wand keeps its bespoke decode for the non-uniform
-// bits, which the spec still DESCRIBES so completion covers them:
-//   • `[[cast.cursor.rule]]` / `[[cast.focused.rule]]` /
-//     `[[tome.cursor.item]]` arrays-of-tables (per-row drop-on-typo)
+// NOT finished here — `parse` does it after the decode, and the spec
+// still DESCRIBES the keys so completion covers them:
+//   • `[failsafe]` (block-present, empty → `esc`)
 //   • `[cast.overlay.trail].color*` / `[cast.fire.burst].color`
 //     (theme-palette inheritance on the empty-string sentinel)
 //   • the gesture↔tome trigger-collision demotion
-// Those are marked `.arrayOfTables` (schema-only rows) or carry a
-// schema-only field whose `apply` writes the raw value the bespoke
-// step then re-reads / overrides.
 
 import ConfigSchema
 import Foundation
@@ -51,14 +42,10 @@ let wandThemeDomain =
 
 public extension WandConfig {
 
-    /// Mutable scratch the uniform spec decodes INTO — one stored
-    /// property per plain scalar/table key, already at its final
-    /// resolved type (clamped Int, parsed enum, …), seeded with the
-    /// exact `parse` defaults. `parse` runs `configSpec.decode` to fill
-    /// this, then assembles the immutable `WandConfig` from it + the
-    /// bespoke parts (rules, items, trigger collision).
-    /// Public so the temp parity harness can't observe it — it's an
-    /// internal seam, but `parse` (public) returns the assembled config.
+    /// Mutable scratch the spec decodes INTO — one stored property per plain
+    /// scalar/table key, already at its final resolved type (clamped Int,
+    /// parsed enum, …), seeded with the `parse` defaults, plus the rows.
+    /// `parse` assembles the immutable `WandConfig` from it.
     struct Decoded {
         // [exclude]
         var excludeApps: [String] = []
@@ -124,14 +111,18 @@ public extension WandConfig {
         var decorBorderWidth = 2
         var decorShadow = false
         var decorLinePets: [LinePet] = []
+        // [[cast.cursor.rule]], then [[cast.focused.rule]]
+        var rules: [Rule] = []
+        // [[tome.cursor.item]]
+        var items: [TomeItem] = []
         public init() {}
     }
 
-    /// The single declarative spec. Drives the uniform half of
-    /// `parse(_:)` and `--emit-schema`. Sections mirror the `[blocks]`
+    /// The single declarative spec. Drives `parse(_:)`, `validate(_:)` and
+    /// `--emit-schema`. Sections mirror the `[blocks]`
     /// in `config.toml`. Computed (not a stored `let`) so it needn't be
-    /// `Sendable` — the `apply` closures capture keypaths; rebuilding
-    /// ~50 small fields on the rare config (re)load is free.
+    /// `Sendable` — the `apply` closures capture keypaths; rebuilding it on
+    /// the rare config (re)load is free.
     static var configSpec: ConfigSchema.Spec<Decoded> {
         ConfigSchema.Spec<Decoded>(
         title: "wand config.toml",
@@ -195,18 +186,16 @@ public extension WandConfig {
     }
 }
 
-// Each builder reproduces the EXACT read the old `parse` did for that
-// key (same `Toml.Value` accessor, same clamp bounds + log, same enum /
-// theme resolution), so `configSpec.decode` is byte-identical to the
-// hand-written reads. `apply` runs only when the key is PRESENT — and
-// because the scratch is seeded with the same defaults `parse` used,
-// an absent key leaves the resolved default in place (identical to the
-// old unconditional `clampInt(table, key, def, …)` returning `def`).
+// Each builder answers whether it used the value; one it refuses leaves the
+// scratch at its seed, exactly as if the key were absent. It is never handed a
+// value of another type. Names match as sill's `validate` matches them, with
+// case and surrounding spaces ignored, so neither accepts what the other
+// refuses.
 
 extension ConfigSchema.Field where Root == WandConfig.Decoded {
 
-    /// `[lo, hi]` integer clamp (the `clampInt` family) — logs when the
-    /// written value differs from the parsed one, exactly like `parse`.
+    /// `[lo, hi]` integer clamp — logs when the written value differs from
+    /// the parsed one.
     static func clampInt(_ key: String,
                          _ kp: WritableKeyPath<WandConfig.Decoded, Int>,
                          min lo: Double, max hi: Double, default def: Int,
@@ -214,19 +203,20 @@ extension ConfigSchema.Field where Root == WandConfig.Decoded {
         let loI = Int(lo), hiI = Int(hi)
         return .init(key: key, kind: .scalar(.integer),
               apply: { c, v in
-                  guard let raw = v.asInt else { return }
+                  guard let raw = v.asInt else { return false }
                   let clamped = Swift.max(loI, Swift.min(hiI, raw))
                   if raw != clamped {
                       ConfigWarnings.warn("\(key) = \(raw) clamped to \(clamped) "
                                           + "(allowed \(loI)..\(hiI))")
                   }
                   c[keyPath: kp] = clamped
+                  return true
               },
               def: .int(def), min: lo, max: hi, doc: doc)
     }
 
-    /// `clampMs` family — `<= 0` means "feature off" (→ 0) rather than
-    /// clamping up to `lo`. Same log shape as `parse`'s `clampMs`.
+    /// `clampInt` where `<= 0` means "feature off" (→ 0) rather than
+    /// clamping up to `lo`.
     static func clampMs(_ key: String,
                         _ kp: WritableKeyPath<WandConfig.Decoded, Int>,
                         min lo: Double, max hi: Double, default def: Int,
@@ -234,14 +224,15 @@ extension ConfigSchema.Field where Root == WandConfig.Decoded {
         let loI = Int(lo), hiI = Int(hi)
         return .init(key: key, kind: .scalar(.integer),
               apply: { c, v in
-                  guard let raw = v.asInt else { return }
-                  if raw <= 0 { c[keyPath: kp] = 0; return }
+                  guard let raw = v.asInt else { return false }
+                  if raw <= 0 { c[keyPath: kp] = 0; return true }
                   let clamped = Swift.max(loI, Swift.min(hiI, raw))
                   if raw != clamped {
                       ConfigWarnings.warn("\(key) = \(raw) clamped to \(clamped) "
                                           + "(allowed 0 or \(loI)..\(hiI))")
                   }
                   c[keyPath: kp] = clamped
+                  return true
               },
               // `min`/`max` are advisory in the schema; `0` is also valid
               // (feature-off), so the editor min is left at 0.
@@ -252,7 +243,11 @@ extension ConfigSchema.Field where Root == WandConfig.Decoded {
                      _ kp: WritableKeyPath<WandConfig.Decoded, Bool>,
                      default def: Bool, doc: String? = nil) -> Self {
         .init(key: key, kind: .scalar(.boolean),
-              apply: { c, v in if let b = v.asBool { c[keyPath: kp] = b } },
+              apply: { c, v in
+                  guard let b = v.asBool else { return false }
+                  c[keyPath: kp] = b
+                  return true
+              },
               def: .bool(def), doc: doc)
     }
 
@@ -263,7 +258,11 @@ extension ConfigSchema.Field where Root == WandConfig.Decoded {
                          _ kp: WritableKeyPath<WandConfig.Decoded, String>,
                          doc: String? = nil) -> Self {
         .init(key: key, kind: .scalar(.string),
-              apply: { c, v in if let s = v.asString { c[keyPath: kp] = s } },
+              apply: { c, v in
+                  guard let s = v.asString else { return false }
+                  c[keyPath: kp] = s
+                  return true
+              },
               def: .string(""), doc: doc)
     }
 
@@ -271,100 +270,106 @@ extension ConfigSchema.Field where Root == WandConfig.Decoded {
                          _ kp: WritableKeyPath<WandConfig.Decoded, [String]>,
                          doc: String? = nil) -> Self {
         .init(key: key, kind: .stringArray(item: nil),
-              apply: { c, v in if let a = v.asStringArray { c[keyPath: kp] = a } },
+              apply: { c, v in
+                  guard let a = v.asStringArray else { return false }
+                  c[keyPath: kp] = a
+                  return true
+              },
               doc: doc)
     }
 
-    /// `line-pets` — same compactMap-with-typo-drop as `parse`'s
-    /// `parseLinePets`. The schema constrains items to the pet vocabulary.
+    /// `line-pets` — an unknown entry is logged and dropped, the rest stay.
+    /// The schema constrains items to the pet vocabulary.
     static func linePets(_ key: String,
                          _ kp: WritableKeyPath<WandConfig.Decoded, [LinePet]>,
                          doc: String? = nil) -> Self {
         return .init(key: key, kind: .stringArray(item: canonicalLinePetNames),
               apply: { c, v in
-                  guard let raw = v.asStringArray else { return }
+                  guard let raw = v.asStringArray else { return false }
                   c[keyPath: kp] = raw.compactMap { entry in
-                      let lv = entry.lowercased()
-                      if let pet = LinePet(rawValue: lv) { return pet }
+                      if let pet = LinePet(rawValue: configName(entry)) { return pet }
                       let valid = canonicalLinePetNames
                           .sorted().joined(separator: ", ")
                       ConfigWarnings.warn("line-pets contains unrecognised entry "
                                           + "\"\(entry)\" — dropped (valid: \(valid))")
                       return nil
                   }
+                  return true
               },
               doc: doc)
     }
 
-    /// `Trigger.Button` — `rawValue(lowercased) ?? default`. No log on a
-    /// typo (the old `parse` silently fell back), matching byte-for-byte.
+    /// `Trigger.Button`. No log on a typo; `validate` reports it.
     static func button(_ key: String,
                        _ kp: WritableKeyPath<WandConfig.Decoded, Trigger.Button>,
                        default def: Trigger.Button, doc: String? = nil) -> Self {
         .init(key: key, kind: .scalar(.string),
               apply: { c, v in
-                  guard let s = v.asString else { return }
-                  c[keyPath: kp] = Trigger.Button(rawValue: s.lowercased()) ?? def
+                  guard let button = v.asString.flatMap({
+                      Trigger.Button(rawValue: configName($0))
+                  }) else { return false }
+                  c[keyPath: kp] = button
+                  return true
               },
               domain: Trigger.Button.allCases.map(\.rawValue),
               def: .string(def.rawValue), doc: doc)
     }
 
-    /// `modifiers` — `Set(strings.compactMap { Modifier(rawValue:lower) })`,
-    /// dropping unknown names silently (matches `parse`).
+    /// `modifiers` — unknown names are dropped without a log; `validate`
+    /// reports them.
     static func modifiers(_ key: String,
                           _ kp: WritableKeyPath<WandConfig.Decoded, Set<Modifier>>,
                           doc: String? = nil) -> Self {
         .init(key: key, kind: .stringArray(item: Modifier.allCases.map(\.rawValue)),
               apply: { c, v in
-                  guard let a = v.asStringArray else { return }
+                  guard let a = v.asStringArray else { return false }
                   c[keyPath: kp] = Set(a.compactMap {
-                      Modifier(rawValue: $0.lowercased())
+                      Modifier(rawValue: configName($0))
                   })
+                  return true
               },
               doc: doc)
     }
 
-    /// A `CaseIterable & RawRepresentable<String>` enum, decoded with the
-    /// EXACT `parseEnum` semantics (empty → silent default, unknown →
-    /// loud log + default). The schema carries the full vocabulary.
+    /// A `CaseIterable & RawRepresentable<String>` enum: empty → silent
+    /// default, unknown → log + default. The schema carries the full
+    /// vocabulary.
     static func enumField<E>(
         _ key: String, _ kp: WritableKeyPath<WandConfig.Decoded, E>,
         section: String, domain: [String], default def: E, doc: String? = nil
     ) -> Self where E: RawRepresentable & CaseIterable, E.RawValue == String {
         .init(key: key, kind: .scalar(.string),
               apply: { c, v in
-                  guard let s = v.asString else { return }
-                  let raw = s.lowercased()
-                  if raw.isEmpty { return }   // keep seeded default
-                  if let parsed = E(rawValue: raw) { c[keyPath: kp] = parsed; return }
+                  guard let s = v.asString else { return false }
+                  let raw = configName(s)
+                  if raw.isEmpty { return false }   // keep seeded default
+                  if let parsed = E(rawValue: raw) {
+                      c[keyPath: kp] = parsed
+                      return true
+                  }
                   let valid = E.allCases.map(\.rawValue).sorted()
                       .joined(separator: ", ")
                   ConfigWarnings.warn("[\(section)].\(key) = \"\(raw)\" not "
                                       + "recognised — falling back to \"\(def.rawValue)\" "
                                       + "(valid: \(valid))")
-                  // leave seeded default in place
+                  return false
               },
               domain: domain, def: .string(def.rawValue), doc: doc)
     }
 
-    /// A `[section].theme` field — `parseTheme` semantics (empty → default,
-    /// unknown → loud log + default, with the wand did-you-mean hint).
+    /// A `[section].theme` field: empty → default, unknown → log + default,
+    /// with the wand did-you-mean hint.
     static func theme(_ key: String,
                       _ kp: WritableKeyPath<WandConfig.Decoded, String>,
                       doc: String? = nil) -> Self {
-        // section text only matters for the log; `[cast]` / `[tome]` both
-        // call this — derive it from the key's owning block at use site is
-        // overkill, so we log with the key alone (parse logged the
-        // section, but the harness compares the resolved config, and the
-        // resolved value is identical either way).
         .init(key: key, kind: .scalar(.string),
               apply: { c, v in
-                  guard let s = v.asString else { return }
+                  guard let s = v.asString else { return false }
                   let raw = s.trimmingCharacters(in: .whitespaces)
-                  if raw.isEmpty { return }   // keep seeded wandDefaultThemeName
+                  if raw.isEmpty { return false }   // keep seeded wandDefaultThemeName
                   if let name = wandCanonicalThemeName(raw) {
-                      c[keyPath: kp] = name; return
+                      c[keyPath: kp] = name
+                      return true
                   }
                   // A retired catalog member gets its death certificate
                   // (sill tombstone) — the truthful story, not the
@@ -375,37 +380,20 @@ extension ConfigSchema.Field where Root == WandConfig.Decoded {
                       ConfigWarnings.warn("\(key) = \"\(raw)\" was retired from the "
                                           + "sill catalog in \(tomb.retiredIn) (\(tomb.reason))"
                                           + alt + "; falling back to \"\(wandDefaultThemeName)\"")
-                      return
+                      return false
                   }
                   let hint = wandThemeNameSuggestion(raw)
                       .map { " (did you mean \"\($0)\"?)" } ?? ""
                   ConfigWarnings.warn("\(key) = \"\(raw)\" not recognised — "
                                       + "falling back to \"\(wandDefaultThemeName)\"" + hint)
+                  return false
               },
               domain: wandThemeDomain,
               def: .string(wandDefaultThemeName), doc: doc)
     }
+}
 
-    /// Schema-only scalar (a `[[array-of-tables]]` row field, or a key
-    /// `parse` reads bespoke). No-op `apply`.
-    static func descOnly(_ key: String, _ scalar: ConfigSchema.Scalar = .string,
-                         domain: [String]? = nil,
-                         default def: ConfigSchema.DefaultValue? = nil,
-                         doc: String? = nil) -> Self {
-        .init(key: key, kind: .scalar(scalar), apply: { _, _ in },
-              domain: domain, def: def, doc: doc)
-    }
-
-    /// Schema-only INTEGER with a range (e.g. `[failsafe]` knobs decoded
-    /// bespoke). No-op `apply`.
-    static func descInt(_ key: String, min lo: Double, max hi: Double,
-                        default def: Int, doc: String? = nil) -> Self {
-        .init(key: key, kind: .scalar(.integer), apply: { _, _ in },
-              def: .int(def), min: lo, max: hi, doc: doc)
-    }
-
-    /// Schema-only string array for an `[[array-of-tables]]` row.
-    static func descArray(_ key: String, doc: String? = nil) -> Self {
-        .init(key: key, kind: .stringArray(item: nil), apply: { _, _ in }, doc: doc)
-    }
+/// How a name in the file is compared with wand's vocabularies.
+private func configName(_ raw: String) -> String {
+    raw.trimmingCharacters(in: .whitespaces).lowercased()
 }

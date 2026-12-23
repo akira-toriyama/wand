@@ -7,11 +7,11 @@ import XCTest
 
 final class ConfigTests: XCTestCase {
 
-    func testTriggerButtonAndModifierFallback() {
+    func testTriggerButtonAndModifierFallback() throws {
         // Unknown button → .right (safe default). Mixed-validity
         // modifier list → only the known ones (compactMap typo
         // tolerance).
-        let cfg = WandConfig.parse("""
+        let cfg = try WandConfig.parse("""
         [cast]
         button = "wat"
         modifiers = ["xyz", "cmd"]
@@ -20,56 +20,56 @@ final class ConfigTests: XCTestCase {
         XCTAssertEqual(cfg.trigger.modifiers, [.cmd])
     }
 
-    func testMinStrokePxClampLowHighDefault() {
-        XCTAssertEqual(WandConfig.parse("").recognition.minStrokePx, 16)
-        XCTAssertEqual(WandConfig.parse(
+    func testMinStrokePxClampLowHighDefault() throws {
+        XCTAssertEqual(try WandConfig.parse("").recognition.minStrokePx, 16)
+        XCTAssertEqual(try WandConfig.parse(
             "[cast.recognition]\nmin-stroke-px = 2").recognition.minStrokePx, 4)
-        XCTAssertEqual(WandConfig.parse(
+        XCTAssertEqual(try WandConfig.parse(
             "[cast.recognition]\nmin-stroke-px = 999").recognition.minStrokePx, 200)
     }
 
-    func testMaxSegmentMs() {
-        XCTAssertEqual(WandConfig.parse("").recognition.maxSegmentMs, 0)
-        XCTAssertEqual(WandConfig.parse(
+    func testMaxSegmentMs() throws {
+        XCTAssertEqual(try WandConfig.parse("").recognition.maxSegmentMs, 0)
+        XCTAssertEqual(try WandConfig.parse(
             "[cast.recognition]\nmax-segment-ms = 1500").recognition.maxSegmentMs, 1500)
-        XCTAssertEqual(WandConfig.parse(
+        XCTAssertEqual(try WandConfig.parse(
             "[cast.recognition]\nmax-segment-ms = 50").recognition.maxSegmentMs, 100)
-        XCTAssertEqual(WandConfig.parse(
+        XCTAssertEqual(try WandConfig.parse(
             "[cast.recognition]\nmax-segment-ms = 999999").recognition.maxSegmentMs, 60000)
     }
 
-    func testMaxStrokeMsRemovedInV2() {
+    func testMaxStrokeMsRemovedInV2() throws {
         // `max-stroke-ms` was removed in v2.0. A stale config that
         // still uses it gets the default (0 = no timeout) and a
         // log line — it must NOT silently map to maxSegmentMs.
-        XCTAssertEqual(WandConfig.parse(
+        XCTAssertEqual(try WandConfig.parse(
             "[cast.recognition]\nmax-stroke-ms = 1500").recognition.maxSegmentMs, 0)
     }
 
-    func testCancelReversals() {
-        XCTAssertEqual(WandConfig.parse("").recognition.cancelReversals, 2)
-        XCTAssertEqual(WandConfig.parse(
+    func testCancelReversals() throws {
+        XCTAssertEqual(try WandConfig.parse("").recognition.cancelReversals, 2)
+        XCTAssertEqual(try WandConfig.parse(
             "[cast.recognition]\ncancel-reversals = 3").recognition.cancelReversals, 3)
-        XCTAssertEqual(WandConfig.parse(
+        XCTAssertEqual(try WandConfig.parse(
             "[cast.recognition]\ncancel-reversals = 0").recognition.cancelReversals, 0)
-        XCTAssertEqual(WandConfig.parse(
+        XCTAssertEqual(try WandConfig.parse(
             "[cast.recognition]\ncancel-reversals = 999").recognition.cancelReversals, 20)
     }
 
-    func testCancelWindowMs() {
-        XCTAssertEqual(WandConfig.parse("").recognition.cancelWindowMs, 500)
-        XCTAssertEqual(WandConfig.parse(
+    func testCancelWindowMs() throws {
+        XCTAssertEqual(try WandConfig.parse("").recognition.cancelWindowMs, 500)
+        XCTAssertEqual(try WandConfig.parse(
             "[cast.recognition]\ncancel-window-ms = 800").recognition.cancelWindowMs, 800)
-        XCTAssertEqual(WandConfig.parse(
+        XCTAssertEqual(try WandConfig.parse(
             "[cast.recognition]\ncancel-window-ms = 0").recognition.cancelWindowMs, 0)
-        XCTAssertEqual(WandConfig.parse(
+        XCTAssertEqual(try WandConfig.parse(
             "[cast.recognition]\ncancel-window-ms = 50").recognition.cancelWindowMs, 100)
-        XCTAssertEqual(WandConfig.parse(
+        XCTAssertEqual(try WandConfig.parse(
             "[cast.recognition]\ncancel-window-ms = 99999").recognition.cancelWindowMs, 5000)
     }
 
-    func testExcludeAppsParsed() {
-        let cfg = WandConfig.parse("""
+    func testExcludeAppsParsed() throws {
+        let cfg = try WandConfig.parse("""
         [exclude]
         apps = ["com.apple.dt.Xcode", "com.example.foo"]
         """)
@@ -77,8 +77,8 @@ final class ConfigTests: XCTestCase {
                        ["com.apple.dt.Xcode", "com.example.foo"])
     }
 
-    func testOverlayConfigParsed() {
-        let cfg = WandConfig.parse("""
+    func testOverlayConfigParsed() throws {
+        let cfg = try WandConfig.parse("""
         [cast.overlay]
         enabled = false
 
@@ -93,8 +93,8 @@ final class ConfigTests: XCTestCase {
         XCTAssertEqual(cfg.overlay.trail.width, 8)
     }
 
-    func testOverlayDefaultsWhenAbsent() {
-        let cfg = WandConfig.parse("[cast]\nbutton = \"right\"")
+    func testOverlayDefaultsWhenAbsent() throws {
+        let cfg = try WandConfig.parse("[cast]\nbutton = \"right\"")
         XCTAssertTrue(cfg.overlay.enabled)
         // No [cast].theme → the native `system` theme; its trail uses the
         // OS control-accent token, and `error` (#ef4444) for no-match.
@@ -103,17 +103,17 @@ final class ConfigTests: XCTestCase {
         XCTAssertEqual(cfg.overlay.trail.width, 3)
     }
 
-    func testOverlayWidthClamped() {
-        XCTAssertEqual(WandConfig.parse(
+    func testOverlayWidthClamped() throws {
+        XCTAssertEqual(try WandConfig.parse(
             "[cast.overlay.trail]\nwidth = 999").overlay.trail.width, 40)
-        XCTAssertEqual(WandConfig.parse(
+        XCTAssertEqual(try WandConfig.parse(
             "[cast.overlay.trail]\nwidth = 0").overlay.trail.width, 1)
     }
 
-    func testOverlayBadgeKnobs() {
+    func testOverlayBadgeKnobs() throws {
         // Defaults — every overlay knob is opt-out so a config that
         // doesn't mention them keeps the rich HUD.
-        let def = WandConfig.parse("")
+        let def = try WandConfig.parse("")
         XCTAssertTrue(def.overlay.badge.enabled)
         XCTAssertTrue(def.overlay.blurEnabled)
         XCTAssertTrue(def.overlay.badge.animEnabled)
@@ -121,7 +121,7 @@ final class ConfigTests: XCTestCase {
 
         // Explicit off + custom size — and the size clamps so a typo
         // can't pin the badge to nothing.
-        let custom = WandConfig.parse("""
+        let custom = try WandConfig.parse("""
         [cast.overlay]
         blur-enabled = false
 
@@ -135,11 +135,11 @@ final class ConfigTests: XCTestCase {
         XCTAssertFalse(custom.overlay.badge.animEnabled)
         XCTAssertEqual(custom.overlay.badge.size, 96)
 
-        XCTAssertEqual(WandConfig.parse(
+        XCTAssertEqual(try WandConfig.parse(
             "[cast.overlay.badge]\nsize = 4").overlay.badge.size, 32)
     }
 
-    func testConfigParsesArrayOfTables() {
+    func testConfigParsesArrayOfTables() throws {
         let toml = """
         [cast]
         button = "right"
@@ -162,7 +162,7 @@ final class ConfigTests: XCTestCase {
         action-type = "ax"
         action-verb = "minimize"
         """
-        let cfg = WandConfig.parse(toml)
+        let cfg = try WandConfig.parse(toml)
         XCTAssertEqual(cfg.trigger.button, .right)
         XCTAssertEqual(cfg.trigger.modifiers, [.cmd])
         XCTAssertEqual(cfg.recognition.minStrokePx, 20)
@@ -176,7 +176,7 @@ final class ConfigTests: XCTestCase {
         } else { XCTFail("expected .ax") }
     }
 
-    func testUnknownAXVerbDropsRule() {
+    func testUnknownAXVerbDropsRule() throws {
         // Typo'd verb drops at parse time (visible to `config --validate`)
         // rather than loading and silently no-op'ing at dispatch.
         let toml = """
@@ -190,7 +190,7 @@ final class ConfigTests: XCTestCase {
         action-type = "ax"
         action-verb = "ZOOM"
         """
-        let cfg = WandConfig.parse(toml)
+        let cfg = try WandConfig.parse(toml)
         XCTAssertEqual(cfg.rules.count, 1, "typo'd verb rule should drop")
         XCTAssertEqual(cfg.rules[0].pattern, "R")
         if case .ax(let v) = cfg.rules[0].action {
@@ -198,20 +198,20 @@ final class ConfigTests: XCTestCase {
         } else { XCTFail("expected .ax") }
     }
 
-    func testRuleNameDefaultsToPattern() {
+    func testRuleNameDefaultsToPattern() throws {
         let toml = """
         [[cast.cursor.rule]]
         pattern = "DR"
         action-type = "key"
         action-keys = "cmd+w"
         """
-        let cfg = WandConfig.parse(toml)
+        let cfg = try WandConfig.parse(toml)
         XCTAssertEqual(cfg.rules.count, 1)
         XCTAssertEqual(cfg.rules[0].name, "DR")
         XCTAssertEqual(cfg.rules[0].apps, ["*"])
     }
 
-    func testRuleWithConsecutiveDuplicatesDrops() {
+    func testRuleWithConsecutiveDuplicatesDrops() throws {
         // The recogniser coalesces same-direction segments, so a rule
         // pattern like `DRR` can never fire. Parser drops it loudly
         // rather than letting it load and silently no-op.
@@ -226,12 +226,12 @@ final class ConfigTests: XCTestCase {
         action-type = "key"
         action-keys = "cmd+w"
         """
-        let cfg = WandConfig.parse(toml)
+        let cfg = try WandConfig.parse(toml)
         XCTAssertEqual(cfg.rules.count, 1)
         XCTAssertEqual(cfg.rules[0].pattern, "DR")
     }
 
-    func testRuleMissingPatternOrActionDrops() {
+    func testRuleMissingPatternOrActionDrops() throws {
         // All three should drop: empty pattern, missing action-keys
         // for type=key, unknown action-type.
         let toml = """
@@ -255,26 +255,26 @@ final class ConfigTests: XCTestCase {
         action-type = "key"
         action-keys = "cmd+r"
         """
-        let cfg = WandConfig.parse(toml)
+        let cfg = try WandConfig.parse(toml)
         XCTAssertEqual(cfg.rules.count, 1)
         XCTAssertEqual(cfg.rules[0].pattern, "U")
     }
 
-    func testRuleShellAction() {
+    func testRuleShellAction() throws {
         let toml = """
         [[cast.cursor.rule]]
         pattern = "L"
         action-type = "shell"
         action-cmd = "open -a Terminal"
         """
-        let cfg = WandConfig.parse(toml)
+        let cfg = try WandConfig.parse(toml)
         XCTAssertEqual(cfg.rules.count, 1)
         if case .shell(let c) = cfg.rules[0].action {
             XCTAssertEqual(c, "open -a Terminal")
         } else { XCTFail("expected .shell") }
     }
 
-    func testTomeTrashItemShellActionUnescapesQuotes() {
+    func testTomeTrashItemShellActionUnescapesQuotes() throws {
         // Guards the shipped `[[tome.cursor.item]]` "Move to Trash"
         // example (config.toml). `ax`/`AXDelete` cannot trash a file —
         // ax verbs act on the target WINDOW — so the example is a
@@ -288,7 +288,7 @@ final class ConfigTests: XCTestCase {
         action-type = "shell"
         action-cmd = "osascript -e 'tell application \\"Finder\\" to delete (selection as alias list)'"
         """
-        let cfg = WandConfig.parse(toml)
+        let cfg = try WandConfig.parse(toml)
         XCTAssertEqual(cfg.tome.items.count, 1)
         if case .shell(let c) = cfg.tome.items.first?.action {
             XCTAssertEqual(
@@ -300,7 +300,7 @@ final class ConfigTests: XCTestCase {
         }
     }
 
-    func testCursorAndFocusedRulesParseWithContext() {
+    func testCursorAndFocusedRulesParseWithContext() throws {
         // Both namespaces parse into the same `cfg.rules` array, each
         // tagged with its `RuleContext`. Order within the array is
         // cursor-first then focused (current implementation detail —
@@ -319,7 +319,7 @@ final class ConfigTests: XCTestCase {
         action-type = "key"
         action-keys = "cmd+space"
         """
-        let cfg = WandConfig.parse(toml)
+        let cfg = try WandConfig.parse(toml)
         XCTAssertEqual(cfg.rules.count, 2)
         XCTAssertEqual(cfg.rules[0].pattern, "DR")
         XCTAssertEqual(cfg.rules[0].context, .cursor)
@@ -327,7 +327,7 @@ final class ConfigTests: XCTestCase {
         XCTAssertEqual(cfg.rules[1].context, .focused)
     }
 
-    func testLegacyCastRuleHeaderDrops() {
+    func testLegacyCastRuleHeaderDrops() throws {
         // `[[cast.rule]]` is the pre-v8 header and is no longer
         // accepted — every row is dropped with a warning so the user
         // notices the breaking rename rather than silently losing the
@@ -343,13 +343,13 @@ final class ConfigTests: XCTestCase {
         action-type = "ax"
         action-verb = "minimize"
         """
-        let cfg = WandConfig.parse(toml)
+        let cfg = try WandConfig.parse(toml)
         XCTAssertEqual(cfg.rules.count, 1)
         XCTAssertEqual(cfg.rules[0].pattern, "L")
         XCTAssertEqual(cfg.rules[0].context, .cursor)
     }
 
-    func testFocusedFallbackFlagDropsRow() {
+    func testFocusedFallbackFlagDropsRow() throws {
         // The `focused-fallback = true` boolean is removed — activation
         // context is now a namespace concern. A row that still carries
         // the flag drops loudly so the user moves it to
@@ -367,12 +367,12 @@ final class ConfigTests: XCTestCase {
         action-type = "ax"
         action-verb = "minimize"
         """
-        let cfg = WandConfig.parse(toml)
+        let cfg = try WandConfig.parse(toml)
         XCTAssertEqual(cfg.rules.count, 1)
         XCTAssertEqual(cfg.rules[0].pattern, "L")
     }
 
-    func testLegacyTomeItemHeaderDrops() {
+    func testLegacyTomeItemHeaderDrops() throws {
         // `[[tome.item]]` is the pre-v8 header and is no longer
         // accepted. Same drop-with-warning policy as `[[cast.rule]]`.
         let toml = """
@@ -389,12 +389,12 @@ final class ConfigTests: XCTestCase {
         action-type = "key"
         action-keys = "cmd+n"
         """
-        let cfg = WandConfig.parse(toml)
+        let cfg = try WandConfig.parse(toml)
         XCTAssertEqual(cfg.tome.items.count, 1)
         XCTAssertEqual(cfg.tome.items[0].name, "New")
     }
 
-    func testParseItemsRespectsCursorNamespace() {
+    func testParseItemsRespectsCursorNamespace() throws {
         // The standalone `tome --open` items file also uses
         // `[[tome.cursor.item]]`. Legacy `[[tome.item]]` drops here too.
         let toml = """
@@ -411,7 +411,7 @@ final class ConfigTests: XCTestCase {
         action-type = "key"
         action-keys = "cmd+m"
         """
-        let file = WandConfig.parseItems(toml)
+        let file = try WandConfig.parseItems(toml)
         XCTAssertEqual(file.items.count, 1)
         XCTAssertEqual(file.items[0].name, "Modern")
     }

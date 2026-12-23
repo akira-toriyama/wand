@@ -39,27 +39,27 @@ final class FailsafeDriftTests: XCTestCase {
 
     // Clamp side: parse() enforces exactly the constants.
 
-    func testParseClampsToFailsafeConstants() {
+    func testParseClampsToFailsafeConstants() throws {
         let lo = FailsafeConfig.mouseHoldTimeoutRange.lowerBound
         let hi = FailsafeConfig.mouseHoldTimeoutRange.upperBound
 
         XCTAssertEqual(
-            WandConfig.parse("[failsafe]\nmouse-hold-timeout-seconds = \(lo - 1)")
+            try WandConfig.parse("[failsafe]\nmouse-hold-timeout-seconds = \(lo - 1)")
                 .failsafe.mouseHoldTimeoutSec, lo)
         XCTAssertEqual(
-            WandConfig.parse("[failsafe]\nmouse-hold-timeout-seconds = \(hi + 1)")
+            try WandConfig.parse("[failsafe]\nmouse-hold-timeout-seconds = \(hi + 1)")
                 .failsafe.mouseHoldTimeoutSec, hi)
         let mid = (lo + hi) / 2
         XCTAssertEqual(
-            WandConfig.parse("[failsafe]\nmouse-hold-timeout-seconds = \(mid)")
+            try WandConfig.parse("[failsafe]\nmouse-hold-timeout-seconds = \(mid)")
                 .failsafe.mouseHoldTimeoutSec, mid)
     }
 
     // Default side: parse() falls back to the constants.
 
-    func testParseDefaultsToFailsafeConstants() {
+    func testParseDefaultsToFailsafeConstants() throws {
         // absent block → struct defaults, which are the constants
-        let def = WandConfig.parse("").failsafe
+        let def = try WandConfig.parse("").failsafe
         XCTAssertEqual(def.mouseHoldTimeoutSec,
                        FailsafeConfig.mouseHoldTimeoutDefault)
         XCTAssertEqual(def.emergencyReleaseKey,
@@ -67,15 +67,23 @@ final class FailsafeDriftTests: XCTestCase {
 
         // present block, empty key → the esc sentinel constant
         XCTAssertEqual(
-            WandConfig.parse("[failsafe]\nemergency-release-key = \"\"")
+            try WandConfig.parse("[failsafe]\nemergency-release-key = \"\"")
                 .failsafe.emergencyReleaseKey,
             FailsafeConfig.emergencyReleaseKeyDefault)
 
         // present block, timeout key absent → default constant
         XCTAssertEqual(
-            WandConfig.parse("[failsafe]\nemergency-release-key = \"esc\"")
+            try WandConfig.parse("[failsafe]\nemergency-release-key = \"esc\"")
                 .failsafe.mouseHoldTimeoutSec,
             FailsafeConfig.mouseHoldTimeoutDefault)
+    }
+
+    // Block presence: what the daemon starts on.
+
+    func testABareHeaderIsTheBlock() throws {
+        XCTAssertTrue(try WandConfig.parse("[failsafe]\n").failsafeBlockPresent)
+        XCTAssertFalse(try WandConfig.parse("[cast]\n").failsafeBlockPresent)
+        XCTAssertFalse(try WandConfig.parse("").failsafeBlockPresent)
     }
 
     // The struct's own `.default` reflects the constants.

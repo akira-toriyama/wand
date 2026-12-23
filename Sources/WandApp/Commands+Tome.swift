@@ -32,7 +32,12 @@ extension WandApp {
         guard let text = try? String(contentsOfFile: absPath, encoding: .utf8) else {
             return .fail(1, "wand: tome --open: could not read items file \(absPath)")
         }
-        let (parsed, warnings) = ConfigWarnings.collect { WandConfig.parseItems(text) }
+        let parsed: TomeItemsFile, warnings: [String]
+        do {
+            (parsed, warnings) = try ConfigWarnings.collect { try WandConfig.parseItems(text) }
+        } catch {
+            return .fail(1, unparseableItemsMessage(verb: "--open", path: absPath, error))
+        }
         guard !parsed.items.isEmpty else {
             return .fail(1, noItemsMessage(verb: "--open", path: absPath, warnings: warnings))
         }
@@ -66,6 +71,12 @@ extension WandApp {
         return expanded.hasPrefix("/")
             ? expanded
             : FileManager.default.currentDirectoryPath + "/" + expanded
+    }
+
+    static func unparseableItemsMessage(
+        verb: String, path: String, _ error: any Error
+    ) -> String {
+        "wand: tome \(verb): items file \(path): not parseable — \(error)"
     }
 
     /// The failure of an items file that yields no row, with the warnings

@@ -59,10 +59,7 @@ let package = Package(
         // dedup. WandCore also takes the `Toml` module — the family's ONE
         // TOML implementation (wand's in-tree TOML.swift folded into sill in
         // Phase 1.6, then moved out to the standalone swift-toml-edit repo at
-        // sill 0.11.0). wand reads
-        // config via `Toml.parseFlat`, whose `Document{tables,arrays}` is
-        // the exact shape wand's old `TOMLDocument` had, so the swap is
-        // mechanical. Pinned to the next-minor range like the other family
+        // sill 0.11.0). Pinned to the next-minor range like the other family
         // apps; Package.resolved locks the exact commit.
         //
         // Floor 0.9.0 = the `ConfigSchema` module — one declarative `Spec`
@@ -111,18 +108,18 @@ let package = Package(
         // Floor 11.1.0 — `NSColor.parseToken` (11.0.0, sill#262) replaces
         // wand's own color parser. The 11.0.0 major removed the chomp trail
         // parts and renamed the unit of a frozen frame; wand uses neither.
+        // Floor 12.0.0 — ConfigSchema's `Spec` decodes rows (sill#265) and
+        // reads the tree of `Toml.parse`; CLIKit lists exit 3 from
+        // `needsDaemon` (sill#266).
         .package(url: "https://github.com/akira-toriyama/sill.git",
-                 .upToNextMinor(from: "11.1.0")),
+                 .upToNextMinor(from: "12.0.0")),
         // swift-toml-edit — the family's ONE TOML implementation (Sill-1).
         // Provides the `Toml` module WandCore reads config with
-        // (`Toml.parseFlat`, whose `Document{tables,arrays}` matches wand's
-        // old `TOMLDocument`). Module name unchanged so `import Toml` survives.
-        // 3.0.0 makes `parse` strict (it delegates to the span tiler); wand
-        // calls it only in `WandConfig.validate`, whose daemon-path caller
-        // already reads an unparseable source as zero warnings. `parseFlat`
-        // is unchanged by design — its leniency can't ride the strict tiler.
+        // (`Toml.parse`, which throws on a file that is not TOML).
+        // Floor 3.0.2 — `parse` keeps a `[header]` with no key under it, so a
+        // bare `[failsafe]` counts as the block (FailsafeDriftTests).
         .package(url: "https://github.com/akira-toriyama/swift-toml-edit.git",
-                 .upToNextMajor(from: "3.0.0")),
+                 .upToNextMajor(from: "3.0.2")),
     ],
     targets: [
         .target(

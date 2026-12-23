@@ -58,6 +58,9 @@
                     "type" : "string"
                   },
                   "apps" : {
+                    "default" : [
+                      "*"
+                    ],
                     "description" : "Bundle-id globs; empty = `[\"*\"]` (any app).",
                     "items" : {
                       "type" : "string"
@@ -65,14 +68,17 @@
                     "type" : "array"
                   },
                   "filter-shell" : {
+                    "default" : "",
                     "description" : "Optional shell predicate (exit 0 fires).",
                     "type" : "string"
                   },
                   "filter-title" : {
+                    "default" : "",
                     "description" : "Optional title-glob filter.",
                     "type" : "string"
                   },
                   "icon" : {
+                    "default" : "",
                     "description" : "Optional card icon (SF: / emoji / path / app:).",
                     "type" : "string"
                   },
@@ -190,6 +196,9 @@
                     "type" : "string"
                   },
                   "apps" : {
+                    "default" : [
+                      "*"
+                    ],
                     "description" : "Bundle-id globs; empty = `[\"*\"]` (any app).",
                     "items" : {
                       "type" : "string"
@@ -197,14 +206,17 @@
                     "type" : "array"
                   },
                   "filter-shell" : {
+                    "default" : "",
                     "description" : "Optional shell predicate (exit 0 fires).",
                     "type" : "string"
                   },
                   "filter-title" : {
+                    "default" : "",
                     "description" : "Optional title-glob filter.",
                     "type" : "string"
                   },
                   "icon" : {
+                    "default" : "",
                     "description" : "Optional card icon (SF: / emoji / path / app:).",
                     "type" : "string"
                   },
@@ -615,9 +627,11 @@
                 "description" : "One tome menu row.",
                 "properties" : {
                   "action-cmd" : {
+                    "description" : "For `type=shell` — shell command.",
                     "type" : "string"
                   },
                   "action-keys" : {
+                    "description" : "For `type=key` — e.g. `\"cmd+w\"`.",
                     "type" : "string"
                   },
                   "action-type" : {
@@ -631,9 +645,11 @@
                     "type" : "string"
                   },
                   "action-url" : {
+                    "description" : "For `type=url` — URL to open.",
                     "type" : "string"
                   },
                   "action-verb" : {
+                    "description" : "For `type=ax` — AX verb.",
                     "enum" : [
                       "close",
                       "minimize",
@@ -643,6 +659,9 @@
                     "type" : "string"
                   },
                   "apps" : {
+                    "default" : [
+                      "*"
+                    ],
                     "description" : "Bundle-id globs; empty = `[\"*\"]`.",
                     "items" : {
                       "type" : "string"
@@ -650,18 +669,24 @@
                     "type" : "array"
                   },
                   "dynamic" : {
+                    "default" : "",
                     "description" : "Shell command whose stdout lines become child rows (folder producer).",
                     "type" : "string"
                   },
                   "filter-shell" : {
+                    "default" : "",
                     "description" : "Shell predicate (exit 0 keeps).",
                     "type" : "string"
                   },
                   "filter-title" : {
+                    "default" : "",
                     "description" : "Title-glob filter.",
                     "type" : "string"
                   },
                   "group" : {
+                    "default" : [
+
+                    ],
                     "description" : "Parent submenu path; empty = top level.",
                     "items" : {
                       "type" : "string"
@@ -669,14 +694,17 @@
                     "type" : "array"
                   },
                   "header" : {
+                    "default" : "",
                     "description" : "Section header (`.list` layout only).",
                     "type" : "string"
                   },
                   "icon" : {
+                    "default" : "",
                     "description" : "Icon spec (SF: / emoji / path / app:).",
                     "type" : "string"
                   },
                   "icon-anim" : {
+                    "default" : "",
                     "description" : "SF Symbol hover animation (`bounce` / `pulse`).",
                     "type" : "string"
                   },
@@ -685,14 +713,17 @@
                     "type" : "string"
                   },
                   "separator-before" : {
+                    "default" : false,
                     "description" : "Draw a separator above this row.",
                     "type" : "boolean"
                   },
                   "state" : {
+                    "default" : "",
                     "description" : "Checkmark spec (`on` / `off` / `mixed` / `shell:<cmd>`).",
                     "type" : "string"
                   },
                   "subtitle" : {
+                    "default" : "",
                     "description" : "Second line under the name (`.list` layout only).",
                     "type" : "string"
                   },
@@ -719,18 +750,24 @@
                     "type" : "string"
                   },
                   "template-icon" : {
+                    "default" : "",
                     "description" : "Child icon template ({line}).",
                     "type" : "string"
                   },
                   "template-name" : {
+                    "default" : "{line}",
                     "description" : "Child label template ({line}).",
                     "type" : "string"
                   },
                   "tint" : {
+                    "default" : "",
                     "description" : "SF Symbol tint colour (named / hex).",
                     "type" : "string"
                   },
                   "tint-colors" : {
+                    "default" : [
+
+                    ],
                     "description" : "SF Symbol multi-colour palette.",
                     "items" : {
                       "type" : "string"

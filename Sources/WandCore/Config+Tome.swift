@@ -1,7 +1,7 @@
 // The `[tome]` half of the config surface: `parseTome` (panel knobs,
-// items, dead-config + trigger-collision warnings), the standalone
-// `--items` file parser, the per-row item / template parse, and the
-// `configSpec` sections that describe them.
+// dead-config + trigger-collision warnings), the standalone `--items`
+// file parser, what an item row turns into, and the `configSpec`
+// sections.
 
 import ConfigSchema
 import Foundation
@@ -11,9 +11,9 @@ import Toml
 extension WandConfig {
     /// Parse a TOML document containing `[[tome.cursor.item]]` entries
     /// (and optionally `[tome].layout`) — the schema `wand
-    /// tome --open --items <PATH>` expects. Same row-level
-    /// validation as `[tome]` items in the main config (drop on
-    /// missing name / invalid action, with a loud log line), so a
+    /// tome --open --items <PATH>` expects. The rows are the main
+    /// config's own (`tomeItemSpecSections`). Throws `Toml.ParseError` when
+    /// the file is not TOML; everything else wrong with it is a warning, so a
     /// client that screws up the file gets a diagnostic.
     ///
     /// The items file's `[tome].layout` declaration is what
@@ -21,31 +21,29 @@ extension WandConfig {
     /// call — independent of `~/.config/wand/config.toml`'s
     /// `[tome].layout` (which only applies to the native middle-
     /// click trigger). Default `.list` when missing or unknown.
-    ///
-    /// The legacy `[[tome.item]]` header logs + drops; the user must
-    /// rename to `[[tome.cursor.item]]` (the namespace explicit form
-    /// that pairs symmetrically with `[[cast.cursor.rule]]`).
-    public static func parseItems(_ text: String) -> TomeItemsFile {
-        let doc = Toml.parseFlat(text)
-        let lr = doc.tables["tome"] ?? [:]
-        let layout: TomeLayout = parseEnum(
-            lr, key: "layout", section: "tome", default: .list)
-        warnLegacyTomeItem(doc, scope: "--items file")
-        let items: [TomeItem] = (doc.arrays["tome.cursor.item"] ?? []).enumerated()
-            .compactMap { idx, row in parseItem(row, idx: idx) }
-        warnToolbarOnlyFields(items: items, layout: layout)
-        return TomeItemsFile(layout: layout, items: items)
+    public static func parseItems(_ text: String) throws -> TomeItemsFile {
+        let tree = try Toml.parse(text)
+        var d = Decoded()
+        let found = itemsSpec.decode(tree, into: &d)
+        warn(itemsSpec.validate(tree) + found)
+        warnToolbarOnlyFields(items: d.items, layout: d.tomeLayout)
+        return TomeItemsFile(layout: d.tomeLayout, items: d.items)
+    }
+
+    /// What an items file may hold: the part of `configSpec` it shares.
+    private static var itemsSpec: ConfigSchema.Spec<Decoded> {
+        ConfigSchema.Spec(
+            title: "wand tome items file",
+            sections: [.init("tome", fields: [tomeLayoutField, retiredItemField])]
+                + tomeItemSpecSections)
     }
 
     /// `[tome]` and its sub-blocks + `[[tome.cursor.item]]`, ending in
     /// the trigger-collision check against `castTrigger` (declaration
     /// order wins: cast keeps the button, tome is demoted).
-    static func parseTome(_ doc: TOMLDocument, _ d: Decoded,
-                          castTrigger: Trigger) -> TomeSpec {
+    static func parseTome(_ d: Decoded, castTrigger: Trigger) -> TomeSpec {
         // [tome.*] — middle-click (or other configured button) menu.
-        // Tap not installed when `enabled = false` (default). The plain
-        // scalar/table keys come from the spec decode; the items
-        // array-of-tables + trigger collision stay bespoke below.
+        // Tap not installed when `enabled = false` (default).
         let tomeEnabled = d.tomeEnabled
         let tomeButton = d.tomeButton
         let tomeMods = d.tomeModifiers
@@ -101,16 +99,7 @@ extension WandConfig {
             }
         }
 
-        // [[tome.cursor.item]] — tome rows. Same drop-on-typo
-        // policy as [[cast.cursor.rule]]: bad rows surface in the log
-        // with their position. Legacy `[[tome.item]]` header is
-        // detected and warned out via `warnLegacyTomeItem` so users
-        // notice the breaking rename instead of silently losing every
-        // menu row.
-        warnLegacyTomeItem(doc, scope: "config")
-        let items: [TomeItem] = (doc.arrays["tome.cursor.item"] ?? []).enumerated()
-            .compactMap { idx, row in parseItem(row, idx: idx) }
-        warnToolbarOnlyFields(items: items, layout: tomeLayout)
+        warnToolbarOnlyFields(items: d.items, layout: tomeLayout)
 
         // Trigger collision detection.
         // Two trigger families sharing the same (button, modifiers)
@@ -136,28 +125,12 @@ extension WandConfig {
             enabled: effectiveTomeEnabled,
             trigger: tomeTrigger,
             layout: tomeLayout,
-            items: items,
+            items: d.items,
             row: tomeRow,
             animation: tomeAnimation,
             decoration: tomeDecoration,
             theme: tomeTheme)
         return tome
-    }
-
-    /// Detect the legacy `[[tome.item]]` header and emit a loud
-    /// warning per row — every row is dropped. Users must rename to
-    /// `[[tome.cursor.item]]`. `scope` is "config" for the main
-    /// daemon config and "--items file" for `tome --open --items`.
-    private static func warnLegacyTomeItem(_ doc: TOMLDocument,
-                                            scope: String) {
-        guard let rows = doc.arrays["tome.item"], !rows.isEmpty
-        else { return }
-        ConfigWarnings.warn("[[tome.item]] is no longer supported "
-                            + "in the \(scope) (\(rows.count) row(s) dropped). "
-                            + "Rename each row to `[[tome.cursor.item]]` — the "
-                            + "namespace-explicit form that pairs symmetrically "
-                            + "with `[[cast.cursor.rule]]` and leaves room for "
-                            + "future `[[tome.<modifier>.item]]` namespaces.")
     }
 
     /// Warn once per row when an item carries fields that only render
@@ -173,7 +146,7 @@ extension WandConfig {
     private static func warnToolbarOnlyFields(items: [TomeItem],
                                                layout: TomeLayout) {
         guard layout != .list else { return }
-        for (idx, item) in items.enumerated() {
+        for item in items {
             var ignored: [String] = []
             if !item.header.isEmpty {
                 ignored.append("`header = \"\(item.header)\"`")
@@ -185,9 +158,7 @@ extension WandConfig {
                 ignored.append("`separator-before = true`")
             }
             guard !ignored.isEmpty else { continue }
-            let label = "[[item]][\(idx)]"
-                + (item.name.isEmpty ? "" : " \(item.name)")
-            ConfigWarnings.warn("\(label) — "
+            ConfigWarnings.warn("tome.cursor.item \"\(item.name)\" — "
                 + "\(ignored.joined(separator: ", ")) only apply to"
                 + " `[tome].layout = \"list\"`. Current layout is"
                 + " \"\(layout.rawValue)\", so these fields are"
@@ -208,30 +179,45 @@ extension WandConfig {
         return "[\(names)]"
     }
 
-    /// Row-level parse for a single `[[item]]`. Shared by the
-    /// `[tome]` items inside the main config and by
-    /// `parseItems(_:)` for the `tome --open --items <PATH>` path.
-    private static func parseItem(_ row: [String: TOMLValue], idx: Int)
-        -> TomeItem? {
-        let label = "[[item]][\(idx)]"
-            + (row.string("name").isEmpty ? "" : " \(row.string("name"))")
-        let name = row.string("name")
-        guard !name.isEmpty else {
-            ConfigWarnings.warn("dropped \(label) — `name` is required "
-                                + "(it's the menu label)")
+    /// A `[[tome.cursor.item]]` row as the file writes it.
+    struct ItemRow {
+        var name: String?
+        var group: [String] = []
+        var separatorBefore = false
+        var apps = ["*"]
+        var header = ""
+        var subtitle = ""
+        var icon = ""
+        var tint = ""
+        var tintColors: [String] = []
+        var iconAnim = ""
+        var filterTitle = ""
+        var filterShell = ""
+        var state = ""
+        var dynamic = ""
+        var action = ActionRow()
+        /// The `template-action-*` keys. The verb may hold a `{line}`, so it
+        /// has no domain here.
+        var template = ActionRow()
+        var templateName = "{line}"
+        var templateIcon = ""
+    }
+
+    /// The menu entry a row makes, or nil to drop it.
+    private static func item(
+        _ row: ItemRow, _ entry: inout ConfigSchema.Entry
+    ) -> TomeItem? {
+        guard let name = row.name, !name.isEmpty else {
+            entry.report("`name` is required (it's the menu label)")
             return nil
         }
-        let dynamic = row.string("dynamic")
         let action: Action
         let template: TomeTemplate?
-        if dynamic.isEmpty {
+        if row.dynamic.isEmpty {
             // Static item — need a regular action.
             template = nil
-            guard let parsed = parseAction(row) else {
-                ConfigWarnings.warn("dropped \(label) — invalid or missing "
-                                    + "action (need action-type + matching "
-                                    + "action-keys / action-verb / action-cmd / "
-                                    + "action-url)")
+            guard let parsed = row.action.action else {
+                entry.report(ActionRow.missing, on: name)
                 return nil
             }
             action = parsed
@@ -249,48 +235,33 @@ extension WandConfig {
             // entirely (so `state = "on"` / `state = "shell:..."`
             // never produces a checkmark or runs the shell).
             //
-            // `[[cast.cursor.rule]]` drops + logs on bad action; the
+            // A `[[cast.*.rule]]` drops on a bad action; the
             // dynamic-tome parent keeps working but tells the
             // user exactly which lines are dead.
-            var strayDynamicFields: [String] = [
+            let stray = [
                 "action-type", "action-keys", "action-verb",
-                "action-cmd", "action-url",
-            ].filter { !row.string($0).isEmpty }
-            if !row.string("state").isEmpty {
-                strayDynamicFields.append("state")
-            }
-            if !strayDynamicFields.isEmpty {
-                ConfigWarnings.warn("\(label) — `dynamic` is set, so the"
+                "action-cmd", "action-url", "state",
+            ].filter { !(entry[$0]?.asString ?? "").isEmpty }
+            if !stray.isEmpty {
+                entry.report("`dynamic` is set, so the"
                     + " parent's own "
-                    + "\(strayDynamicFields.joined(separator: " / "))"
+                    + "\(stray.joined(separator: " / "))"
                     + " is ignored (the row renders as a folder for"
                     + " the dynamic children, not as a selectable"
                     + " leaf). Remove these lines from this row to"
-                    + " silence this warning.")
+                    + " silence this warning.", on: name)
             }
-            guard let t = parseTemplate(row) else {
-                ConfigWarnings.warn("dropped \(label) — `dynamic` is set "
-                                    + "but no valid template-* fields found "
-                                    + "(need template-action-type + matching "
-                                    + "template-action-keys / template-action-verb / "
-                                    + "template-action-cmd / template-action-url)")
+            guard let parsed = childTemplate(row) else {
+                entry.report("`dynamic` is set "
+                             + "but no valid template-* fields found "
+                             + "(need template-action-type + matching "
+                             + "template-action-keys / template-action-verb / "
+                             + "template-action-cmd / template-action-url)", on: name)
                 return nil
             }
-            template = t
+            template = parsed
             action = .shell("")  // unused for dynamic items
         }
-        let apps = row.strings("apps")
-        let group = row.strings("group")
-        let sep = row.bool("separator-before", false)
-        let header = row.string("header")
-        let subtitle = row.string("subtitle")
-        let icon = row.string("icon")
-        let tint = row.string("tint")
-        let tintColors = row.strings("tint-colors")
-        let iconAnim = row.string("icon-anim")
-        let filterTitle = row.string("filter-title")
-        let filterShell = row.string("filter-shell")
-        let state = row.string("state")
 
         // `icon-anim` / `tint` / `tint-colors` only apply to SF
         // Symbol icons — the adapter's symbol-effect and palette
@@ -298,71 +269,66 @@ extension WandConfig {
         // `app:` icon (or no icon at all) silently ignores them.
         // Warn once per offending row so the dead config is visible
         // in the log. Default-empty fields stay silent.
-        if !icon.hasPrefix("SF:") {
+        if !row.icon.hasPrefix("SF:") {
             var ignored: [String] = []
-            if !iconAnim.isEmpty {
-                ignored.append("icon-anim = \"\(iconAnim)\"")
+            if !row.iconAnim.isEmpty {
+                ignored.append("icon-anim = \"\(row.iconAnim)\"")
             }
-            if !tint.isEmpty {
-                ignored.append("tint = \"\(tint)\"")
+            if !row.tint.isEmpty {
+                ignored.append("tint = \"\(row.tint)\"")
             }
-            if !tintColors.isEmpty {
+            if !row.tintColors.isEmpty {
                 ignored.append("tint-colors = "
-                    + "[\(tintColors.map { "\"\($0)\"" }.joined(separator: ", "))]")
+                    + "[\(row.tintColors.map { "\"\($0)\"" }.joined(separator: ", "))]")
             }
             if !ignored.isEmpty {
-                let iconDescription = icon.isEmpty
+                let iconDescription = row.icon.isEmpty
                     ? "no icon set"
-                    : "a non-SF-Symbol icon (\"\(icon)\")"
-                ConfigWarnings.warn("\(label) — "
-                    + "\(ignored.joined(separator: ", ")) only apply"
+                    : "a non-SF-Symbol icon (\"\(row.icon)\")"
+                entry.report("\(ignored.joined(separator: ", ")) only apply"
                     + " to SF Symbol icons (icon = \"SF:...\")."
                     + " Current item has \(iconDescription), so"
-                    + " these fields are ignored.")
+                    + " these fields are ignored.", on: name)
             }
         }
         return TomeItem(
-            name: name, group: group, separatorBefore: sep,
-            apps: apps.isEmpty ? ["*"] : apps,
-            header: header,
-            subtitle: subtitle,
-            icon: icon,
-            tint: tint,
-            tintColors: tintColors,
-            iconAnim: iconAnim,
-            filterTitle: filterTitle, filterShell: filterShell,
-            state: state,
-            dynamic: dynamic, template: template,
+            name: name, group: row.group, separatorBefore: row.separatorBefore,
+            apps: row.apps.isEmpty ? ["*"] : row.apps,
+            header: row.header,
+            subtitle: row.subtitle,
+            icon: row.icon,
+            tint: row.tint,
+            tintColors: row.tintColors,
+            iconAnim: row.iconAnim,
+            filterTitle: row.filterTitle, filterShell: row.filterShell,
+            state: row.state,
+            dynamic: row.dynamic, template: template,
             action: action)
     }
 
-    /// Parse the `template-*` block — sibling of `parseAction` but
-    /// reads from `template-action-type` etc., and keeps the body as
-    /// a raw string (it may contain `{line}` placeholders that the
-    /// adapter substitutes at expansion time).
-    private static func parseTemplate(_ row: [String: TOMLValue])
-        -> TomeTemplate? {
-        let kindRaw = row.string("template-action-type").lowercased()
-        guard let kind = TomeTemplate.Kind(rawValue: kindRaw)
+    /// The `template-*` keys of a dynamic row — sibling of
+    /// `ActionRow.action`, but the body stays a raw string: it may contain
+    /// `{line}` placeholders that the adapter substitutes at expansion time.
+    private static func childTemplate(_ row: ItemRow) -> TomeTemplate? {
+        guard let kind = row.template.type.flatMap(TomeTemplate.Kind.init(rawValue:))
         else { return nil }
         let payload: String
         switch kind {
-        case .key:   payload = row.string("template-action-keys")
+        case .key:   payload = row.template.keys ?? ""
         case .ax:
-            let verb = row.string("template-action-verb").lowercased()
+            let verb = (row.template.verb ?? "").lowercased()
             guard Action.axVerbs.contains(verb) || verb.contains("{line}")
             else { return nil }
             payload = verb
-        case .shell: payload = row.string("template-action-cmd")
-        case .url:   payload = row.string("template-action-url")
+        case .shell: payload = row.template.cmd ?? ""
+        case .url:   payload = row.template.url ?? ""
         }
         guard !payload.isEmpty else { return nil }
-        let name = row.string("template-name")
         return TomeTemplate(
             kind: kind,
             payload: payload,
-            name: name.isEmpty ? "{line}" : name,
-            icon: row.string("template-icon"))
+            name: row.templateName.isEmpty ? "{line}" : row.templateName,
+            icon: row.templateIcon)
     }
 
     /// `[tome]` … `[tome.decoration.border]` — the order `configSpec` emits them.
@@ -381,13 +347,11 @@ extension WandConfig {
                            doc: "Modifiers held with the button; `[]` = none. "
                               + "Must differ from `[cast]` or the tome is "
                               + "demoted (collision)."),
-                .enumField("layout", \.tomeLayout, section: "tome",
-                           domain: TomeLayout.allCases.map(\.rawValue),
-                           default: .list,
-                           doc: "Panel orientation for the native trigger."),
+                tomeLayoutField,
                 .theme("theme", \.tomeTheme,
                        doc: "Tome panel theme (independent of `[cast].theme`); "
                           + "`\"\"` = native `system`."),
+                retiredItemField,
             ]),
 
             .init("tome.row",
@@ -441,64 +405,70 @@ extension WandConfig {
                           default: 2,
                           doc: "Border stroke width (px). Clamped 1..10."),
             ]),
-
-            // Schema-only below — wand decodes these bespoke.
         ]
     }
 
-    /// `[[tome.cursor.item]]` (schema-only rows).
+    /// Shared with an items file, which reports through `validate` alone.
+    private static var tomeLayoutField: ConfigSchema.Field<Decoded> {
+        .enumeration("layout", \.tomeLayout, default: .list,
+                     doc: "Panel orientation for the native trigger.")
+    }
+
+    private static var retiredItemField: ConfigSchema.Field<Decoded> {
+        .rejected("item", "is gone. Rename each row to `[[tome.cursor.item]]`.")
+    }
+
+    /// `[[tome.cursor.item]]`, in the main config and in an items file.
     static var tomeItemSpecSections: [ConfigSchema.Section<Decoded>] {
         [
-            .init("tome.cursor.item", kind: .arrayOfTables,
-                  doc: "One tome menu row.",
-                  fields: tomeItemFields),
+            .rows("tome.cursor.item", \.items, seed: ItemRow(),
+                  row: ConfigSchema.Table(doc: "One tome menu row.", fields: tomeItemFields),
+                  finish: item),
         ]
     }
 
-    /// `[[tome.cursor.item]]` row shape — schema-only (wand parses these
-    /// from the raw array-of-tables with per-row drop-on-typo). Covers
-    /// the static-action, dynamic-producer, and presentation fields.
-    private static var tomeItemFields: [ConfigSchema.Field<Decoded>] {
+    /// The static-action, dynamic-producer, and presentation fields.
+    private static var tomeItemFields: [ConfigSchema.Field<ItemRow>] {
         [
-            .descOnly("name", doc: "Menu label (required)."),
-            .descArray("group", doc: "Parent submenu path; empty = top level."),
-            .descOnly("separator-before", .boolean,
-                      doc: "Draw a separator above this row."),
-            .descArray("apps", doc: "Bundle-id globs; empty = `[\"*\"]`."),
-            .descOnly("header",
-                      doc: "Section header (`.list` layout only)."),
-            .descOnly("subtitle",
-                      doc: "Second line under the name (`.list` layout only)."),
-            .descOnly("icon", doc: "Icon spec (SF: / emoji / path / app:)."),
-            .descOnly("tint", doc: "SF Symbol tint colour (named / hex)."),
-            .descArray("tint-colors",
-                       doc: "SF Symbol multi-colour palette."),
-            .descOnly("icon-anim",
-                      doc: "SF Symbol hover animation (`bounce` / `pulse`)."),
-            .descOnly("filter-title", doc: "Title-glob filter."),
-            .descOnly("filter-shell", doc: "Shell predicate (exit 0 keeps)."),
-            .descOnly("state",
-                      doc: "Checkmark spec (`on` / `off` / `mixed` / "
-                         + "`shell:<cmd>`)."),
-            .descOnly("dynamic",
-                      doc: "Shell command whose stdout lines become child "
-                         + "rows (folder producer)."),
-            .descOnly("action-type",
-                      domain: ["key", "ax", "shell", "url"],
-                      doc: "Static-row action kind."),
-            .descOnly("action-keys"),
-            .descOnly("action-verb", domain: Array(Action.axVerbs).sorted()),
-            .descOnly("action-cmd"),
-            .descOnly("action-url"),
-            .descOnly("template-action-type",
-                      domain: ["key", "ax", "shell", "url"],
-                      doc: "Child-row action kind for a `dynamic` item."),
-            .descOnly("template-action-keys"),
-            .descOnly("template-action-verb"),
-            .descOnly("template-action-cmd"),
-            .descOnly("template-action-url"),
-            .descOnly("template-name", doc: "Child label template ({line})."),
-            .descOnly("template-icon", doc: "Child icon template ({line})."),
+            .string("name", \.name, doc: "Menu label (required)."),
+            .strings("group", \.group, default: [],
+                     doc: "Parent submenu path; empty = top level."),
+            .bool("separator-before", \.separatorBefore, default: false,
+                  doc: "Draw a separator above this row."),
+            .strings("apps", \.apps, default: ["*"],
+                     doc: "Bundle-id globs; empty = `[\"*\"]`."),
+            .string("header", \.header, default: "",
+                    doc: "Section header (`.list` layout only)."),
+            .string("subtitle", \.subtitle, default: "",
+                    doc: "Second line under the name (`.list` layout only)."),
+            .string("icon", \.icon, default: "",
+                    doc: "Icon spec (SF: / emoji / path / app:)."),
+            .string("tint", \.tint, default: "",
+                    doc: "SF Symbol tint colour (named / hex)."),
+            .strings("tint-colors", \.tintColors, default: [],
+                     doc: "SF Symbol multi-colour palette."),
+            .string("icon-anim", \.iconAnim, default: "",
+                    doc: "SF Symbol hover animation (`bounce` / `pulse`)."),
+            .string("filter-title", \.filterTitle, default: "", doc: "Title-glob filter."),
+            .string("filter-shell", \.filterShell, default: "",
+                    doc: "Shell predicate (exit 0 keeps)."),
+            .string("state", \.state, default: "",
+                    doc: "Checkmark spec (`on` / `off` / `mixed` / "
+                       + "`shell:<cmd>`)."),
+            .string("dynamic", \.dynamic, default: "",
+                    doc: "Shell command whose stdout lines become child "
+                       + "rows (folder producer)."),
+        ] + ActionRow.fields(\.action, typeDoc: "Static-row action kind.") + [
+            .string("template-action-type", \.template.type, domain: ActionRow.types,
+                    doc: "Child-row action kind for a `dynamic` item."),
+            .string("template-action-keys", \.template.keys),
+            .string("template-action-verb", \.template.verb),
+            .string("template-action-cmd", \.template.cmd),
+            .string("template-action-url", \.template.url),
+            .string("template-name", \.templateName, default: "{line}",
+                    doc: "Child label template ({line})."),
+            .string("template-icon", \.templateIcon, default: "",
+                    doc: "Child icon template ({line})."),
         ]
     }
 }

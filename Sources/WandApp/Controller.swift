@@ -299,7 +299,14 @@ public final class Controller: @unchecked Sendable {
                      + "at \(itemsPath) — request dropped")
             return
         }
-        let parsed = WandConfig.parseItems(text)
+        let parsed: TomeItemsFile
+        do {
+            parsed = try WandConfig.parseItems(text)
+        } catch {
+            log.line("controller: tome --open: items file at \(itemsPath) is not "
+                     + "parseable (\(error)) — request dropped")
+            return
+        }
         guard !parsed.items.isEmpty else {
             log.line("controller: tome --open: items file at \(itemsPath) "
                      + "yielded 0 items — request dropped")
@@ -407,8 +414,20 @@ public final class Controller: @unchecked Sendable {
     ///     never instantiated
     /// Both are flagged here and surfaced in `daemon --show` as
     /// `pending-restart`.
+    ///
+    /// A file that is not TOML (a half-typed save) changes nothing: the
+    /// running config stays, and `daemon --show` says why.
     public func reload(cause: String = "manual") {
-        let new = WandConfig.load()
+        let new: WandConfig
+        do {
+            new = try WandConfig.load()
+        } catch {
+            log.line("controller: reload (\(cause)) refused — config.toml is not "
+                     + "parseable (\(error)); keeping the running config")
+            lastReload = (Date(), "\(cause), refused: config.toml is not parseable, \(error)")
+            writeStatus()
+            return
+        }
         // A1: warn on schema violations at hot-reload too, matching the daemon
         // startup path (runServer) — an edit that introduces a typo'd key or
         // out-of-range value while the daemon runs is otherwise silent until

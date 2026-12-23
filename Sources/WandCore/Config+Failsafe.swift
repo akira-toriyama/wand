@@ -8,25 +8,25 @@ import Foundation
 import Toml
 
 extension WandConfig {
-    static func parseFailsafe(_ doc: TOMLDocument)
+    static func parseFailsafe(_ tree: [String: Toml.Value])
         -> (config: FailsafeConfig, blockPresent: Bool) {
         // [failsafe] — mandatory; absence signalled via
         // `failsafeBlockPresent`. See CLAUDE.md "Safety invariants".
-        let fs = doc.tables["failsafe"] ?? [:]
+        let block = tree["failsafe"]?.asTable
+        let fs = block ?? [:]
         let mouseHoldTimeoutSec = clampInt(
             fs, key: "mouse-hold-timeout-seconds",
             default: FailsafeConfig.mouseHoldTimeoutDefault,
             lo: FailsafeConfig.mouseHoldTimeoutRange.lowerBound,
             hi: FailsafeConfig.mouseHoldTimeoutRange.upperBound)
         let emergencyReleaseKey: String = {
-            let raw = fs.string("emergency-release-key").lowercased()
+            let raw = (fs["emergency-release-key"]?.asString ?? "").lowercased()
             return raw.isEmpty ? FailsafeConfig.emergencyReleaseKeyDefault : raw
         }()
         let failsafe = FailsafeConfig(
             mouseHoldTimeoutSec: mouseHoldTimeoutSec,
             emergencyReleaseKey: emergencyReleaseKey)
-        let failsafeBlockPresent = doc.tables["failsafe"] != nil
-        return (failsafe, failsafeBlockPresent)
+        return (failsafe, block != nil)
     }
 
     /// Clamp a `[lo, hi]` integer, logging when the parsed value
@@ -34,10 +34,10 @@ extension WandConfig {
     /// run through `configSpec` now (`Config+Spec.swift`); this stays
     /// for the bespoke `[failsafe]` knob (decoded outside the spec
     /// because of the block-present semantics).
-    private static func clampInt(_ table: [String: TOMLValue],
+    private static func clampInt(_ table: [String: Toml.Value],
                                   key: String, default def: Int,
                                   lo: Int, hi: Int) -> Int {
-        let raw = table.int(key, def)
+        let raw = table[key]?.asInt ?? def
         let clamped = max(lo, min(hi, raw))
         if raw != clamped {
             ConfigWarnings.warn("\(key) = \(raw) clamped to \(clamped) "
@@ -57,18 +57,18 @@ extension WandConfig {
                 // mouse-hold-timeout-seconds / emergency-release-key are
                 // decoded bespoke (the block-present check + the empty→esc
                 // sentinel), but DESCRIBED here for completion.
-                .descInt("mouse-hold-timeout-seconds",
-                         min: Double(FailsafeConfig.mouseHoldTimeoutRange.lowerBound),
-                         max: Double(FailsafeConfig.mouseHoldTimeoutRange.upperBound),
-                         default: FailsafeConfig.mouseHoldTimeoutDefault,
-                         doc: "Auto-release a held button after this many "
-                            + "seconds (runaway-drag guard). Clamped "
-                            + "\(FailsafeConfig.mouseHoldTimeoutRange.lowerBound).."
-                            + "\(FailsafeConfig.mouseHoldTimeoutRange.upperBound)."),
-                .descOnly("emergency-release-key",
-                          default: .string(FailsafeConfig.emergencyReleaseKeyDefault),
-                          doc: "Key that force-releases a stuck button "
-                             + "mid-stroke. Empty = `esc`."),
+                .schemaOnly("mouse-hold-timeout-seconds", .scalar(.integer),
+                            min: Double(FailsafeConfig.mouseHoldTimeoutRange.lowerBound),
+                            max: Double(FailsafeConfig.mouseHoldTimeoutRange.upperBound),
+                            default: .int(FailsafeConfig.mouseHoldTimeoutDefault),
+                            doc: "Auto-release a held button after this many "
+                               + "seconds (runaway-drag guard). Clamped "
+                               + "\(FailsafeConfig.mouseHoldTimeoutRange.lowerBound).."
+                               + "\(FailsafeConfig.mouseHoldTimeoutRange.upperBound)."),
+                .schemaOnly("emergency-release-key",
+                            default: .string(FailsafeConfig.emergencyReleaseKeyDefault),
+                            doc: "Key that force-releases a stuck button "
+                               + "mid-stroke. Empty = `esc`."),
             ]),
         ]
     }
