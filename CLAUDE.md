@@ -190,12 +190,17 @@ down を飲み込んだので、system は押されたことを知らず、合�
 
 **roadmap に関係なく、今成り立っている規則:**
 
-- wand の中の何物も、合成した mouseDown を決して post しない。合成した mouseUp が許されるのは、
-  `CGEventSource.buttonState` による事前条件の後ろの、1 か所だけ。今日、その場所は存在しない。
+- daemon が mouse event を post する場所は、次の 2 つだけである。
+  - `MacOSMouseSource.replayClick`: 動きの無い trigger のクリックを、down と up の組でアプリに返す。元の down は tap が
+    飲み込んでいるので、これが無いと、普通の右クリックがアプリに届かない。mouseDown を post してよいのは、ここだけ。
+    down と up の両方を作ってから、続けて post する。up を後のイベントに任せることは、決してしない。その間に daemon が
+    落ちると、ボタンが押されたままになる。
+  - `FailsafeMonitor.postMouseUp`: 押されたままのボタンの mouseUp を post する。その直前に、system がそのボタンを
+    押されていると見ていることを、`CGEventSource.buttonState` で確かめる。
 - cast の tap は、どのエラーの経路でも、mouseUp を決して飲み込んではならない。daemon のクラッシュからは回復できる
   （OS が tap を外す）が、止められた mouseUp からは回復できない。
 - trigger の系統（bolt、scry、今後のどれでも）を足すときは、[docs/safety-roadmap.md](docs/safety-roadmap.md) の
-  checklist を通す。そこには、PLANNED の 3 つの層（`--release-all`、tap 内部の不変条件、tap の watchdog）も記録してある。
+  checklist を通す。そこには、PLANNED のもの（`--release-all`、tap の watchdog、mouseUp を post した後の確認）も記録してある。
   PLANNED のものを、使えるものとして挙げることは決してしない。
 
 ### 設定

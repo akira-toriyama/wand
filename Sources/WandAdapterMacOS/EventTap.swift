@@ -492,7 +492,7 @@ public final class MacOSMouseSource: MouseSource, @unchecked Sendable {
         let recognised = Recognition.recognize(samples: captured,
                                                 minStrokePx: minStrokePx)
         if recognised.isEmpty {
-            replayClick(at: downPoint)
+            let replayed = replayClick(at: downPoint)
             let (dx, dy) = captured.excursion
             // `log.line` so the diagnostic ("samples=N, max|dx|=…,
             // threshold=…") is visible without WAND_DEBUG. This is the
@@ -502,11 +502,15 @@ public final class MacOSMouseSource: MouseSource, @unchecked Sendable {
                      + "\(target?.bundleID ?? "<no-target>") (samples="
                      + "\(captured.count), max|dx|=\(Int(dx)), "
                      + "max|dy|=\(Int(dy)), threshold=\(minStrokePx)) "
-                     + "— replayed click")
+                     + (replayed
+                        ? "— replayed click"
+                        : "— CGEvent allocation failed, click dropped"))
             // Recorder wants to see misses too — that's how the user
             // learns "I moved 12px but the threshold is 16."
             if isRecording { deliver(target, captured) }
-            return nil
+            // No error path may swallow a mouse-up, so without a replay
+            // the real up goes through.
+            return replayed ? nil : Unmanaged.passUnretained(event)
         }
 
         // Scribble-cancelled mid-stroke — abandon it. They moved (so no
@@ -556,22 +560,32 @@ public final class MacOSMouseSource: MouseSource, @unchecked Sendable {
     /// a real click — right-click menus, middle-click paste etc keep
     /// working. The events carry `replaySentinel` so our own tap
     /// passes them through.
-    private func replayClick(at point: CGPoint) {
+    ///
+    /// The only place wand posts a mouse-down. Both events exist before
+    /// the down is posted: a down without its up would leave the button
+    /// held. False when they could not be created and nothing was posted.
+    private func replayClick(at point: CGPoint) -> Bool {
         let src = CGEventSource(stateID: .hidSystemState)
-        let (down, up) = trigger.button.downUpTypes
         let btn = Self.cgMouseButton(for: trigger.button)
         let btnNum = trigger.button.cgButtonNumber
 
-        for type in [down, up] {
+        func make(_ type: CGEventType) -> CGEvent? {
             guard let e = CGEvent(mouseEventSource: src,
                                   mouseType: type,
                                   mouseCursorPosition: point,
-                                  mouseButton: btn) else { continue }
+                                  mouseButton: btn) else { return nil }
             e.setIntegerValueField(.mouseEventButtonNumber, value: btnNum)
             e.setIntegerValueField(.eventSourceUserData,
                                     value: Self.replaySentinel)
-            e.post(tap: .cghidEventTap)
+            return e
         }
+
+        let types = trigger.button.downUpTypes
+        guard let down = make(types.down), let up = make(types.up)
+        else { return false }
+        down.post(tap: .cghidEventTap)
+        up.post(tap: .cghidEventTap)
+        return true
     }
 
 

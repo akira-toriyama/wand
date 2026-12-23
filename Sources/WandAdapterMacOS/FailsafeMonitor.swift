@@ -146,6 +146,8 @@ public final class FailsafeMonitor: @unchecked Sendable {
                                          button: button)
     }
 
+    /// Precondition: `seenDown(button)`, checked just before the call. An
+    /// up for a button that is not down must never be posted.
     @MainActor
     private func postMouseUp(button: CGMouseButton) {
         let type: CGEventType
