@@ -63,6 +63,7 @@ to move.
 | The firing card is filled in the match color and carries the target app's icon | `fires-app-icon`; 50% opaque, 78% without the blur |
 | The theme sets the color of the cards' text and border | border 1 pt; under `neon` it cycles, under `splatoon` it takes the ink of the stroke |
 | Card background: the theme's body color over the blur; without the blur, black at 80% | `blur-enabled`; the blur is the `.menu` material cut to the card and badge shapes; `system` has no body color |
+| Card text turns black or white, whichever reads better, where its contrast with the card is below 3:1 | taken over a black screen, which the blur turns into `#222525`; on the firing card the rule icon takes the text's new color; on the other cards the rule also covers the icons and the arrows after the first; a firing card whose match color cycles (`rainbow`, `neon`) keeps the theme's text color |
 | Badge background: the theme's color at 95%; under `system`, the blur, or black at 80% without it | |
 | Armed cue on the firing card: `pulse`, `glow`, `shake`, `sparkle`, `marching` | |
 | Exit effect for cards that became unreachable (`cancel`) and for the card that fired (`fire`): `drop`, `rise`, `slide-left`, `slide-right`, `explode`, `vibrate`, `fade`, `fireworks`, `confetti`, `random` | 0.35 s; `vibrate` 0.45 s; `fireworks` and `confetti` 0.9 s; travel, shake and particle count scale with `k`; `random` draws again for each card |

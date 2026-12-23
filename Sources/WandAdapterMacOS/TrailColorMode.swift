@@ -39,6 +39,9 @@ public enum TrailColorMode: Equatable {
         }
     }
 
+    /// The colour changes while a stroke is being drawn.
+    var cycles: Bool { self == .rainbow || self == .neon }
+
     /// Resolve the mode to a concrete colour at the given time.
     /// `cyclePeriod` (in seconds) controls how fast the dynamic
     /// modes (`rainbow` / `neon`) cycle — smaller = faster strobe,

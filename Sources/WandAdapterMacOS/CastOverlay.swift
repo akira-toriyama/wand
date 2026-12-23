@@ -886,6 +886,23 @@ final class TrailView: NSView {
                                         cyclePeriod: colorCyclePeriod)
 
         if let hint, let cursor = cursor {
+            let themeText = cardTextMode.currentColor(
+                at: CACurrentMediaTime(),
+                strokeSeed: strokeSeed,
+                cyclePeriod: colorCyclePeriod)
+            // Without the blur a direction card is black. With it, the card
+            // has the theme's body color, or the bare blur (`HUDContentView`
+            // paints it).
+            let directionFill: NSColor? = blurEnabled
+                ? nil : NSColor.black.withAlphaComponent(0.8)
+            let directionGround = directionFill
+                ?? cardBodyMode?.currentColor(at: CACurrentMediaTime(),
+                                              strokeSeed: strokeSeed,
+                                              cyclePeriod: colorCyclePeriod)
+                ?? .clear
+            let directionColors = CardColors(
+                text: readable(themeText, on: directionGround) ?? themeText,
+                icon: readable(.labelColor, on: directionGround) ?? .labelColor)
             var byDir: [Character: [CastHint.Row]] = [:]
             var fires: [CastHint.Row] = []
             for row in hint.rows {
@@ -904,7 +921,7 @@ final class TrailView: NSView {
             var dirTexts: [Character: NSAttributedString] = [:]
             var dirSizes: [Character: CGSize] = [:]
             for (arrow, rows) in byDir {
-                let s = cardText(rows)
+                let s = cardText(rows, colors: directionColors)
                 dirTexts[arrow] = s
                 dirSizes[arrow] = cardSize(s)
             }
@@ -932,7 +949,7 @@ final class TrailView: NSView {
                 cardLayouts.append(CardLayout(
                     kind: .direction(arrow),
                     rect: clampedCardRect(at: o, size: size),
-                    text: s, fill: nil))
+                    text: s, fill: directionFill))
             }
             if !fires.isEmpty {
                 // The firing card optionally leads with the
@@ -942,13 +959,23 @@ final class TrailView: NSView {
                 // flush against the rule icon / name.
                 let firingLeadingIcon: NSImage? =
                     firesAppIcon ? originIcon : nil
-                let s = cardText(fires, leadingAppIcon: firingLeadingIcon)
-                let size = cardSize(s)
                 // Fires card fill: accent on its own over blur (alpha
                 // 0.5 lets the frost show through). Without blur the
                 // dark backdrop is missing too, so the tint goes more
                 // opaque to keep the card a distinct surface.
-                let firesAlpha: CGFloat = blurEnabled ? 0.5 : 0.78
+                let firesFill = accent.withAlphaComponent(
+                    blurEnabled ? 0.5 : 0.78)
+                // The rule icon changes only together with the text. A match
+                // color that cycles would flip both between black and white
+                // in the middle of a stroke, so it keeps the theme's.
+                let replaced = mode.cycles
+                    ? nil : readable(themeText, on: firesFill)
+                let s = cardText(fires,
+                                 colors: CardColors(
+                                    text: replaced ?? themeText,
+                                    icon: replaced ?? .labelColor),
+                                 leadingAppIcon: firingLeadingIcon)
+                let size = cardSize(s)
                 // Collision avoidance: try each diagonal anchor in
                 // turn and pick the first one that doesn't intersect
                 // any directional card. Order — ↗ ↘ ↙ ↖ — keeps the
@@ -978,19 +1005,7 @@ final class TrailView: NSView {
                 cardLayouts.append(CardLayout(
                     kind: .fires,
                     rect: firesRect, text: s,
-                    fill: accent.withAlphaComponent(firesAlpha)))
-            }
-            // With blur disabled, regular cards still need a fill —
-            // the frost would have been their backdrop. Re-run and
-            // tag each non-fires layout with the solid dark fill.
-            if !blurEnabled {
-                for i in cardLayouts.indices where cardLayouts[i].fill == nil {
-                    cardLayouts[i] = CardLayout(
-                        kind: cardLayouts[i].kind,
-                        rect: cardLayouts[i].rect,
-                        text: cardLayouts[i].text,
-                        fill: NSColor.black.withAlphaComponent(0.8))
-                }
+                    fill: firesFill))
             }
         }
 
@@ -1066,6 +1081,28 @@ final class TrailView: NSView {
         }
     }
 
+    /// The colors of one card's text: the rule names, and the icons together
+    /// with the arrows after the first.
+    private struct CardColors {
+        let text: NSColor
+        let icon: NSColor
+    }
+
+    /// Black or white to use on a card filled with `fill` when `color` cannot
+    /// be read there; nil when it can.
+    private func readable(_ color: NSColor, on fill: NSColor) -> NSColor? {
+        var replacement: HexColor?
+        // The system colors differ between light and dark, and the cards are
+        // drawn in this view's appearance.
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            guard let color = HexColor(color), let fill = HexColor(fill) else { return }
+            replacement = CardContrast.replacement(
+                for: color, onFill: fill,
+                over: blurEnabled ? CardContrast.blurOverBlack : HexColor(0x000000))
+        }
+        return replacement.map { NSColor(hex: $0.rgb, $0.alpha) }
+    }
+
     private func clampedCardRect(at origin: CGPoint, size: CGSize) -> CGRect {
         var rect = CGRect(origin: origin, size: size)
         rect.origin.x = min(max(rect.origin.x, 6), bounds.maxX - size.width - 6)
@@ -1098,13 +1135,13 @@ final class TrailView: NSView {
     /// firing card just leads with its rule icon (or name, if
     /// iconless). Candidate cards always pass `nil`; only the firing
     /// card surfaces the cursor-anchored target's identity.
-    fileprivate func cardText(_ rows: [CastHint.Row],
+    private func cardText(_ rows: [CastHint.Row], colors: CardColors,
                                leadingAppIcon: NSImage? = nil) -> NSAttributedString {
         // Suffix renders in two styles. The FIRST arrow (`nextArrow*`)
         // is the direction the user has to draw next — boosted in
         // size + weight and tinted with the trail's match colour so
         // it stands out as a single, unambiguous cue. The remaining
-        // arrows stay on the historical `arrowFont` + `labelColor`,
+        // arrows stay on `arrowFont` + the icons' color,
         // reading as "still to come" without competing for attention.
         let arrowFont = Self.mono(cardFontSize + 1, .semibold)
         let nextArrowFont = Self.mono(cardFontSize + 3, .bold)
@@ -1125,11 +1162,6 @@ final class TrailView: NSView {
             arrowMax = max(arrowMax, w1 + w2)
         }
 
-        let textColor = cardTextMode.currentColor(
-            at: CACurrentMediaTime(),
-            strokeSeed: strokeSeed,
-            cyclePeriod: colorCyclePeriod)
-
         // Icon size matches the tome panel's `IconResolver.pt`
         // scaling so the same SF Symbol reads at the same legibility
         // on both surfaces (~24pt for the user's 18pt cards).
@@ -1141,21 +1173,20 @@ final class TrailView: NSView {
         // pushes the taller icon visibly above the text).
         let iconYOffset = (nameFont.capHeight - iconBoxSize) / 2
 
-        // Pre-resolve icons once per layout pass. Tint via
-        // `NSColor.labelColor` — same effective colour the tome
-        // panel uses (white in dark mode), which reads more clearly
-        // than text-coloured icons on dark card bodies. The palette
-        // is applied via `paletteColors` so the SF Symbol carries
-        // its colour as raster pixels rather than as a template
+        // Pre-resolve icons once per layout pass. Their tint is
+        // `NSColor.labelColor` where that can be read — same effective
+        // colour the tome panel uses (white in dark mode), which reads
+        // more clearly than text-coloured icons on dark card bodies.
+        // The palette is applied via `paletteColors` so the SF Symbol
+        // carries its colour as raster pixels rather than as a template
         // image (NSTextAttachment doesn't apply text foreground to
         // template images, so without an explicit colour the icon
         // renders transparent).
-        let iconTint = NSColor.labelColor
         let iconImages: [NSImage?] = rows.map { r in
             guard !r.icon.isEmpty else { return nil }
             return IconResolver.resolve(r.icon,
                                          pointSize: iconBoxSize,
-                                         tintColor: iconTint)
+                                         tintColor: colors.icon)
         }
         // Shift the whole column structure right by an icon's width
         // when a leading app icon is present. With `nil` the offset
@@ -1188,9 +1219,9 @@ final class TrailView: NSView {
             }
 
             if !r.suffix.isEmpty {
-                // Arrow shares the icon's `labelColor` tint — same
-                // visual weight as the SF Symbol next to it, instead
-                // of inheriting the theme's text colour. Keeps the
+                // Arrow shares the icon's tint — same visual weight as
+                // the SF Symbol next to it, instead of inheriting the
+                // theme's text colour. Keeps the
                 // glyphs reading as a single "this is a direction +
                 // its icon" cue rather than two competing accents.
                 // The FIRST arrow is the special case: it's the next
@@ -1211,7 +1242,7 @@ final class TrailView: NSView {
                     .foregroundColor: nextArrowColor]))
                 if !restChars.isEmpty {
                     s.append(NSAttributedString(string: restChars, attributes: [
-                        .font: arrowFont, .foregroundColor: iconTint]))
+                        .font: arrowFont, .foregroundColor: colors.icon]))
                 }
             }
             if hasIcon {
@@ -1237,7 +1268,7 @@ final class TrailView: NSView {
                 s.append(NSAttributedString(string: "\t"))
             }
             s.append(NSAttributedString(string: r.name, attributes: [
-                .font: nameFont, .foregroundColor: textColor]))
+                .font: nameFont, .foregroundColor: colors.text]))
 
             // Per-row paragraph style — iconless rows skip the icon
             // column entirely so the name sits flush against the
@@ -1282,5 +1313,17 @@ final class TrailView: NSView {
                                options: Self.textOpts).size
         return CGSize(width: ceil(t.width) + cardPadX * 2,
                       height: ceil(t.height) + cardPadY * 2)
+    }
+}
+
+private extension HexColor {
+    /// The sRGB value of `color` in the current drawing appearance; nil for a
+    /// pattern, which has none.
+    init?(_ color: NSColor) {
+        guard let c = color.usingColorSpace(.sRGB) else { return nil }
+        func byte(_ v: CGFloat) -> UInt32 { UInt32((min(max(v, 0), 1) * 255).rounded()) }
+        self.init(byte(c.redComponent) << 16 | byte(c.greenComponent) << 8
+                    | byte(c.blueComponent),
+                  Double(c.alphaComponent))
     }
 }
