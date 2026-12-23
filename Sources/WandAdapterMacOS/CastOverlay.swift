@@ -55,7 +55,7 @@ public struct CastHint: Sendable {
 public final class CastOverlay {
 
     private let window: NSWindow
-    private let view: TrailView
+    let view: TrailView
 
     /// Every `[cast.overlay]` field is applied through `applyConfig`
     /// so init and hot-reload share one setter — a knob cannot land in
@@ -106,7 +106,7 @@ public final class CastOverlay {
     /// flashes a badge). Caller resolves the icon (it's an AppKit type
     /// — Core can't see it), passing it in once per stroke.
     public func setOriginIcon(_ icon: NSImage?) {
-        view.originIcon = icon
+        view.setOriginIcon(icon)
     }
 
     /// Apply a config change live — drives `[cast.overlay]` hot-reload
@@ -486,14 +486,17 @@ final class TrailView: NSView {
     override var isFlipped: Bool { false }   // Cocoa default (Y-up)
     override func hitTest(_ point: NSPoint) -> NSView? { nil }   // click-through
 
+    /// Take the icon of the window that the new stroke acts on. It arrives
+    /// before the stroke's first point, so the hold of the previous fire ends
+    /// here: ended by `append`, it would clear the icon just set.
+    func setOriginIcon(_ icon: NSImage?) {
+        endFinalHold()
+        originIcon = icon
+    }
+
     /// Convert a CG global point (Y-down) to view-local (Y-up) coords.
     func append(_ cg: CGPoint, valid: Bool, hint: CastHint?) {
-        // A new stroke is starting while the previous fire is still
-        // holding its snapped polyline — collapse the hold instantly
-        // so the new gesture's trail doesn't overlay the old one.
-        if holdingFinal {
-            clearStroke()
-        }
+        endFinalHold()
         if self.hint == nil && hint != nil {
             badgeAppearedAt = CACurrentMediaTime()
         }
@@ -621,6 +624,12 @@ final class TrailView: NSView {
             self.clearStroke()
         }
         clearHUD()
+    }
+
+    /// A new stroke starts while the previous fire still holds its trail:
+    /// clear that trail at once, so the two don't overlay.
+    private func endFinalHold() {
+        if holdingFinal { clearStroke() }
     }
 
     /// Snap the in-progress freehand tail into a final straight segment
