@@ -101,7 +101,8 @@ public enum FireEffects {
 
     /// Draws both effects once in a window that nobody sees. The first drawing
     /// of a process loads SwiftUI and compiles Metal shaders. In a fresh VM
-    /// that took longer than a burst lives, so the first burst never showed.
+    /// that can take longer than a burst lives, and then the first burst never
+    /// shows.
     public static func warmUp() {
         guard !isWarm else { return }
         isWarm = true
