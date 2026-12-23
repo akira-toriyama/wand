@@ -21,6 +21,7 @@ final class HUDContentView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         guard let o = owner else { return }
+        let now = CACurrentMediaTime()
 
         for c in o.cardLayouts {
             // Armed cue + line-pets run only on the firing card
@@ -30,21 +31,17 @@ final class HUDContentView: NSView {
             let live = c.kind == .fires && !o.holdingFinal
             let armed: ArmedEffect = live ? o.effectArmed : .off
             let pets: [LinePet] = live ? o.cardLinePets : []
-            drawCard(c, in: o, alpha: 1, dx: 0, dy: 0, scale: 1,
+            drawCard(c, in: o, pose: armed.pose(at: now), at: now,
                      armed: armed, linePets: pets)
         }
 
         // Exiting cards drawn on top so their final fade frame can't be
         // covered by a live card the next layout pass happens to put in
         // the same spot.
-        let now = CACurrentMediaTime()
         for ex in o.exitingCards {
-            let p = CGFloat(min(1.0, max(0.0,
-                (now - ex.startedAt) / ex.effect.duration)))
-            let s = exitTransform(for: ex.effect, progress: p,
-                                   intensity: o.effectIntensity)
-            drawCard(ex.layout, in: o,
-                     alpha: s.alpha, dx: s.dx, dy: s.dy, scale: s.scale,
+            let pose = ex.effect.pose(after: now - ex.startedAt,
+                                      intensity: o.effectIntensity)
+            drawCard(ex.layout, in: o, pose: pose, at: now,
                      armed: .off, linePets: [])
         }
 
@@ -90,47 +87,27 @@ final class HUDContentView: NSView {
         }
     }
 
-    /// Draw one card (fill + border + text). `alpha` multiplies into
-    /// the CGContext so the entire card fades uniformly; `dx`/`dy`/
-    /// `scale` place the rect through the exit animation. `armed`
-    /// layers a live "would-fire-on-release" cue on top; `linePets`
+    /// Draw one card (fill + border + text) in `pose`, whose `alpha`
+    /// multiplies into the CGContext so the entire card fades uniformly.
+    /// `armed` layers a live "would-fire-on-release" cue on top; `linePets`
     /// walk the rect's outline, independent of `armed` so the two
     /// stack. Only the firing card mid-stroke passes a non-`.off`
     /// armed or a non-empty `linePets`.
     private func drawCard(_ c: TrailView.CardLayout,
                           in o: TrailView,
-                          alpha: CGFloat,
-                          dx: CGFloat, dy: CGFloat, scale: CGFloat,
+                          pose: CardPose, at now: TimeInterval,
                           armed: ArmedEffect, linePets: [LinePet]) {
         let cornerR: CGFloat = 10
 
-        // Armed-cue transform contribution. `pulse` breathes the
-        // whole card, `shake` jitters it; the rest decorate around
-        // the rect without moving it, so they leave dx/scale alone.
-        let nowArmed = CACurrentMediaTime()
-        var armedDx = dx, armedScale = scale
-        switch armed {
-        case .pulse:
-            // sin period ~0.6s, amplitude 6% scale (1.0 → 1.06)
-            let phase = sin(nowArmed * (2 * .pi / 0.6))
-            armedScale *= 1.0 + 0.03 + 0.03 * CGFloat(phase)
-        case .shake:
-            // ~24 Hz tremor, ±1.2 px peak — high freq, low amplitude
-            // so it reads as "armed" rather than "exiting".
-            armedDx += 1.2 * CGFloat(sin(nowArmed * 2 * .pi * 24))
-        case .off, .glow, .sparkle, .marching:
-            break
-        }
-
         NSGraphicsContext.saveGraphicsState()
-        if alpha < 1 {
-            NSGraphicsContext.current?.cgContext.setAlpha(alpha)
+        if pose.alpha < 1 {
+            NSGraphicsContext.current?.cgContext.setAlpha(pose.alpha)
         }
-        if armedDx != 0 || dy != 0 || armedScale != 1 {
+        if pose.dx != 0 || pose.dy != 0 || pose.scale != 1 {
             let cx = c.rect.midX, cy = c.rect.midY
             let tx = NSAffineTransform()
-            tx.translateX(by: cx + armedDx, yBy: cy + dy)
-            tx.scaleX(by: armedScale, yBy: armedScale)
+            tx.translateX(by: cx + pose.dx, yBy: cy + pose.dy)
+            tx.scaleX(by: pose.scale, yBy: pose.scale)
             tx.translateX(by: -cx, yBy: -cy)
             tx.concat()
         }
@@ -140,7 +117,6 @@ final class HUDContentView: NSView {
         // strobe period + stroke seed feed cards too, so trail and
         // borders cycle in lockstep (and splatoon picks the same
         // team colour each stroke).
-        let now = CACurrentMediaTime()
         // Fill priority: firing card's accent > body-color knob >
         // transparent (historical). The firing accent stays loud so
         // the "fires on release" signal isn't lost when body-color
@@ -159,14 +135,15 @@ final class HUDContentView: NSView {
         border.setStroke()
         bg.lineWidth = 1
         bg.stroke()
-        c.text.draw(with: c.rect.insetBy(dx: o.cardPadX, dy: o.cardPadY),
+        c.text.draw(with: c.rect.insetBy(dx: AssistCards.padding.width,
+                                          dy: AssistCards.padding.height),
                     options: TrailView.textOpts)
         // Decorations that paint *around* the card rather than
         // transforming it. Drawn after text so they overlay any glyph
         // bleed at the edge. The `border` colour above feeds these so
         // they always read as the card's own accent.
         drawArmedDecoration(armed, on: c.rect, cornerR: cornerR,
-                            accent: border, now: nowArmed, in: o)
+                            accent: border, now: now)
         // Line-pets walk the card's outline, independent of `armed`.
         // Theme-agnostic: each pet's silhouette is its own colour
         // signature (yellow `chomp` / red `ghost`), so the array
@@ -184,82 +161,38 @@ final class HUDContentView: NSView {
             // pt/s than the tome rim; chaseGap omitted = sill's 24*scale
             // default (== wand's prior `24 * petScale`).
             drawLinePets(linePets, on: c.rect.insetBy(dx: -1, dy: -1),
-                         now: nowArmed, scale: petScale, speed: 110)
+                         now: now, scale: petScale, speed: 110)
         }
         NSGraphicsContext.restoreGraphicsState()
     }
 
     /// Continuous "armed" decoration drawn around the firing card
-    /// while a stroke is in progress. Distinct from the in-card
-    /// transform (`pulse` / `shake`) which is baked into `drawCard`'s
-    /// affine — these kinds add separate paint passes around the
-    /// existing card.
+    /// while a stroke is in progress. `pulse` and `shake` have none:
+    /// they are the card's pose.
     private func drawArmedDecoration(_ armed: ArmedEffect,
                                       on rect: CGRect,
                                       cornerR: CGFloat,
                                       accent: NSColor,
-                                      now: CFTimeInterval,
-                                      in o: TrailView) {
+                                      now: TimeInterval) {
         switch armed {
         case .off, .pulse, .shake:
             return
         case .glow:
             // Outer halo: a wider, softer stroke sitting outside the
             // rect, alpha pulsing on a ~0.7s cycle.
-            let phase = 0.5 + 0.5 * sin(now * (2 * .pi / 0.7))
-            let alpha = 0.25 + 0.45 * CGFloat(phase)
             let halo = NSBezierPath(roundedRect: rect.insetBy(dx: -4, dy: -4),
                                     xRadius: cornerR + 4,
                                     yRadius: cornerR + 4)
             halo.lineWidth = 6
-            accent.withAlphaComponent(alpha).setStroke()
+            accent.withAlphaComponent(ArmedEffect.glowAlpha(at: now)).setStroke()
             halo.stroke()
         case .sparkle:
-            // Twinkles spaced around the card's perimeter. Positions
-            // are deterministic per-slot (no RNG — would strobe across
-            // frames anyway); brightness modulates with `now` so each
-            // star blinks on its own phase offset.
-            let starCount = 14
-            let perim = 2 * (rect.width + rect.height)
-            for i in 0..<starCount {
-                // Anchor each slot at a fixed fraction of the perimeter
-                // plus a per-slot jitter that drifts slowly so the
-                // field doesn't feel locked to the rect's grid.
-                let frac = (CGFloat(i) + 0.5) / CGFloat(starCount)
-                let drift = 0.04 * CGFloat(sin(now * 0.6
-                                                + Double(i) * 1.3))
-                let walk = ((frac + drift)
-                            .truncatingRemainder(dividingBy: 1.0)
-                            + 1.0).truncatingRemainder(dividingBy: 1.0)
-                    * perim
-                // Outward offset so the star sits just outside the
-                // rect; jitter on each slot keeps the ring uneven.
-                let outset: CGFloat = 5
-                    + 4 * abs(CGFloat(sin(Double(i) * 2.1)))
-                var px: CGFloat = 0, py: CGFloat = 0
-                let w = rect.width, h = rect.height
-                if walk < w {
-                    px = rect.minX + walk
-                    py = rect.maxY + outset
-                } else if walk < w + h {
-                    px = rect.maxX + outset
-                    py = rect.maxY - (walk - w)
-                } else if walk < 2 * w + h {
-                    px = rect.maxX - (walk - w - h)
-                    py = rect.minY - outset
-                } else {
-                    px = rect.minX - outset
-                    py = rect.minY + (walk - 2 * w - h)
-                }
-                let phase = sin(now * (2 * .pi / 0.9)
-                                + Double(i) * 0.73)
-                let a = max(0, CGFloat(phase))
-                if a < 0.05 { continue }
+            for star in ArmedEffect.stars(around: rect, at: now) {
                 let r: CGFloat = 1.6
                 let dot = NSBezierPath(ovalIn:
-                    CGRect(x: px - r, y: py - r,
+                    CGRect(x: star.center.x - r, y: star.center.y - r,
                            width: 2 * r, height: 2 * r))
-                accent.withAlphaComponent(0.4 + 0.6 * a).setFill()
+                accent.withAlphaComponent(star.alpha).setFill()
                 dot.fill()
             }
         case .marching:
@@ -268,55 +201,12 @@ final class HUDContentView: NSView {
             // border so the underlying colour bleeds through the gaps.
             let path = NSBezierPath(roundedRect: rect,
                                     xRadius: cornerR, yRadius: cornerR)
-            let pattern: [CGFloat] = [6, 4]
-            let phase = (now.truncatingRemainder(dividingBy: 1.0))
-                * Double(pattern.reduce(0, +))
-            path.setLineDash(pattern,
-                             count: pattern.count,
-                             phase: CGFloat(phase))
+            path.setLineDash(ArmedEffect.marchingDash,
+                             count: ArmedEffect.marchingDash.count,
+                             phase: ArmedEffect.marchingPhase(at: now))
             path.lineWidth = 2
             accent.withAlphaComponent(0.95).setStroke()
             path.stroke()
-        }
-        _ = o   // currently no kind needs the owner ref; held for future
-    }
-
-    /// Per-effect transform + alpha for an exiting card at `progress`
-    /// (0..1 across the effect's duration). Cards rest with dx/dy=0,
-    /// scale=1, alpha=1; the function eases them away on the chosen
-    /// axis. Particle effects (`fireworks`, `confetti`) fade the card
-    /// fast so the CAEmitterLayer carries the show.
-    private func exitTransform(for effect: Effect,
-                                progress p: CGFloat,
-                                intensity k: CGFloat)
-        -> (dx: CGFloat, dy: CGFloat, scale: CGFloat, alpha: CGFloat) {
-        switch effect {
-        case .off, .random:
-            // .random is resolved at queue time; reaching it here
-            // would mean a card slipped through unresolved — render
-            // as an identity transform rather than crash.
-            return (0, 0, 1, 1)
-        case .drop:
-            // Accelerating fall: y goes UP in Cocoa, so subtract.
-            return (0, -240 * k * p * p, 1, 1 - p)
-        case .rise:
-            return (0, 120 * k * p, 1, 1 - p)
-        case .slideLeft:
-            return (-260 * k * p, 0, 1, 1 - p)
-        case .slideRight:
-            return (260 * k * p, 0, 1, 1 - p)
-        case .explode:
-            return (0, 0, 1 + 0.6 * k * p, 1 - p)
-        case .vibrate:
-            // Damped sine: 4 cycles, amplitude decays linearly.
-            let dx = 10 * k * sin(p * .pi * 8) * (1 - p)
-            return (dx, 0, 1, 1 - p)
-        case .fade:
-            return (0, 0, 1, 1 - p)
-        case .fireworks, .confetti:
-            // Fade card faster than the particles' duration so the
-            // emitter visibly takes over.
-            return (0, 0, 1, max(0, 1 - 2 * p))
         }
     }
 }

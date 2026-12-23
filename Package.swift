@@ -148,6 +148,8 @@ let package = Package(
                 // Glob: the `*` / `?` match behind `apps`, `[exclude].apps`
                 // and `filter-title`.
                 .product(name: "Glob", package: "sill"),
+                // Motion: the easing curve of the cast's badge and banner.
+                .product(name: "Motion", package: "sill"),
             ]),
         .target(
             name: "WandAdapterMacOS",
@@ -201,7 +203,11 @@ let package = Package(
             // LIVE `canonicalThemeNames` rather than a copied list — see the
             // comment there. WandCore imports Palette but does not re-export
             // it, so the test target needs its own link.
-            dependencies: ["WandCore", .product(name: "Palette", package: "sill")]),
+            // Effects: the cast's marks are resampled with sill's walker, as
+            // the overlay does it (Effects links AppKit, so WandCore cannot).
+            dependencies: ["WandCore", .product(name: "Palette", package: "sill"),
+                           .product(name: "Effects", package: "sill"),
+                           .product(name: "Gesture", package: "sill")]),
         // Drives the synthetic MouseSource end-to-end through sill's
         // recognition and Core's matching — the real consumer of
         // WandAdapterTest that the docs describe.

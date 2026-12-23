@@ -113,13 +113,18 @@ commit の前に、`swift build` と `swift test` の両方を手元で通す。
 - **cast の trail の overlay は `WandAdapterMacOS` に置き**、別の View module にはしない。1 つの `TrailView` を囲む
   4 つのファイルからなる:
   [CastOverlay.swift](Sources/WandAdapterMacOS/CastOverlay.swift)（`CastOverlay` の facade と、`TrailView` の状態、
-  stroke の追跡、描画の振り分け、HUD の layout）、
+  描画の振り分け、HUD の組み立て）、
   [TrailView+StyleRenderers.swift](Sources/WandAdapterMacOS/TrailView+StyleRenderers.swift)
-  （`[cast.overlay.trail].style` の preset と、それらが共有する幾何計算）、
+  （`[cast.overlay.trail].style` の preset の描画）、
   [TrailView+Particles.swift](Sources/WandAdapterMacOS/TrailView+Particles.swift)（退場のアニメーション、emitter、再描画の
   tick）、[HUDContentView.swift](Sources/WandAdapterMacOS/HUDContentView.swift)（`TrailView` の layout から card / badge /
   armed の装飾を描く。状態は持たない）。stored property は `CastOverlay.swift` に置く。新しい renderer や effect は、
   対応する extension のファイルに入れ、style ごとに 5 つ目のファイルを作ることは決してしない。
+  **位置と時間の計算は、描画のファイルに書かず `WandCore` に置き**、値を `WandCoreTests` で固める:
+  [CastTrail.swift](Sources/WandCore/CastTrail.swift)（stroke の path、style ごとの印の位置）と
+  [CastHUD.swift](Sources/WandCore/CastHUD.swift)（card / badge / banner の位置、card の文字の列、動き）。
+  線に沿って印を並べる計算と角の丸めは sill の `Effects`（`resampleAlongPolyline`、`roundedCornerPath`）にある。
+  `Effects` は AppKit を link するので Core からは呼ばず、adapter が呼んで結果を Core に渡す。
   これはプロジェクトで唯一の、画面に出る UI である。event tap の sample の流れを受けて描くだけの、純粋な AppKit/CG の
   描画なので、facet 風の View 層を設ける理由にはならず、macOS の adapter に属する。Core には UI を入れない。trail の点は、
   ただの `CGPoint` として継ぎ目を渡る。2 つ目の UI の面が現れない限り、**独立した module に昇格させない**。

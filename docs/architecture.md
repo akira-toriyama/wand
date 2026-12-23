@@ -27,6 +27,7 @@ by a fixture (`WandAdapterTest`) in unit tests.
               │                 │   - Matcher (rule globs + excludes)
               │                 │   - WandConfig (TOML via swift-toml-edit)
               │                 │   - MouseSource protocol (the seam)
+              │                 │   - geometry of the cast overlay
               │                 │  no AppKit / AX / CGEvent
               └────────┬────────┘
                        │

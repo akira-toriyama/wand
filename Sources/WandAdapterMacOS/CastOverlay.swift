@@ -5,9 +5,12 @@
 // plain `CGPoint`). Threading: `addPoint` / `clear` fire on the
 // event-tap main-thread callback, which is where AppKit wants them.
 //
-// This file owns the `CastOverlay` facade and `TrailView`'s
-// stored state, stroke tracking, draw dispatch, and HUD layout. The
-// rest of `TrailView` is split by responsibility into sibling files:
+// This file owns the `CastOverlay` facade and `TrailView`'s stored
+// state, draw dispatch, and HUD. What can be computed without AppKit
+// (the path of the stroke, the places of the marks, the cards, the badge
+// and the banner, the animations over time) is in WandCore's `CastTrail`
+// and `CastHUD`. The rest of `TrailView` is split by responsibility into
+// sibling files:
 // `TrailView+StyleRenderers.swift` (trail style presets),
 // `TrailView+Particles.swift` (exit animations / emitters / tick),
 // `HUDContentView.swift` (the view that paints the computed layouts).
@@ -16,40 +19,10 @@
 
 import AppKit
 import CoreGraphics
-import Effects   // drawLinePets (shared line-pet drawing; re-exports Palette)
-import Gesture
 import Palette
 import PaletteKit   // NSColor.parseToken
 import ScreenCoords
 import WandCore
-
-/// What the overlay shows next to the cursor: the shape drawn so far
-/// (as arrows) plus the rules still reachable from it. Each row's
-/// `suffix` is only the *remaining* arrows (the drawn prefix is
-/// stripped — you already see it), and `fires` marks the rule the
-/// current shape triggers right now (its suffix is empty).
-public struct CastHint: Sendable {
-    public struct Row: Sendable {
-        public let suffix: String
-        public let name: String
-        /// Optional icon spec from `[[cast.cursor.rule]].icon`. Same syntax
-        /// as `[[tome.cursor.item]].icon` (SF:<name> / emoji / file path /
-        /// `app:<bundle-id>`). Empty = the card collapses its icon
-        /// column for this row.
-        public let icon: String
-        public let fires: Bool
-        public init(suffix: String, name: String,
-                    icon: String = "", fires: Bool) {
-            self.suffix = suffix; self.name = name
-            self.icon = icon; self.fires = fires
-        }
-    }
-    public let shape: String
-    public let rows: [Row]
-    public init(shape: String, rows: [Row]) {
-        self.shape = shape; self.rows = rows
-    }
-}
 
 @MainActor
 public final class CastOverlay {
@@ -312,43 +285,9 @@ final class TrailView: NSView {
     /// polyline elbows match where rules actually break a segment.
     var minStrokePx: CGFloat = 16
 
-    /// Polyline state. `origin` = button-down point (badge anchor);
-    /// `cursor` = latest sample (line head + HUD anchor); `corners` =
-    /// every committed turn point in between. The trail is a hybrid:
-    /// `origin → corners` draws as Figma-style orthogonal straight
-    /// segments (the *confirmed* part — only finalised once the user
-    /// turns), and `corners.last → freehandPoints → cursor` draws as
-    /// the raw freehand tail of the current (un-confirmed) segment.
-    /// Every bend (direction change) snaps the freehand tail into
-    /// a new straight segment and restarts a fresh freehand.
-    var origin: CGPoint?
-    var cursor: CGPoint?
-    var corners: [CGPoint] = []
-    /// Raw mouse samples for the *current* (un-confirmed) segment —
-    /// `freehandPoints[0]` is the segment start (= `corners.last ??
-    /// origin`), the rest are subsequent samples, and the last is
-    /// `cursor`. Reset on every corner commit so the new segment
-    /// starts at the snapped corner.
-    var freehandPoints: [CGPoint] = []
-    /// Every raw mouse sample of the in-progress stroke, never
-    /// trimmed at corner commits. Drives the `straightenOnTurn=false`
-    /// render path so the trail shows the literal hand path. Reset
-    /// in `clearStroke` alongside the other stroke state.
-    var rawTrail: [CGPoint] = []
-    /// Index in `freehandPoints` of the most recent anchor update —
-    /// samples *after* this index are the transition between the old
-    /// anchor and the current sample, and get carried over into the
-    /// next segment's freehand at corner-commit time (so the visual
-    /// doesn't snap-jump from the snapped corner to the raw cursor).
-    private var anchorIndex: Int = 0
-    /// Live recognition state — mirrors `Recognition.recognize`:
-    /// `anchor` is the point from which the next segment is being
-    /// measured; `lastDir` is the most recently committed direction.
-    /// When the next sample exceeds `minStrokePx` from `anchor` AND
-    /// the dominant axis differs from `lastDir`, the current `anchor`
-    /// is promoted to a corner.
-    private var anchor: CGPoint?
-    private var lastDir: Direction?
+    /// The path of the stroke, in this view's coordinates. Its `origin` is
+    /// the badge's place, its `cursor` the cards' and the banner's.
+    var trail = CastTrail()
     var valid = true            // current match state of the trail
     /// When the shape last fell off every rule: the start time of the
     /// no-match banner. `nil` once it matches again or the stroke ends.
@@ -366,16 +305,6 @@ final class TrailView: NSView {
     /// Drives the scale-in animation. Reset to nil on stroke end.
     private var badgeAppearedAt: TimeInterval?
 
-    /// Card identity for diffing across layout passes. `direction(c)`
-    /// keys directional cards by their first arrow; `fires` keys the
-    /// firing card. When a kind present in the previous layout is
-    /// absent from the new one, that card "became unmatched" mid-
-    /// gesture and triggers `effectCancel`.
-    enum CardKind: Hashable {
-        case direction(Character)
-        case fires
-    }
-
     /// Swap `.random` for a concrete pick at queue time — per-card,
     /// so successive unmatch cards in one stroke each get their own
     /// dice roll. Other kinds pass through unchanged.
@@ -388,7 +317,9 @@ final class TrailView: NSView {
     /// Single source of truth shared by the blur-mask updater (only
     /// these regions get vibrant blur) and `HUDContentView` (which
     /// draws the tint / border / text / icon on top of the blur).
-    /// Rebuilt every `append` / `reset`.
+    /// Rebuilt every `append` / `reset`. A `kind` present in the previous
+    /// layout and absent from the new one "became unmatched" mid-gesture
+    /// and triggers `effectCancel`.
     struct CardLayout {
         let kind: CardKind
         let rect: CGRect
@@ -425,11 +356,14 @@ final class TrailView: NSView {
     /// Hold-and-fade for the trail when a rule fires. Set in `reset()`
     /// when the fires card was on screen at mouse-up. While true the
     /// trail keeps drawing (snapped to clean orthogonal lines via
-    /// `commitFinalSegment`) instead of vanishing instantly, so the
+    /// `CastTrail.finish`) instead of vanishing instantly, so the
     /// user sees the completed gesture as a tidy polyline for a beat
     /// before it fades out.
     var holdingFinal: Bool = false
     fileprivate var finalizeStartedAt: TimeInterval?
+    /// Ends the hold when its time is up. `clearStroke` cancels it: left
+    /// queued after the hold ended early, it would end the next one.
+    private var holdEnd: DispatchWorkItem?
     /// Seconds the post-fire snapped trail stays visible (hold +
     /// fade). Sourced from `[cast.overlay.trail].final-hold-ms`; `0`
     /// disables the hold and falls back to immediate clear.
@@ -510,58 +444,9 @@ final class TrailView: NSView {
         self.valid = valid
         self.hint = hint
         let cocoa = appKitPoint(fromCG: cg, primaryHeight: NSScreen.primaryHeight)
-        let p = CGPoint(x: cocoa.x - originOffset.x,
-                        y: cocoa.y - originOffset.y)
-        if origin == nil {
-            origin = p
-            anchor = p
-            freehandPoints.removeAll(keepingCapacity: true)
-            rawTrail.removeAll(keepingCapacity: true)
-            rawTrail.append(p)
-            anchorIndex = 0
-        }
-        cursor = p
-        // Live direction tracking — same algorithm as
-        // `Recognition.recognize` so the polyline elbows land
-        // exactly where the recogniser would split a segment.
-        var anchorUpdated = false
-        if let a = anchor {
-            let dx = p.x - a.x, dy = p.y - a.y
-            let absX = abs(dx), absY = abs(dy)
-            if max(absX, absY) >= minStrokePx {
-                let dir: Direction =
-                    absX >= absY ? (dx >= 0 ? .right : .left)
-                                 : (dy >= 0 ? .up    : .down)
-                if let last = lastDir, last != dir {
-                    // Project the corner onto the previous segment's
-                    // axis so the polyline is strictly orthogonal —
-                    // raw `anchor` carries hand-jitter perpendicular
-                    // to the intended direction.
-                    let segStart = corners.last ?? origin ?? a
-                    let corner = Self.snap(a, to: last, from: segStart)
-                    corners.append(corner)
-                    // Carry over samples that arrived *after* the last
-                    // anchor update — those were the user's actual
-                    // transition motion into the new direction, so the
-                    // new segment's freehand picks up smoothly from the
-                    // corner instead of jumping straight to `p`.
-                    let transitionStart = anchorIndex + 1
-                    let transition: ArraySlice<CGPoint> =
-                        transitionStart < freehandPoints.count
-                        ? freehandPoints[transitionStart...]
-                        : []
-                    freehandPoints = [corner] + transition
-                }
-                lastDir = dir
-                anchor = p
-                anchorUpdated = true
-            }
-        }
-        freehandPoints.append(p)
-        rawTrail.append(p)
-        if anchorUpdated {
-            anchorIndex = freehandPoints.count - 1
-        }
+        trail.append(CGPoint(x: cocoa.x - originOffset.x,
+                             y: cocoa.y - originOffset.y),
+                     minStrokePx: minStrokePx)
         layoutHUD()
         needsDisplay = true
         hudContent.needsDisplay = true
@@ -571,7 +456,7 @@ final class TrailView: NSView {
     }
 
     func reset() {
-        guard origin != nil || hint != nil || originIcon != nil
+        guard trail.origin != nil || hint != nil || originIcon != nil
         else { return }
         // If a `fires` card was on-screen the moment the user released,
         // a rule actually triggered — animate that card out with the
@@ -615,14 +500,13 @@ final class TrailView: NSView {
     /// renders as a clean orthogonal polyline, drop the HUD, and keep
     /// the trail up for `finalHoldDuration`.
     private func holdFinalTrail() {
-        commitFinalSegment()
+        trail.finish()
         holdingFinal = true
         finalizeStartedAt = CACurrentMediaTime()
-        DispatchQueue.main.asyncAfter(deadline: .now() + finalHoldDuration) {
-            [weak self] in
-            guard let self = self, self.holdingFinal else { return }
-            self.clearStroke()
-        }
+        let end = DispatchWorkItem { [weak self] in self?.clearStroke() }
+        holdEnd = end
+        DispatchQueue.main.asyncAfter(deadline: .now() + finalHoldDuration,
+                                      execute: end)
         clearHUD()
     }
 
@@ -632,32 +516,14 @@ final class TrailView: NSView {
         if holdingFinal { clearStroke() }
     }
 
-    /// Snap the in-progress freehand tail into a final straight segment
-    /// along `lastDir`. Mirrors the corner-on-turn snap, but applied at
-    /// stroke-end against `cursor` so the gesture's last leg also lands
-    /// as a clean orthogonal segment when a rule actually fires.
-    private func commitFinalSegment() {
-        guard let lastDir, let cursor else { return }
-        let segStart = corners.last ?? origin ?? cursor
-        let snappedEnd = Self.snap(cursor, to: lastDir, from: segStart)
-        corners.append(snappedEnd)
-        freehandPoints = [snappedEnd]
-        self.cursor = snappedEnd
-    }
-
     /// Return to the idle state: no trail, no HUD. Runs at stroke end,
     /// or after `finalHoldDuration` when a rule fired.
     private func clearStroke() {
+        holdEnd?.cancel()
+        holdEnd = nil
         holdingFinal = false
         finalizeStartedAt = nil
-        origin = nil
-        cursor = nil
-        corners.removeAll(keepingCapacity: true)
-        freehandPoints.removeAll(keepingCapacity: true)
-        rawTrail.removeAll(keepingCapacity: true)
-        anchorIndex = 0
-        anchor = nil
-        lastDir = nil
+        trail = CastTrail()
         noMatchSince = nil
         // Re-roll the stroke seed so the NEXT stroke's `splatoon`-
         // mode trail picks a different team colour. The seed is also
@@ -707,9 +573,7 @@ final class TrailView: NSView {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        guard let origin, let cursor,
-              origin != cursor || !corners.isEmpty
-        else { return }
+        guard let cursor = trail.cursor, trail.isVisible else { return }
         // For dynamic modes (`rainbow` / `neon`) `CACurrentMediaTime`
         // drives the cycle; for `splatoon` the per-stroke seed picks
         // one team's colour and holds it. Static modes are a no-op
@@ -723,16 +587,10 @@ final class TrailView: NSView {
             strokeSeed: strokeSeed,
             cyclePeriod: colorCyclePeriod)
 
-        // While holding the post-fire snapped polyline, fade the trail
-        // out over the last third of the hold so it doesn't pop off.
         var alpha: CGFloat = 1.0
         if holdingFinal, let t0 = finalizeStartedAt {
-            let elapsed = CACurrentMediaTime() - t0
-            let fadeStart = finalHoldDuration * 0.66
-            if elapsed > fadeStart {
-                let p = (elapsed - fadeStart) / (finalHoldDuration - fadeStart)
-                alpha = max(0.0, 1.0 - CGFloat(p))
-            }
+            alpha = TrailHold.alpha(after: CACurrentMediaTime() - t0,
+                                    of: finalHoldDuration)
         }
 
         NSGraphicsContext.saveGraphicsState()
@@ -740,29 +598,20 @@ final class TrailView: NSView {
             NSGraphicsContext.current?.cgContext.setAlpha(alpha)
         }
 
-        // Every style shares the hybrid corner + freehand
-        // polyline and only swaps the dash pattern. Colour always
-        // comes from the resolved `color` so the match-vs-no-match
-        // signal stays legible regardless of dash.
+        // Every style draws along the same `trail`. Colour comes from
+        // the resolved `color` so the match-vs-no-match signal stays
+        // legible regardless of style.
         switch trailStyle {
         case .normal, .dashed, .dotted:
-            drawSinglePath(origin: origin, cursor: cursor,
-                            color: color, outline: outlineColor)
-        case .pixel:
-            drawPixelPath(origin: origin, cursor: cursor,
-                           color: color, outline: outlineColor)
+            drawLine(color: color, outline: outlineColor)
+        case .pixel, .rainbowRoad:
+            drawCells(color: color, outline: outlineColor)
         case .ascii:
-            drawAsciiPath(origin: origin, cursor: cursor,
-                           color: color, outline: outlineColor)
-        case .rainbowRoad:
-            drawRainbowRoadPath(origin: origin, cursor: cursor,
-                                 color: color, outline: outlineColor)
+            drawGlyphs(color: color, outline: outlineColor)
         case .arrow:
-            drawArrowChainPath(origin: origin, cursor: cursor,
-                                color: color, outline: outlineColor)
+            drawChevrons(color: color, outline: outlineColor)
         case .paws:
-            drawPawsPath(origin: origin, cursor: cursor,
-                          color: color, outline: outlineColor)
+            drawPaws(color: color, outline: outlineColor)
         }
         drawNoMatchBannerIfNeeded(cursor: cursor)
         NSGraphicsContext.restoreGraphicsState()
@@ -781,28 +630,13 @@ final class TrailView: NSView {
     }
 
     /// Arcade "GAME OVER" banner anchored at the assist-card position
-    /// (upper-right diagonal off `cursor` by `gap`) so the message
+    /// (upper-right diagonal off `cursor`) so the message
     /// lands where the firing card would have appeared had a rule
     /// been reachable. Pop-then-blink is the classic arcade "respawn
     /// screen" cue.
     private func drawGameOverOverlay(cursor: CGPoint,
                                       startedAt: TimeInterval) {
-        let now = CACurrentMediaTime()
-        let elapsed = now - startedAt
-        let popDuration: Double = 0.14
-        let scale: CGFloat
-        if elapsed < popDuration {
-            let p = elapsed / popDuration
-            let eased = 1 - pow(1 - p, 3)  // ease-out cubic
-            scale = 0.7 + 0.3 * CGFloat(eased)
-        } else {
-            scale = 1.0
-        }
-        // 2 Hz blink after the pop settles.
-        let blinkAlpha: CGFloat = elapsed >= popDuration
-            ? (sin(elapsed * 2 * .pi * 2) > 0 ? 1.0 : 0.55)
-            : 1.0
-
+        let elapsed = CACurrentMediaTime() - startedAt
         let text = "GAME OVER" as NSString
         let font = NSFont.monospacedSystemFont(ofSize: 22, weight: .bold)
         let red = NSColor(srgbRed: 1.00, green: 0.10,
@@ -820,40 +654,24 @@ final class TrailView: NSView {
         ]
         let textSize = text.size(withAttributes: attrs)
 
-        let padX: CGFloat = 14
-        let padY: CGFloat = 8
-        let cardSize = CGSize(width: textSize.width + 2 * padX,
-                               height: textSize.height + 2 * padY)
-        // Anchor at the assist-card position — `cursor + (gap, gap)`,
-        // matching the natural upper-right diagonal where the firing
-        // card sits in `layoutHUD`. Card-edge coords clamped to the
-        // overlay bounds so the banner never spills off-screen.
-        let gap: CGFloat = 24
-        var cardRect = CGRect(x: cursor.x + gap,
-                               y: cursor.y + gap,
-                               width: cardSize.width,
-                               height: cardSize.height)
-        cardRect.origin.x = min(max(cardRect.origin.x, 8),
-                                 bounds.maxX - cardSize.width - 8)
-        cardRect.origin.y = min(max(cardRect.origin.y, 8),
-                                 bounds.maxY - cardSize.height - 8)
-        let cx = cardRect.midX
-        let cy = cardRect.midY
+        let cardRect = GameOverBanner.rect(around: textSize, at: cursor, in: bounds.size)
 
         NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current?.cgContext.setAlpha(blinkAlpha)
+        NSGraphicsContext.current?.cgContext.setAlpha(
+            GameOverBanner.alpha(after: elapsed))
+        let scale = GameOverBanner.scale(after: elapsed)
         let tx = NSAffineTransform()
-        tx.translateX(by: cx, yBy: cy)
+        tx.translateX(by: cardRect.midX, yBy: cardRect.midY)
         tx.scaleX(by: scale, yBy: scale)
         tx.concat()
 
         // Local rect centered on the transform's origin — separate
         // from `cardRect` above (in overlay-bounds coords) so the
         // post-transform draw is centred regardless of clamping.
-        let drawRect = CGRect(x: -cardSize.width / 2,
-                               y: -cardSize.height / 2,
-                               width: cardSize.width,
-                               height: cardSize.height)
+        let drawRect = CGRect(x: -cardRect.width / 2,
+                               y: -cardRect.height / 2,
+                               width: cardRect.width,
+                               height: cardRect.height)
         let card = NSBezierPath(roundedRect: drawRect,
                                  xRadius: 6, yRadius: 6)
         NSColor.black.withAlphaComponent(0.92).setFill()
@@ -867,8 +685,6 @@ final class TrailView: NSView {
         text.draw(at: textOrigin, withAttributes: attrs)
         NSGraphicsContext.restoreGraphicsState()
     }
-
-    private let badgeAnimDuration: TimeInterval = 0.15
 
     /// Compute every HUD region's rect (cards + optional badge),
     /// update the blur mask path to match, and store the layouts so
@@ -885,7 +701,7 @@ final class TrailView: NSView {
                                         strokeSeed: strokeSeed,
                                         cyclePeriod: colorCyclePeriod)
 
-        if let hint, let cursor = cursor {
+        if let hint, let cursor = trail.cursor {
             let themeText = cardTextMode.currentColor(
                 at: CACurrentMediaTime(),
                 strokeSeed: strokeSeed,
@@ -903,130 +719,56 @@ final class TrailView: NSView {
             let directionColors = CardColors(
                 text: readable(themeText, on: directionGround) ?? themeText,
                 icon: readable(.labelColor, on: directionGround) ?? .labelColor)
-            var byDir: [Character: [CastHint.Row]] = [:]
-            var fires: [CastHint.Row] = []
-            for row in hint.rows {
-                if let first = row.suffix.first {
-                    byDir[first, default: []].append(row)
-                } else {
-                    fires.append(row)
-                }
-            }
+            // Fires card fill: accent on its own over blur (alpha
+            // 0.5 lets the frost show through). Without blur the
+            // dark backdrop is missing too, so the tint goes more
+            // opaque to keep the card a distinct surface.
+            let firesFill = accent.withAlphaComponent(blurEnabled ? 0.5 : 0.78)
 
-            // Pre-compute every directional card's size so the gap
-            // can expand to prevent overlap. A vertical card (↑/↓)
-            // wider than `2 * baseGap` would overlap the horizontal
-            // cards' (←/→) column unless `horizGap` grows past it,
-            // and vice versa.
-            var dirTexts: [Character: NSAttributedString] = [:]
-            var dirSizes: [Character: CGSize] = [:]
-            for (arrow, rows) in byDir {
-                let s = cardText(rows, colors: directionColors)
-                dirTexts[arrow] = s
-                dirSizes[arrow] = cardSize(s)
-            }
-            let baseGap: CGFloat = 24
-            let margin: CGFloat = 8
-            let widestVertical: CGFloat = max(
-                dirSizes["↑"]?.width ?? 0,
-                dirSizes["↓"]?.width ?? 0)
-            let tallestHorizontal: CGFloat = max(
-                dirSizes["←"]?.height ?? 0,
-                dirSizes["→"]?.height ?? 0)
-            let horizGap = max(baseGap, widestVertical / 2 + margin)
-            let vertGap = max(baseGap, tallestHorizontal / 2 + margin)
-
-            for (arrow, size) in dirSizes {
-                guard let s = dirTexts[arrow] else { continue }
-                let o: CGPoint
-                switch arrow {
-                case "←": o = CGPoint(x: cursor.x - horizGap - size.width, y: cursor.y - size.height / 2)
-                case "→": o = CGPoint(x: cursor.x + horizGap,               y: cursor.y - size.height / 2)
-                case "↑": o = CGPoint(x: cursor.x - size.width / 2,         y: cursor.y + vertGap)
-                case "↓": o = CGPoint(x: cursor.x - size.width / 2,         y: cursor.y - vertGap - size.height)
-                default:  o = CGPoint(x: cursor.x + horizGap, y: cursor.y + vertGap)
+            var texts: [(kind: CardKind, text: NSAttributedString)] = []
+            for (kind, rows) in AssistCards.cards(of: hint) {
+                guard kind == .fires else {
+                    texts.append((kind, cardText(rows, colors: directionColors)))
+                    continue
                 }
-                cardLayouts.append(CardLayout(
-                    kind: .direction(arrow),
-                    rect: clampedCardRect(at: o, size: size),
-                    text: s, fill: directionFill))
-            }
-            if !fires.isEmpty {
-                // The firing card optionally leads with the
-                // cursor-anchored app icon. Falls back to the plain
-                // layout when the icon can't be resolved (Desktop,
-                // menu bar — `originIcon` is nil) so the row stays
-                // flush against the rule icon / name.
-                let firingLeadingIcon: NSImage? =
-                    firesAppIcon ? originIcon : nil
-                // Fires card fill: accent on its own over blur (alpha
-                // 0.5 lets the frost show through). Without blur the
-                // dark backdrop is missing too, so the tint goes more
-                // opaque to keep the card a distinct surface.
-                let firesFill = accent.withAlphaComponent(
-                    blurEnabled ? 0.5 : 0.78)
                 // The rule icon changes only together with the text. A match
                 // color that cycles would flip both between black and white
                 // in the middle of a stroke, so it keeps the theme's.
                 let replaced = mode.cycles
                     ? nil : readable(themeText, on: firesFill)
-                let s = cardText(fires,
-                                 colors: CardColors(
-                                    text: replaced ?? themeText,
-                                    icon: replaced ?? .labelColor),
-                                 leadingAppIcon: firingLeadingIcon)
-                let size = cardSize(s)
-                // Collision avoidance: try each diagonal anchor in
-                // turn and pick the first one that doesn't intersect
-                // any directional card. Order — ↗ ↘ ↙ ↖ — keeps the
-                // natural diagonal first so the simple case is
-                // unchanged. Uses the expanded `horizGap`/`vertGap`
-                // (which already pushed directional cards outward to
-                // accommodate the widest neighbours), so the fires
-                // card automatically lands clear of them.
-                let anchors: [CGPoint] = [
-                    CGPoint(x: cursor.x + horizGap,
-                            y: cursor.y + vertGap),
-                    CGPoint(x: cursor.x + horizGap,
-                            y: cursor.y - vertGap - size.height),
-                    CGPoint(x: cursor.x - horizGap - size.width,
-                            y: cursor.y - vertGap - size.height),
-                    CGPoint(x: cursor.x - horizGap - size.width,
-                            y: cursor.y + vertGap),
-                ]
-                var firesRect = clampedCardRect(at: anchors[0], size: size)
-                for a in anchors {
-                    let r = clampedCardRect(at: a, size: size)
-                    if !cardLayouts.contains(where: { $0.rect.intersects(r) }) {
-                        firesRect = r
-                        break
-                    }
-                }
-                cardLayouts.append(CardLayout(
-                    kind: .fires,
-                    rect: firesRect, text: s,
-                    fill: firesFill))
+                // The firing card optionally leads with the
+                // cursor-anchored app icon. Falls back to the plain
+                // layout when the icon can't be resolved (Desktop,
+                // menu bar — `originIcon` is nil) so the row stays
+                // flush against the rule icon / name.
+                texts.append((kind, cardText(
+                    rows,
+                    colors: CardColors(text: replaced ?? themeText,
+                                       icon: replaced ?? .labelColor),
+                    leadingAppIcon: firesAppIcon ? originIcon : nil)))
+            }
+            let sizes = Dictionary(uniqueKeysWithValues: texts.map {
+                ($0.kind, AssistCards.size(around: textSize($0.text)))
+            })
+            let rects = AssistCards.rects(for: sizes, around: cursor, in: bounds.size)
+            cardLayouts = texts.map { kind, text in
+                CardLayout(kind: kind, rect: rects[kind]!, text: text,
+                           fill: kind == .fires ? firesFill : directionFill)
             }
         }
 
         if badgeEnabled,
-           hint != nil, let icon = originIcon, let origin = origin {
-            let s = badgeSize
-            var rect = CGRect(x: origin.x - s / 2, y: origin.y - s / 2,
-                              width: s, height: s)
-            rect.origin.x = min(max(rect.origin.x, 8), bounds.maxX - s - 8)
-            rect.origin.y = min(max(rect.origin.y, 8), bounds.maxY - s - 8)
+           hint != nil, let icon = originIcon, let origin = trail.origin {
+            let rect = CastBadge.rect(at: origin, size: badgeSize, in: bounds.size)
 
-            // 0.85 → 1.0 ease-out cubic over 150 ms. Re-layout each
-            // frame until done so the mask scales with the visible
-            // badge — otherwise blur briefly extends past the border.
-            var scale: CGFloat = 1.0
+            // Re-layout each frame until the badge has its size, so
+            // the mask scales with the visible badge — otherwise blur
+            // briefly extends past the border.
+            var scale: CGFloat = 1
             if animEnabled, let t0 = badgeAppearedAt {
                 let elapsed = CACurrentMediaTime() - t0
-                if elapsed < badgeAnimDuration {
-                    let p = elapsed / badgeAnimDuration
-                    let eased = 1 - pow(1 - p, 3)
-                    scale = 0.85 + 0.15 * CGFloat(eased)
+                scale = CastBadge.scale(after: elapsed)
+                if elapsed < CastBadge.popDuration {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1.0 / 60) {
                         [weak self] in
                         self?.layoutHUD()
@@ -1103,38 +845,16 @@ final class TrailView: NSView {
         return replacement.map { NSColor(hex: $0.rgb, $0.alpha) }
     }
 
-    private func clampedCardRect(at origin: CGPoint, size: CGSize) -> CGRect {
-        var rect = CGRect(origin: origin, size: size)
-        rect.origin.x = min(max(rect.origin.x, 6), bounds.maxX - size.width - 6)
-        rect.origin.y = min(max(rect.origin.y, 6), bounds.maxY - size.height - 6)
-        return rect
-    }
-
     fileprivate static func mono(_ sz: CGFloat, _ w: NSFont.Weight) -> NSFont {
         .monospacedSystemFont(ofSize: sz, weight: w)
     }
     static let textOpts: NSString.DrawingOptions = [.usesLineFragmentOrigin]
-    let cardPadX: CGFloat = 12, cardPadY: CGFloat = 9
 
-    /// One card's text. Each row is laid out independently so a row
-    /// without an `icon` packs tight against its arrow rather than
-    /// reserving the icon column space for an icon that never
-    /// arrives. Columns per row:
-    ///   - Iconless row, arrow present:     `arrow → name`
-    ///   - Iconed row, arrow present:       `arrow → icon → name`
-    ///   - Iconless firing row (no arrow):  `name`
-    ///   - Iconed firing row (no arrow):    `icon → name`
-    /// Arrow column width is shared across rows (so all arrows align
-    /// past the widest one in this card); name x positions can differ
-    /// per row when iconed and iconless rows are mixed, the
-    /// deliberate trade-off for tight per-row packing.
+    /// One card's text. `CardRow` says which columns each row has.
     ///
     /// `leadingAppIcon` (firing card only) prepends an app-icon
-    /// column at x=0, shifting every subsequent column right by one
-    /// icon's worth. Passing `nil` is the historical layout — the
-    /// firing card just leads with its rule icon (or name, if
-    /// iconless). Candidate cards always pass `nil`; only the firing
-    /// card surfaces the cursor-anchored target's identity.
+    /// column: only the firing card surfaces the cursor-anchored
+    /// target's identity.
     private func cardText(_ rows: [CastHint.Row], colors: CardColors,
                                leadingAppIcon: NSImage? = nil) -> NSAttributedString {
         // Suffix renders in two styles. The FIRST arrow (`nextArrow*`)
@@ -1151,16 +871,10 @@ final class TrailView: NSView {
         // rest on `arrowFont`. Without this the tab stop reserves the
         // old (smaller) width and the boosted glyph either overflows
         // its column or visually clashes with the rule icon.
-        var arrowMax: CGFloat = 0
-        for r in rows where !r.suffix.isEmpty {
-            let firstChar = String(r.suffix.prefix(1))
-            let restChars = String(r.suffix.dropFirst())
-            let w1 = (firstChar as NSString)
-                .size(withAttributes: [.font: nextArrowFont]).width
-            let w2 = (restChars as NSString)
-                .size(withAttributes: [.font: arrowFont]).width
-            arrowMax = max(arrowMax, w1 + w2)
-        }
+        let arrowsWidth = rows.map { r in
+            (r.nextArrow as NSString).size(withAttributes: [.font: nextArrowFont]).width
+                + (r.laterArrows as NSString).size(withAttributes: [.font: arrowFont]).width
+        }.max() ?? 0
 
         // Icon size matches the tome panel's `IconResolver.pt`
         // scaling so the same SF Symbol reads at the same legibility
@@ -1188,131 +902,53 @@ final class TrailView: NSView {
                                          pointSize: iconBoxSize,
                                          tintColor: colors.icon)
         }
-        // Shift the whole column structure right by an icon's width
-        // when a leading app icon is present. With `nil` the offset
-        // is zero — every other code path below collapses cleanly to
-        // the original layout.
-        let hasLeading = leadingAppIcon != nil
-        let appIconColEnd: CGFloat = hasLeading ? iconBoxSize + 6 : 0
-        let arrowColEnd: CGFloat = appIconColEnd
-            + (arrowMax > 0 ? arrowMax + 10 : 0)
-        let iconColEnd: CGFloat = arrowColEnd + iconBoxSize + 6
+        func iconText(_ image: NSImage?) -> NSAttributedString {
+            let att = NSTextAttachment()
+            att.image = image
+            att.bounds = CGRect(x: 0, y: iconYOffset,
+                                width: iconBoxSize, height: iconBoxSize)
+            return NSAttributedString(attachment: att)
+        }
+        let nextArrowColor = matchMode.currentColor(
+            at: CACurrentMediaTime(), strokeSeed: strokeSeed,
+            cyclePeriod: colorCyclePeriod)
 
         let s = NSMutableAttributedString()
         for (i, r) in rows.enumerated() {
             if i > 0 { s.append(NSAttributedString(string: "\n")) }
             let lineStart = s.length
-            let hasIcon = iconImages[i] != nil
-
-            // Leading app icon — sits at x=0, before everything
-            // else. Drawn per row so it aligns under the same
-            // column when the firing card carries multiple rules;
-            // in practice the firing card almost always has a
-            // single row, so the duplication is cheap.
-            if let appIcon = leadingAppIcon {
-                let att = NSTextAttachment()
-                att.image = appIcon
-                att.bounds = CGRect(x: 0, y: iconYOffset,
-                                     width: iconBoxSize,
-                                     height: iconBoxSize)
-                s.append(NSAttributedString(attachment: att))
-            }
-
-            if !r.suffix.isEmpty {
-                // Arrow shares the icon's tint — same visual weight as
-                // the SF Symbol next to it, instead of inheriting the
-                // theme's text colour. Keeps the
-                // glyphs reading as a single "this is a direction +
-                // its icon" cue rather than two competing accents.
-                // The FIRST arrow is the special case: it's the next
-                // direction the user has to draw, so we boost it to
-                // `nextArrowFont` + trail-match colour to lift it out
-                // of the line.
-                if hasLeading {
-                    s.append(NSAttributedString(string: "\t"))
+            let row = CardRow(r, hasIcon: iconImages[i] != nil,
+                              hasAppIcon: leadingAppIcon != nil,
+                              arrowsWidth: arrowsWidth, iconSize: iconBoxSize)
+            for part in row.parts {
+                let text = switch part {
+                case .tab: NSAttributedString(string: "\t")
+                case .appIcon: iconText(leadingAppIcon)
+                case .icon: iconText(iconImages[i])
+                case .nextArrow: NSAttributedString(string: r.nextArrow, attributes: [
+                    .font: nextArrowFont, .foregroundColor: nextArrowColor])
+                case .laterArrows: NSAttributedString(string: r.laterArrows, attributes: [
+                    .font: arrowFont, .foregroundColor: colors.icon])
+                case .name: NSAttributedString(string: r.name, attributes: [
+                    .font: nameFont, .foregroundColor: colors.text])
                 }
-                let nextArrowColor = matchMode.currentColor(
-                    at: CACurrentMediaTime(),
-                    strokeSeed: strokeSeed,
-                    cyclePeriod: colorCyclePeriod)
-                let firstChar = String(r.suffix.prefix(1))
-                let restChars = String(r.suffix.dropFirst())
-                s.append(NSAttributedString(string: firstChar, attributes: [
-                    .font: nextArrowFont,
-                    .foregroundColor: nextArrowColor]))
-                if !restChars.isEmpty {
-                    s.append(NSAttributedString(string: restChars, attributes: [
-                        .font: arrowFont, .foregroundColor: colors.icon]))
-                }
+                s.append(text)
             }
-            if hasIcon {
-                // Tab into the icon column only when something
-                // precedes it (arrow or leading app icon); a
-                // firing-card row with neither places its icon at
-                // x=0 directly.
-                if arrowMax > 0 || hasLeading {
-                    s.append(NSAttributedString(string: "\t"))
-                }
-                let att = NSTextAttachment()
-                att.image = iconImages[i]!
-                att.bounds = CGRect(x: 0, y: iconYOffset,
-                                     width: iconBoxSize,
-                                     height: iconBoxSize)
-                s.append(NSAttributedString(attachment: att))
-            }
-            // Tab into the name column — skipped only when nothing
-            // precedes the name (iconless firing row with no leading
-            // app icon).
-            let needsNameTab = arrowMax > 0 || hasIcon || hasLeading
-            if needsNameTab {
-                s.append(NSAttributedString(string: "\t"))
-            }
-            s.append(NSAttributedString(string: r.name, attributes: [
-                .font: nameFont, .foregroundColor: colors.text]))
-
-            // Per-row paragraph style — iconless rows skip the icon
-            // column entirely so the name sits flush against the
-            // arrow.
             let para = NSMutableParagraphStyle()
             para.lineSpacing = 4
-            var stops: [NSTextTab] = []
-            if hasLeading {
-                stops.append(NSTextTab(textAlignment: .left,
-                                        location: appIconColEnd))
+            para.tabStops = row.tabStops.map {
+                NSTextTab(textAlignment: .left, location: $0)
             }
-            if arrowMax > 0 {
-                stops.append(NSTextTab(textAlignment: .left,
-                                        location: arrowColEnd))
-            }
-            if hasIcon {
-                // Without an arrow column the icon stop lives at the
-                // first available slot — right after the leading app
-                // icon when one is present, or at x=`iconBoxSize+6`
-                // for the historical firing-card-with-icon case.
-                let nameStop: CGFloat
-                if arrowMax > 0 {
-                    nameStop = iconColEnd
-                } else if hasLeading {
-                    nameStop = appIconColEnd + iconBoxSize + 6
-                } else {
-                    nameStop = iconBoxSize + 6
-                }
-                stops.append(NSTextTab(textAlignment: .left,
-                                        location: nameStop))
-            }
-            para.tabStops = stops
-            let lineRange = NSRange(location: lineStart,
-                                    length: s.length - lineStart)
-            s.addAttribute(.paragraphStyle, value: para, range: lineRange)
+            s.addAttribute(.paragraphStyle, value: para,
+                           range: NSRange(location: lineStart,
+                                          length: s.length - lineStart))
         }
         return s
     }
 
-    fileprivate func cardSize(_ s: NSAttributedString) -> CGSize {
-        let t = s.boundingRect(with: CGSize(width: 600, height: 800),
-                               options: Self.textOpts).size
-        return CGSize(width: ceil(t.width) + cardPadX * 2,
-                      height: ceil(t.height) + cardPadY * 2)
+    private func textSize(_ s: NSAttributedString) -> CGSize {
+        s.boundingRect(with: CGSize(width: 600, height: 800),
+                       options: Self.textOpts).size
     }
 }
 
