@@ -19,6 +19,7 @@ struct TomeRowID: Hashable, Sendable {
     var twin = 0
 
     var isEntry: Bool { part == .entry }
+    var isSeparator: Bool { part == .separator || part == .headerRule }
 
     static func entries(of nodes: [PanelNode]) -> [TomeRowID] {
         var seen: [String: Int] = [:]

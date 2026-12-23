@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import ListCore
 import Palette
 import ThemeKit
@@ -161,12 +162,29 @@ final class TomePanelTests: XCTestCase {
         for name in ["system", "dracula", "splatoon"] {
             let look = TomeLook(theme: wandTomePalette(name), named: name)
             XCTAssertEqual(look.palette.muted, .secondaryLabelColor, name)
-            XCTAssertEqual(look.palette.border, .separatorColor, name)
             let level = TomeLevel([item("A", header: "Edit")], layout: .list, look: look)
             let header = level.listItems[0]
             XCTAssertEqual(header.accent, HexColor(TomeLook.fixed(.tertiaryLabelColor)), name)
             XCTAssertTrue(header.isEmphasized, name)
         }
+    }
+
+    /// The tome draws its separators where the list leaves room for them, and
+    /// has no line below a section title.
+    func testTheSeparatorsAreInTheRoomOfTheList() {
+        let level = TomeLevel([item("A"), item("B", header: "Edit"), item("C", separator: true)],
+                              layout: .list, look: TomeLook(),
+                              header: HeaderSpec(name: "App", icon: nil))
+        XCTAssertEqual(level.look.palette.border, NSColor.clear)
+        let host = NSHostingView(rootView: TomeLevelView(level: level))
+        host.frame.size = level.contentSize
+        host.layoutSubtreeIfNeeded()
+        let metrics = level.look.listStyle.metrics
+        let first = metrics.singleRow + metrics.separatorBand / 2
+        XCTAssertEqual(level.separators, [
+            first,
+            first + metrics.separatorBand + 2 * metrics.singleRow + metrics.header1,
+        ])
     }
 
     /// The pictures at the end of a row are drawn at their own size, and turn

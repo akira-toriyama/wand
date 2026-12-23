@@ -19,6 +19,8 @@ final class TomeLevel {
     private(set) var entries: [TomeEntry] = []
     /// The entry under the pointer.
     var highlight: TomeRowID?
+    /// The middles of the separators, from the top of the list as it is scrolled.
+    fileprivate(set) var separators: [CGFloat] = []
     /// The far end of the `pop` animation.
     var isShrunk = false
 
@@ -134,6 +136,8 @@ struct TomeLevelView: View {
                 level.onMove?(drag.sourceID, next)
             },
             onRowRects: { rects in
+                let middles = rects.filter(\.key.isSeparator).map(\.value.midY).sorted()
+                if level.separators != middles { level.separators = middles }
                 let inset = style.metrics.roundedHInset
                 level.rowRects = rects.mapValues {
                     $0.insetBy(dx: inset, dy: 0)
@@ -153,6 +157,19 @@ struct TomeLevelView: View {
                 view
             }
         }
+        .overlay(alignment: .top) { separators.allowsHitTesting(false) }
+        .clipped()
+    }
+
+    private var separators: some View {
+        ZStack(alignment: .top) {
+            ForEach(level.separators, id: \.self) { middle in
+                Rectangle().fill(Color(nsColor: .separatorColor))
+                    .frame(height: 1)
+                    .offset(y: middle - 0.5)
+            }
+        }
+        .padding(.horizontal, Self.listInset + 8 - listSides)
     }
 
     @ViewBuilder private func border(_ shape: RoundedRectangle) -> some View {

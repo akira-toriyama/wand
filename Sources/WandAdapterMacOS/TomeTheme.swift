@@ -52,8 +52,11 @@ struct TomeLook {
             primary: fill,
             selection: fill.withAlphaComponent(0.18),
             backgroundAlpha: .some(nil))
+        // The list would draw its separators from edge to edge, and a line below
+        // each section title, both in `border`. The tome has only separators,
+        // which `TomeLevelView` draws.
         palette = menuPalette.with(
-            muted: .secondaryLabelColor, border: .separatorColor, font: .system)
+            muted: .secondaryLabelColor, border: .clear, font: .system)
     }
 
     /// The text of a toolbar button on `fill`, the ink of its own or `accent`.
