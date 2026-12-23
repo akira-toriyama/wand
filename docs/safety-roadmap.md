@@ -78,12 +78,20 @@ for the demo pictures.
   retries once if the button is still down: PLANNED. `FailsafeMonitor`
   has no such re-check. Its hold timeout keeps polling, and posts again
   when the button stays down for another full timeout.
-- **The cast tap must never swallow mouseUp on any error path.**
-  A crashed daemon is recoverable (the OS auto-uninstalls the
-  tap); a tap that holds the mouseUp is not. Audit every CGReturn
-  / error branch in
-  [`Sources/WandAdapterMacOS/EventTap.swift`](../Sources/WandAdapterMacOS/EventTap.swift)
-  to confirm mouseUp always reaches AppKit.
+- **A tap must never swallow a mouseUp whose down it let through, nor
+  any mouseUp on an error path.** This holds for the cast tap and the
+  tome tap. A crashed daemon is recoverable (the OS auto-uninstalls the
+  tap); a tap that holds the mouseUp is not. The button then stays
+  pressed for the app and for the system, and the mouseUp that
+  `FailsafeMonitor` posts to release it ends in the same tap. Audit
+  every CGReturn / error branch in
+  [`EventTap.swift`](../Sources/WandAdapterMacOS/EventTap.swift) and
+  [`TomeTap.swift`](../Sources/WandAdapterMacOS/TomeTap.swift) to confirm
+  mouseUp always reaches AppKit. The tome tap leaves the decision to
+  [`ButtonSwallow`](../Sources/WandCore/ButtonSwallow.swift), which
+  sees nothing but the button's own events (`ButtonSwallowTests`).
+  `TomeTapTests` and `FailsafeCastTests` feed events to the taps
+  themselves.
 - **No "synthetic-down-in-flight" state** in the daemon. If wand
   crashes between a synthetic down and the matching synthetic up, the
   OS has no way to recover. So a posted down never waits for a later
