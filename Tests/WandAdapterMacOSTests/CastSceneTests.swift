@@ -104,7 +104,7 @@ final class CastSceneTests: XCTestCase {
 
     // MARK: sizes
 
-    /// The sizes that wand 14 gave these cards.
+    /// The sizes that wand 13 gave these cards.
     func testACardIsAsLargeAsItsText() throws {
         let app = NSImage(size: NSSize(width: 8, height: 8))
         for (font, sizes) in [(13, [(156, 60), (141, 37), (143, 35)]),
@@ -200,7 +200,7 @@ final class CastSceneTests: XCTestCase {
         XCTAssertNil(scene.missedAt)
     }
 
-    /// The motion of wand 14: `ExitTuning`'s numbers, with Y down.
+    /// The motion of wand 13: `ExitTuning`'s numbers, with Y down.
     func testEachExitHalfwayThrough() throws {
         let look = try look()
         func half(_ effect: ExitEffect) -> [Double] {

@@ -175,9 +175,11 @@ private struct ArmedCue: View {
             .padding(-margin)
             .accessibilityHidden(true)
         case .marching:
+            // SwiftUI runs along the edge clockwise. A growing phase would move
+            // the dashes against that.
             edge.stroke(shade(0.95), style: StrokeStyle(
                 lineWidth: 2, dash: ArmedEffect.marchingDash,
-                dashPhase: ArmedEffect.marchingPhase(at: now)))
+                dashPhase: -ArmedEffect.marchingPhase(at: now)))
         }
     }
 
