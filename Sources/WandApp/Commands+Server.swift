@@ -189,6 +189,7 @@ extension WandApp {
         controller.onConfigChanged = { [weak overlay] new in
             MainActor.assumeIsolated {
                 overlay?.applyConfig(new)
+                warmFireEffects(new)
                 FaviconCache.prewarm(from: new)
                 IconSetCache.prewarm(from: new)
             }
@@ -204,6 +205,7 @@ extension WandApp {
         IconSetCache.prewarm(from: controller.config)
 
         // The fire effects run whether or not the overlay does.
+        warmFireEffects(cfg)
         controller.onGestureFire = { [weak controller] cgPoint in
             MainActor.assumeIsolated {
                 guard let cfg = controller?.config else { return }
@@ -224,6 +226,13 @@ extension WandApp {
             app.run()
         }
         exit(0)
+    }
+
+    @MainActor
+    private static func warmFireEffects(_ cfg: WandConfig) {
+        if cfg.fire.burst.kind != .off || cfg.fire.decal.kind != .off {
+            FireEffects.warmUp()
+        }
     }
 
     /// `[cast.fire.decal]` and `[cast.fire.burst]` of `cfg`, at a point in

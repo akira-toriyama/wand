@@ -18,15 +18,20 @@ public enum FireEffects {
     /// Flat dots in five hues around `color`, flying out from `point`.
     public static func burst(at point: CGPoint, color: NSColor,
                              intensity: EffectIntensity) {
-        show(ParticleBurstView(emission: burstEmission(intensity),
-                               // A one-shot burst always rolls the same dots;
-                               // the order of the colors is what differs.
-                               colors: burstColors(color).shuffled(),
-                               intensity: intensity,
-                               duration: burstDuration,
-                               radiusSpeed: burstRadiusSpeed)
-                .opacity(color.alphaComponent),
-             around: point, side: burstSide(intensity), for: burstDuration)
+        show(burstView(color, intensity), around: point,
+             side: burstSide(intensity), for: burstDuration)
+    }
+
+    private static func burstView(_ color: NSColor,
+                                  _ intensity: EffectIntensity) -> some View {
+        ParticleBurstView(emission: burstEmission(intensity),
+                          // A one-shot burst always rolls the same dots; the
+                          // order of the colors is what differs.
+                          colors: burstColors(color).shuffled(),
+                          intensity: intensity,
+                          duration: burstDuration,
+                          radiusSpeed: burstRadiusSpeed)
+            .opacity(color.alphaComponent)
     }
 
     static let burstDuration: TimeInterval = 0.78
@@ -75,11 +80,15 @@ public enum FireEffects {
     /// `duration`, then fades. Every call rolls a new shape and new inks.
     public static func decal(at point: CGPoint, size: CGFloat,
                              duration: TimeInterval) {
-        show(InkSplatterView(colors: Inks.splatoon.compactMap { HexColor($0)?.rgb },
-                             seed: .random(in: .min ... .max),
-                             duration: duration,
-                             size: { _ in Double(size) }),
-             around: point, side: decalSide(size), for: duration)
+        show(decalView(size, duration), around: point, side: decalSide(size),
+             for: duration)
+    }
+
+    private static func decalView(_ size: CGFloat, _ duration: TimeInterval) -> some View {
+        InkSplatterView(colors: Inks.splatoon.compactMap { HexColor($0)?.rgb },
+                        seed: .random(in: .min ... .max),
+                        duration: duration,
+                        size: { _ in Double(size) })
     }
 
     /// Side of the square that holds the splatter: its longest spikes reach
@@ -88,9 +97,23 @@ public enum FireEffects {
 
     // MARK: - Window
 
+    private static var isWarm = false
+
+    /// Draws both effects once in a window that nobody sees. The first drawing
+    /// of a process loads SwiftUI and compiles Metal shaders. In a fresh VM
+    /// that took longer than a burst lives, so the first burst never showed.
+    public static func warmUp() {
+        guard !isWarm else { return }
+        isWarm = true
+        show(ZStack { burstView(.white, .normal); decalView(60, burstDuration) },
+             around: .zero, side: burstSide(.normal), for: burstDuration, alpha: 0)
+    }
+
     private static func show(_ effect: some View, around point: CGPoint,
-                             side: CGFloat, for seconds: TimeInterval) {
+                             side: CGFloat, for seconds: TimeInterval,
+                             alpha: CGFloat = 1) {
         let shell = OverlayShell(level: .screenSaver, rootView: effect)
+        shell.panel.alphaValue = alpha
         shell.show(at: CGRect(x: point.x - side / 2, y: point.y - side / 2,
                               width: side, height: side).integral)
         Task {
