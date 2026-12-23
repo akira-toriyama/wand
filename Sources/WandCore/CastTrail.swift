@@ -2,6 +2,7 @@
 // puts its marks along it. No drawing and no colors: the overlay resamples
 // `CastTrail.points` with sill's `resampleAlongPolyline` (its module links
 // AppKit, so Core cannot) and paints what the style types here return.
+// Points are in the coordinates of the samples: CG global, Y down.
 
 import CoreGraphics
 import Foundation
@@ -38,7 +39,7 @@ public struct CastTrail: Sendable {
     /// The stroke has a length, so there is something to draw.
     public var isVisible: Bool { origin != cursor || !corners.isEmpty }
 
-    /// Append one sample (Y up). A move of `minStrokePx` along an axis sets the
+    /// Append one sample. A move of `minStrokePx` along an axis sets the
     /// direction, and a new direction makes the anchor a corner.
     public mutating func append(_ p: CGPoint, minStrokePx: CGFloat) {
         if origin == nil {
@@ -55,7 +56,7 @@ public struct CastTrail: Sendable {
             return
         }
         let next: Direction = abs(dx) >= abs(dy) ? (dx >= 0 ? .right : .left)
-                                                 : (dy >= 0 ? .up : .down)
+                                                 : (dy >= 0 ? .down : .up)
         if let direction, direction != next {
             let corner = Self.snap(a, to: direction, from: segmentStart ?? a)
             corners.append(corner)
@@ -118,7 +119,7 @@ public struct PathMark: Equatable, Sendable {
 
     /// The point `distance` to the left of the direction of travel.
     func aside(_ distance: CGFloat) -> CGPoint {
-        CGPoint(x: point.x - tangent.dy * distance, y: point.y + tangent.dx * distance)
+        CGPoint(x: point.x + tangent.dy * distance, y: point.y - tangent.dx * distance)
     }
 
     /// The point `distance` further on in the direction of travel.
@@ -250,15 +251,15 @@ public struct PawTrail: Sendable {
 
     public struct Print: Equatable, Sendable {
         public let center: CGPoint
-        /// The rotation in radians: the symbol's toes point up, and a print's
-        /// toes point along the trail.
+        /// The clockwise rotation in radians: the symbol's toes point up, and a
+        /// print's toes point along the trail.
         public let angle: CGFloat
     }
 
     public func prints(along marks: [PathMark]) -> [Print] {
         marks.enumerated().map { index, mark in
             Print(center: mark.aside(index.isMultiple(of: 2) ? sideOffset : -sideOffset),
-                  angle: atan2(mark.tangent.dy, mark.tangent.dx) - .pi / 2)
+                  angle: atan2(mark.tangent.dx, -mark.tangent.dy))
         }
     }
 }

@@ -275,10 +275,10 @@ extension WandConfig {
                   doc: "Assist-card cosmetics + exit effects.",
                   fields: [
                 .enumField("fire", \.cardsFire, section: "cast.overlay.cards",
-                           domain: Effect.allCases.map(\.rawValue), default: .off,
+                           domain: ExitEffect.allCases.map(\.rawValue), default: .off,
                            doc: "Animation when the firing card fires."),
                 .enumField("cancel", \.cardsCancel, section: "cast.overlay.cards",
-                           domain: Effect.allCases.map(\.rawValue), default: .off,
+                           domain: ExitEffect.allCases.map(\.rawValue), default: .off,
                            doc: "Animation when a card becomes unreachable."),
                 .enumField("armed", \.cardsArmed, section: "cast.overlay.cards",
                            domain: ArmedEffect.allCases.map(\.rawValue),
