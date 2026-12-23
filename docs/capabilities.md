@@ -82,7 +82,7 @@ Both effects run at the cursor, in click-through windows, even when the overlay 
 | Burst color: `trail`, `splatoon`, a name or hex; empty means `trail` | `[cast.fire.burst].color` |
 | `ink-splatter` decal: 2 to 3 blots from ten inks, a new shape each time | holds for 66% of `duration-ms`, then fades; `size` is its width; not scaled by `k` |
 | Fires in quick succession overlap; none cuts another short | one window per fire |
-| Under the system's Reduce Motion setting both effects show one still frame for their whole time | sill's views do this; up to wand 13 they moved |
+| Under the system's Reduce Motion setting both effects show one still frame for their whole time | sill's views do this |
 
 ## 4. Tome
 
@@ -250,11 +250,16 @@ The build reports two Swift 6 concurrency warnings (2026-12-23), both in this co
 
 ## 11. What the VM gate covers
 
-capsule's `wand` profile (`make verify PROFILE=wand`) builds with `package.sh` and
-checks, on one display: the tome's event tap installs, a middle click opens the panel,
-its entries are in the AX tree, and a right click followed by `Delete` hides one entry.
+capsule has two profiles for wand. Both build with `package.sh` and run on one display.
+The table in [its README](https://github.com/akira-toriyama/capsule#readme) says what
+each one checks:
 
-No gate covers the trail, badge, assist cards, the fire effects, the toolbar
-layouts, child panels, DnD sort, decoration, animations, `wand tome --open`, a second
+- `wand-cast`: the rule that a cast fires, the fire burst and the fire decal.
+- `wand`: the entries of the tome and of its child panels, the context menu,
+  `wand tome --open` and the DnD sort.
+
+Both also film their surfaces in every look, for a comparison by eye.
+
+No gate covers the trail, badge, assist cards, decoration, animations, a second
 display, or the Homebrew build. The task that moves one of these surfaces adds its gate
 before it deletes the old implementation.
