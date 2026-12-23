@@ -228,6 +228,11 @@ final class CLITests: XCTestCase {
 
         XCTAssertEqual(try validate("[cast]\nbutton = \"right\"\n"),
                        .fail(1, WandApp.failsafeMissingMessage))
+
+        // Saved as Shift_JIS: refused, not taken for a missing file.
+        let path = try tomlFile("")
+        try Data([0x93, 0xFA]).write(to: URL(fileURLWithPath: path))
+        XCTAssertEqual(WandApp.outcome(of: WandApp.checkConfig(at: path)).exitCode, 1)
     }
 
     func testTomeValidate() throws {

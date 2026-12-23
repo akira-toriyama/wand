@@ -76,6 +76,9 @@ public struct WandConfig: Sendable {
     public static func load(from path: String = WandConfig.path) throws -> WandConfig {
         guard let text = try? String(contentsOfFile: path, encoding: .utf8)
         else {
+            if FileManager.default.fileExists(atPath: path) {
+                throw Toml.ParseError(line: 1, message: "cannot be read as UTF-8 text")
+            }
             ConfigWarnings.warn("no file at \(path) — using built-in defaults")
             return .default
         }
