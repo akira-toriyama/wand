@@ -29,9 +29,9 @@ final class CastCardTests: XCTestCase {
     /// One rule fires here, one is a single arrow away and one is two away.
     /// The icon is a filled square, so its middle pixel has its color.
     private let hint = CastHint(shape: "↓", rows: [
-        .init(suffix: "", name: "Minimize", icon: "SF:square.fill", fires: true),
-        .init(suffix: "→", name: "Close tab", icon: "SF:square.fill", fires: false),
-        .init(suffix: "→↑", name: "Close window", icon: "", fires: false),
+        .init(suffix: [], name: "Minimize", icon: "SF:square.fill", fires: true),
+        .init(suffix: [.right], name: "Close tab", icon: "SF:square.fill", fires: false),
+        .init(suffix: [.right, .up], name: "Close window", icon: "", fires: false),
     ])
 
     private func stroke(_ overlay: CastOverlay) {
@@ -163,7 +163,7 @@ final class CastCardTests: XCTestCase {
         stroke(overlay)
         XCTAssertFalse(overlay.view.holdingFinal)
         XCTAssertTrue(overlay.view.badgeLayout?.icon === icon)
-        XCTAssertTrue(overlay.view.corners.isEmpty, "the held trail is gone")
+        XCTAssertTrue(overlay.view.trail.corners.isEmpty, "the held trail is gone")
     }
 
     /// The first fire's hold is over when the next stroke starts, so the end

@@ -225,8 +225,8 @@ The view, window and layer code in `Sources` at this baseline, and the task on t
 
 | Class | File | Today | Goes to | Task |
 |---|---|---|---|---|
-| `TrailView` | `CastOverlay.swift`, `TrailView+*.swift` | trail, no-match banner, stroke state | SwiftUI `Canvas`; geometry to `WandCore` | t-jzwg, t-zcdp |
-| `HUDContentView` | `HUDContentView.swift` | assist cards, badge, armed cue | SwiftUI; layout to `WandCore` | t-jzwg, t-zcdp |
+| `TrailView` | `CastOverlay.swift`, `TrailView+*.swift` | trail, no-match banner; the geometry is in `WandCore` | SwiftUI `Canvas` | t-zcdp |
+| `HUDContentView` | `HUDContentView.swift` | assist cards, badge, armed cue; the layout is in `WandCore` | SwiftUI | t-zcdp |
 | `DecalView` | `DecalManager.swift` | ink splatter | sill `InkSplatterView` | t-ppa0 |
 | `NonActivatingPanel` | `PanelController.swift` | tome panel | floor: sill `makeWindowShell`, key mode `.never` | t-akz8 |
 | `ItemRow` | `ItemRow.swift` | tome entry in all three layouts, hover, click, DnD sort | sill `ThemedListView` and `ThemedToolBarView` | t-e6x0, t-akz8 |

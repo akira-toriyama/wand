@@ -40,7 +40,7 @@ extension TrailView {
         // pets on the firing card count here too: any configured pet
         // is a continuous motion even when no `armed` kind is set.
         let armedActive = (effectArmed != .off || !cardLinePets.isEmpty)
-            && origin != nil
+            && trail.origin != nil
             && !holdingFinal
             && cardLayouts.contains(where: { $0.kind == .fires })
         let needsTick = !exitingCards.isEmpty
@@ -56,7 +56,7 @@ extension TrailView {
     private func tickExitAnimations() {
         tickScheduled = false
         let now = CACurrentMediaTime()
-        exitingCards.removeAll { (now - $0.startedAt) >= $0.effect.duration }
+        exitingCards.removeAll { $0.effect.isOver(after: now - $0.startedAt) }
         hudContent.needsDisplay = true
         // The fade alpha and the banner's pop-in are sampled per draw, so
         // the trail needs a redraw on each tick too.
