@@ -111,9 +111,8 @@ final class PanelController {
         case .fade: (0.14, false)
         case .pop:  (0.18, true)
         }
-        level.isShrunk = pops
+        if pops { scale(from: 0.92, to: 1, duration: duration, .easeOut) }
         ShellFade(duration: duration).fadeIn(panel, animated: duration > 0)
-        if pops { withAnimation(.easeOut(duration: duration)) { level.isShrunk = false } }
         if parent == nil { installDismissMonitors() }
     }
 
@@ -136,13 +135,38 @@ final class PanelController {
         case .fade: (0.12, false)
         case .pop:  (0.14, true)
         }
-        if pops { withAnimation(.easeIn(duration: duration)) { level.isShrunk = true } }
+        if pops { scale(from: 1, to: 0.92, duration: duration, .easeIn) }
         ShellFade(duration: duration).fadeOut(panel, animated: duration > 0) { [panel] in
             // The clocks of the pets and of the rainbow run for as long as the
             // view is in a window, on screen or not.
             panel.contentView = nil
             return true
         }
+    }
+
+    /// The `pop`: scales what is in the window, around its middle. Not with
+    /// `scaleEffect`: SwiftUI draws each step on the main thread, and in a VM
+    /// the panel was not there 300 ms after the click.
+    private func scale(from: CGFloat, to: CGFloat, duration: Double,
+                       _ curve: CAMediaTimingFunctionName) {
+        panel.contentView?.wantsLayer = true
+        guard let layer = panel.contentView?.layer else { return }
+        let x = (0.5 - layer.anchorPoint.x) * layer.bounds.width
+        let y = (0.5 - layer.anchorPoint.y) * layer.bounds.height
+        let scaled = { (scale: CGFloat) in
+            NSValue(caTransform3D: CATransform3DTranslate(
+                CATransform3DScale(CATransform3DMakeTranslation(x, y, 0), scale, scale, 1),
+                -x, -y, 0))
+        }
+        let animation = CABasicAnimation(keyPath: "transform")
+        animation.fromValue = scaled(from)
+        animation.toValue = scaled(to)
+        animation.duration = duration
+        animation.timingFunction = CAMediaTimingFunction(name: curve)
+        // A closing panel stays small until its window is gone.
+        animation.fillMode = .forwards
+        animation.isRemovedOnCompletion = to == 1
+        layer.add(animation, forKey: "pop")
     }
 
     private func installDismissMonitors() {

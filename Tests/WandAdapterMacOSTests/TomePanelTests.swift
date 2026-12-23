@@ -223,6 +223,21 @@ final class TomePanelTests: XCTestCase {
         }
     }
 
+    /// `pop` scales the whole panel around its middle.
+    func testPopScalesTheContentAroundItsMiddle() throws {
+        var look = TomeLook()
+        look.openAnim = .pop
+        let layer = try XCTUnwrap(try open(tree, look: look).panel.contentView?.layer)
+        let pop = try XCTUnwrap(layer.animation(forKey: "pop") as? CABasicAnimation)
+        XCTAssertEqual(pop.duration, 0.18)
+        let from = try XCTUnwrap(pop.fromValue as? NSValue).caTransform3DValue
+        XCTAssertEqual(from.m11, 0.92, accuracy: 0.001)
+        // The transform is around the anchor point.
+        let middle = (0.5 - layer.anchorPoint.x) * layer.bounds.width
+        XCTAssertEqual(middle * from.m11 + from.m41, middle, accuracy: 0.001)
+        XCTAssertGreaterThan(layer.bounds.width, 200)
+    }
+
     func testSplatoonRollsAnInkForEachEntry() {
         let look = TomeLook(theme: wandTomePalette("splatoon"), named: "splatoon")
         let level = TomeLevel(tree, layout: .list, look: look)

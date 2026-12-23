@@ -21,8 +21,6 @@ final class TomeLevel {
     var highlight: TomeRowID?
     /// The middles of the separators, from the top of the list as it is scrolled.
     fileprivate(set) var separators: [CGFloat] = []
-    /// The far end of the `pop` animation.
-    var isShrunk = false
 
     /// Row frames from the top left of the panel, as laid out.
     @ObservationIgnored var rowRects: [TomeRowID: CGRect] = [:]
@@ -112,7 +110,6 @@ struct TomeLevelView: View {
             .padding(look.outerMargin)
             .overlay { pets.allowsHitTesting(false) }
             .coordinateSpace(.named(TomeToolBar.panelSpace))
-            .scaleEffect(level.isShrunk ? 0.92 : 1)
     }
 
     @ViewBuilder private var rows: some View {
