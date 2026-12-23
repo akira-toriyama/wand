@@ -212,11 +212,13 @@ struct TomeEntry {
     }
 
     /// The list draws a template image a size smaller than one with colors of
-    /// its own. The icons of one tome are of one size, so give the latter a rim.
+    /// its own, and in the color of the title. The icons of one tome are of one
+    /// size, and one without a color of its own is grey, under the pointer too.
     private static func listImage(_ icon: NSImage, look: TomeLook) -> NSImage {
-        icon.isTemplate ? icon : IconResolver.framed(
+        IconResolver.framed(
             icon, side: IconResolver.pt(forFontSize: look.fontSize),
-            box: look.listStyle.metrics.imageBox)
+            box: look.listStyle.metrics.imageBox,
+            templateColor: TomeLook.fixed(.secondaryLabelColor))
     }
 
     /// `entries` as list rows: a header with the target app on top, a section

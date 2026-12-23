@@ -204,6 +204,19 @@ final class TomePanelTests: XCTestCase {
         XCTAssertEqual(level.listItems[1].trailing, .none)
     }
 
+    /// Plain icons in a list are grey, under the pointer too.
+    func testAPlainIconInAListStaysGrey() throws {
+        let level = TomeLevel([item("Bell", icon: "SF:bell.fill")], layout: .list, look: TomeLook())
+        let grey = TomeLook.fixed(.secondaryLabelColor).alphaComponent
+        for lit in [nil, level.entries[0].id] {
+            level.highlight = lit
+            let icon = try XCTUnwrap(level.listItems[0].image)
+            XCTAssertFalse(icon.isTemplate)
+            XCTAssertEqual(try peakAlpha(of: icon), grey, accuracy: 0.02)
+            XCTAssertNotNil(icon.accessibilityDescription)
+        }
+    }
+
     func testSplatoonRollsAnInkForEachEntry() {
         let look = TomeLook(theme: wandTomePalette("splatoon"), named: "splatoon")
         let level = TomeLevel(tree, layout: .list, look: look)
