@@ -99,11 +99,15 @@ struct TomeLevelView: View {
     }
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: PanelLayout.cornerRadius)
+        let shape = RoundedRectangle(cornerRadius: PanelLayout.cornerRadius,
+                                     style: .circular)
+        // Up to the middle of the border's line: at the same edge, the backdrop
+        // shows as a dark rim around the corners.
+        let rim = look.border == .off ? 0 : CGFloat(look.borderWidth) / 2
         rows
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipShape(shape)
-            .themedBackdrop(look.palette, in: shape)
+            .themedBackdrop(look.palette, in: shape.inset(by: rim))
             .overlay { border(shape).allowsHitTesting(false) }
             .padding(look.outerMargin)
             .overlay { pets.allowsHitTesting(false) }
