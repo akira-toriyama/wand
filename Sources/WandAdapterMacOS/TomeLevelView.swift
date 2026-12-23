@@ -64,7 +64,7 @@ final class TomeLevel {
     func entry(_ id: TomeRowID) -> TomeEntry? { entries.first { $0.id == id } }
 
     var listItems: [ListItem<TomeRowID>] {
-        TomeEntry.listItems(entries, header: header, look: look)
+        TomeEntry.listItems(entries, header: header, lit: highlight, look: look)
     }
 
     /// The size of the panel: the rows, the space around them, the pets' margin.
@@ -218,8 +218,9 @@ private struct TomeToolButton: View {
     private var isLit: Bool { level.highlight == entry.id }
 
     var body: some View {
-        let fill = entry.ink.map { NSColor($0) } ?? look.palette.primary
-        let ink = isLit ? look.palette.bestContrast(on: fill) : look.palette.foreground
+        let fill = entry.ink.map { NSColor($0) } ?? look.accent
+        let ink = isLit ? look.accentText(on: fill, isInk: entry.ink != nil)
+            : look.palette.foreground
         HStack(spacing: 6) {
             icon
             if isLabeled {

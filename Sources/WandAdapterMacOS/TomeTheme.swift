@@ -23,11 +23,16 @@ struct TomeLook {
     var borderWidth = 2
     var shadow = false
     var linePets: [LinePet] = []
-    /// The rows, the toolbar buttons and the backdrop. Their type is the
-    /// system's in every theme.
+    /// The rows and the backdrop. Their type and their greys are the system's in
+    /// every theme: a theme colors the titles, the fill under the pointer and
+    /// the backdrop.
     let palette: ResolvedPalette
     /// The row context menu: the same colors, in the theme's own type.
     let menuPalette: ResolvedPalette
+    /// The fill under the pointer in a toolbar.
+    let accent: NSColor
+    /// The text on it; nil: white, or what an ink of the entry's own asks for.
+    private let accentText: NSColor?
     /// Each entry gets an ink of its own (`[tome].theme = "splatoon"`).
     let rollsInk: Bool
 
@@ -37,32 +42,52 @@ struct TomeLook {
         // are dark, so the system's dark inks suit them.
         let base = resolve(paletteFor(name) ?? Theme.system.spec)
         rollsInk = theme.accentColor.lowercased() == "splatoon"
-        let accent = NSColor.parseToken(theme.accentColor) ?? Self.systemAccent
-        palette = base.with(
+        let themed = NSColor.parseToken(theme.accentColor)
+        accent = themed ?? .controlAccentColor
+        accentText = NSColor.parseToken(theme.accentTextColor)
+        let fill = themed ?? Self.listAccent
+        menuPalette = base.with(
             background: .some(NSColor.parseToken(theme.backgroundColor)),
             foreground: NSColor.parseToken(theme.textColor),
-            primary: accent,
-            selection: accent.withAlphaComponent(0.18),
-            font: .system,
+            primary: fill,
+            selection: fill.withAlphaComponent(0.18),
             backgroundAlpha: .some(nil))
-        menuPalette = palette.with(font: base.font)
+        palette = menuPalette.with(
+            muted: .secondaryLabelColor, border: .separatorColor, font: .system)
     }
 
-    /// The macOS accent, a shade darker. The text on a fill is black or white,
-    /// whichever contrasts more (`ResolvedPalette.onPrimary`), and the system
-    /// blue is just light enough for black; a menu of macOS has white there.
+    /// The text of a toolbar button on `fill`, the ink of its own or `accent`.
+    /// White stays on inks that sill's rule (`bestContrast`) puts black on.
+    func accentText(on fill: NSColor, isInk: Bool) -> NSColor {
+        if let accentText { return accentText }
+        guard isInk, let c = fill.usingColorSpace(.sRGB) else { return .white }
+        // BT.601 luma: only the bright inks (yellow, lime, the greens) get black.
+        let luma = 0.299 * c.redComponent + 0.587 * c.greenComponent
+            + 0.114 * c.blueComponent
+        return luma > 0.55 ? .black : .white
+    }
+
+    /// The macOS accent, a shade darker. A list row under the pointer has black
+    /// or white text, whichever contrasts more (`ResolvedPalette.onPrimary`),
+    /// and the system blue is just light enough for black; a menu of macOS has
+    /// white there.
     @MainActor
-    private static var systemAccent: NSColor {
-        var accent = NSColor.controlAccentColor
-        TomeLook.appearance?.performAsCurrentDrawingAppearance {
-            accent = NSColor.controlAccentColor.usingColorSpace(.sRGB)?
-                .blended(withFraction: 0.1, of: .black) ?? accent
-        }
-        return accent
+    private static var listAccent: NSColor {
+        fixed(.controlAccentColor).blended(withFraction: 0.1, of: .black)
+            ?? .controlAccentColor
     }
 
     /// The tome is dark whatever the system's setting.
     static var appearance: NSAppearance? { NSAppearance(named: .darkAqua) }
+
+    /// `color` as the tome shows it, for a place that takes no dynamic color.
+    static func fixed(_ color: NSColor) -> NSColor {
+        var fixed = color
+        appearance?.performAsCurrentDrawingAppearance {
+            fixed = color.usingColorSpace(.sRGB) ?? color
+        }
+        return fixed
+    }
 
     /// `font-size` against the size the row metrics are made for.
     var scale: CGFloat { CGFloat(fontSize) / CGFloat(TypeRole.body.token.pt) }
@@ -81,6 +106,8 @@ struct TomeLook {
         style.showsReorderGrip = false
         style.takesKeyboardFocus = false
         style.vendsRowAXElements = true
+        // The subtitle and the shortcut stay readable next to the title.
+        style.flattensRowAXChildren = false
         return style
     }
 }

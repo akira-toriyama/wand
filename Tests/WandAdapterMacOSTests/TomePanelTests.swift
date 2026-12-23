@@ -142,6 +142,48 @@ final class TomePanelTests: XCTestCase {
         let accent = try XCTUnwrap(NSColor(srgbRed: 0, green: 122 / 255, blue: 1, alpha: 1)
             .blended(withFraction: 0.1, of: .black))
         XCTAssertEqual(TomeLook().palette.bestContrast(on: accent), .white)
+        XCTAssertEqual(TomeLook().accentText(on: accent, isInk: false), .white)
+    }
+
+    func testTextOnAToolbarButtonIsTheThemes() {
+        let look = { TomeLook(theme: wandTomePalette($0), named: $0) }
+        let text = { (look: TomeLook) in look.accentText(on: look.accent, isInk: false) }
+        XCTAssertEqual(text(look("chomp")), NSColor.parseToken("#000000"))
+        XCTAssertEqual(text(look("neon")), NSColor.parseToken("#0f0a1f"))
+        let splatoon = look("splatoon")
+        XCTAssertEqual(Inks.splatoon.map { splatoon.accentText(on: $0, isInk: true) == .black },
+                       [false, true, true, true, true, false, false, false, false, false],
+                       "black on yellow, lime, neon green and peppermint only")
+    }
+
+    /// Every theme keeps the greys of a macOS menu on what is not a title.
+    func testTheGreysAreTheSystems() throws {
+        for name in ["system", "dracula", "splatoon"] {
+            let look = TomeLook(theme: wandTomePalette(name), named: name)
+            XCTAssertEqual(look.palette.muted, .secondaryLabelColor, name)
+            XCTAssertEqual(look.palette.border, .separatorColor, name)
+            let level = TomeLevel([item("A", header: "Edit")], layout: .list, look: look)
+            let header = level.listItems[0]
+            XCTAssertEqual(header.accent, HexColor(TomeLook.fixed(.tertiaryLabelColor)), name)
+            XCTAssertTrue(header.isEmphasized, name)
+        }
+    }
+
+    /// The pictures at the end of a row are drawn at their own size, and turn
+    /// with the title when the pointer comes.
+    func testTheMarksAtTheEndOfARow() throws {
+        let level = TomeLevel([item("Cut", action: .key("cmd+x")), item("Plain")],
+                              layout: .list, look: TomeLook())
+        let image = { () throws -> NSImage in
+            guard case .custom(let image) = level.listItems[0].trailing else { return NSImage() }
+            return image
+        }
+        let atRest = try image()
+        XCTAssertEqual(atRest.size.height, level.look.listStyle.metrics.badgeHeight)
+        level.highlight = level.entries[0].id
+        let lit = try image()
+        XCTAssertGreaterThan(try peakAlpha(of: lit), try peakAlpha(of: atRest) + 0.3)
+        XCTAssertEqual(level.listItems[1].trailing, .none)
     }
 
     func testSplatoonRollsAnInkForEachEntry() {
@@ -182,7 +224,7 @@ final class TomePanelTests: XCTestCase {
         let items = level.listItems
         XCTAssertEqual(items[0].secondary, "two of them")
         XCTAssertEqual(items[0].iconEffect, .bounce)
-        XCTAssertEqual(items[0].trailing, .chevron)
+        XCTAssertNotEqual(items[0].trailing, .none, "a chevron")
         XCTAssertEqual(fetched, ["SF:bell", "favicon:wand.invalid"])
         let placeholder = level.entries[1].icon
         landed[1]()
@@ -314,9 +356,19 @@ final class TomePanelTests: XCTestCase {
 
     // MARK: -
 
+    private func peakAlpha(of image: NSImage) throws -> CGFloat {
+        let rep = try bitmap(of: image)
+        return (0..<10_000).map { rep.colorAt(x: $0 % 100, y: $0 / 100)?.alphaComponent ?? 0 }
+            .max() ?? 0
+    }
+
     /// The alpha of `image` at a place given as a share of its size.
     private func alpha(of image: NSImage?, x: CGFloat, y: CGFloat) throws -> CGFloat {
-        let image = try XCTUnwrap(image)
+        try bitmap(of: XCTUnwrap(image))
+            .colorAt(x: Int(x * 100), y: Int(y * 100))?.alphaComponent ?? 0
+    }
+
+    private func bitmap(of image: NSImage) throws -> NSBitmapImageRep {
         let rep = try XCTUnwrap(NSBitmapImageRep(
             bitmapDataPlanes: nil, pixelsWide: 100, pixelsHigh: 100, bitsPerSample: 8,
             samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
@@ -325,6 +377,6 @@ final class TomePanelTests: XCTestCase {
         defer { NSGraphicsContext.restoreGraphicsState() }
         NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
         image.draw(in: NSRect(x: 0, y: 0, width: 100, height: 100))
-        return rep.colorAt(x: Int(x * 100), y: Int(y * 100))?.alphaComponent ?? 0
+        return rep
     }
 }

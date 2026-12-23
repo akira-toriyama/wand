@@ -151,18 +151,63 @@ struct TomeEntry {
 
     // MARK: - In a list
 
-    var listItem: ListItem<TomeRowID> {
+    /// `isLit`: the pointer is on the row.
+    func listItem(isLit: Bool) -> ListItem<TomeRowID> {
+        let ink = isLit
+            ? look.palette.bestContrast(on: self.ink.map { NSColor($0) } ?? look.palette.primary)
+            : nil
         let trailing: TrailingAccessory = switch kind {
-        case .folder, .dynamic: .chevron
-        case .leaf where !shortcut.isEmpty: .shortcut(shortcut)
+        case .folder, .dynamic: .custom(chevron(ink ?? .secondaryLabelColor))
+        case .leaf where !shortcut.isEmpty:
+            .custom(shortcutMark(ink?.withAlphaComponent(0.85) ?? .tertiaryLabelColor))
         case .leaf, .placeholder: .none
         }
         return ListItem(id: id, image: icon.map { Self.listImage($0, look: look) },
                         primary: label,
                         secondary: subtitle.isEmpty ? nil : subtitle,
                         trailing: trailing, isDisabled: !isInteractive)
-            .accented(ink)
+            .accented(self.ink)
             .animatingIcon(iconEffect)
+    }
+
+    // The two marks at the end of a row, in the look of a macOS menu: sill's
+    // own draw a frame around the shortcut and a Phosphor caret. They keep
+    // their size at every `font-size`.
+
+    private func shortcutMark(_ color: NSColor) -> NSImage {
+        let text = NSAttributedString(string: shortcut, attributes: [
+            .font: NSFont.monospacedSystemFont(ofSize: 11, weight: .regular),
+            .foregroundColor: TomeLook.fixed(color),
+        ])
+        let image = mark(text.size(), fromTheEdge: 10) { text.draw(in: $0) }
+        image.accessibilityDescription = shortcut
+        return image
+    }
+
+    private func chevron(_ color: NSColor) -> NSImage {
+        let symbol = NSImage(systemSymbolName: "chevron.right",
+                             accessibilityDescription: nil)?
+            .withSymbolConfiguration(
+                .init(pointSize: 9, weight: .semibold)
+                    .applying(.init(paletteColors: [TomeLook.fixed(color)])))
+        let size = symbol?.size ?? .zero
+        return mark(size, fromTheEdge: 8 + (10 - size.width) / 2) { symbol?.draw(in: $0) }
+    }
+
+    /// A picture as high as the list shows it, so that it is drawn at its own
+    /// size, with what `draw` puts in a box of `size`, `fromTheEdge` points from
+    /// the end of the row.
+    private func mark(_ size: NSSize, fromTheEdge edge: CGFloat,
+                      draw: @escaping (NSRect) -> Void) -> NSImage {
+        let metrics = look.listStyle.metrics
+        // The list insets its rows by `roundedHInset` more than their highlight.
+        let end = max(0, edge - (metrics.trailingInset - metrics.roundedHInset))
+        return IconResolver.drawn(
+            NSSize(width: size.width.rounded(.up) + end, height: metrics.badgeHeight)
+        ) { rect in
+            draw(NSRect(x: 0, y: (rect.height - size.height) / 2,
+                        width: size.width, height: size.height))
+        }
     }
 
     /// The list draws a template image a size smaller than one with colors of
@@ -177,6 +222,7 @@ struct TomeEntry {
     /// header where the `header` of the entries changes (an entry without one
     /// stays in the section above it), and the separators.
     static func listItems(_ entries: [TomeEntry], header: HeaderSpec?,
+                          lit: TomeRowID? = nil,
                           look: TomeLook) -> [ListItem<TomeRowID>] {
         var items: [ListItem<TomeRowID>] = []
         if let header {
@@ -192,13 +238,16 @@ struct TomeEntry {
             if !entry.section.isEmpty, entry.section != section {
                 section = entry.section
                 id.part = .section
-                items.append(ListItem(id: id, primary: section, kind: .sectionHeader()))
+                // The quietest grey, which the list has no other way to put
+                // on a header.
+                items.append(ListItem(id: id, primary: section, kind: .sectionHeader())
+                    .accented(HexColor(TomeLook.fixed(.tertiaryLabelColor))).emphasized())
             }
             if entry.separatorBefore, !items.isEmpty {
                 id.part = .separator
                 items.append(ListItem(id: id, primary: "", kind: .separator))
             }
-            items.append(entry.listItem)
+            items.append(entry.listItem(isLit: entry.id == lit))
         }
         return items
     }

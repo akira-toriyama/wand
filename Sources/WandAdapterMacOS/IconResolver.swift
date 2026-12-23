@@ -290,7 +290,7 @@ enum IconResolver {
             // plain one ("✂️").
             $0.properties.isEmojiPresentation || $0.value == 0xFE0F
         }
-        let img = drawn(side: pt) { rect in
+        let img = drawn(NSSize(width: pt, height: pt)) { rect in
             if chip {
                 // The grey macOS fills a chip with in the dark appearance:
                 // 10 % of white, or of the tint.
@@ -309,19 +309,19 @@ enum IconResolver {
     static func framed(_ icon: NSImage, side: CGFloat, box: CGFloat) -> NSImage {
         let fit = side / max(icon.size.width, icon.size.height, 1)
         let size = NSSize(width: icon.size.width * fit, height: icon.size.height * fit)
-        return drawn(side: box) { _ in
+        return drawn(NSSize(width: box, height: box)) { _ in
             icon.draw(in: NSRect(x: (box - size.width) / 2, y: (box - size.height) / 2,
                                  width: size.width, height: size.height))
         }
     }
 
-    /// A square image that draws itself at the scale of each screen it is on.
+    /// An image that draws itself at the scale of each screen it is on.
     /// `nonisolated`: AppKit may call `draw` on another thread, and a closure
     /// that belongs to the main actor would trap there.
-    private nonisolated static func drawn(
-        side: CGFloat, _ draw: @escaping (NSRect) -> Void
+    nonisolated static func drawn(
+        _ size: NSSize, _ draw: @escaping (NSRect) -> Void
     ) -> NSImage {
-        NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
+        NSImage(size: size, flipped: false) { rect in
             draw(rect)
             return true
         }
