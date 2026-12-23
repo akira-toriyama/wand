@@ -93,11 +93,11 @@ Both effects run at the cursor, in click-through windows, even when the overlay 
 | One tome panel at a time; opening another closes the first | |
 | Tome entries come from `[[tome.cursor.item]]`, filtered by `apps`, `filter-title` and `filter-shell` in that order | no visible entry: no panel, and the click stays consumed |
 | Over the Dock, the menu bar or the desktop, entries that match any app still show | |
-| `list` layout: entries 240 wide and 26 high (38 with a subtitle), sections, separators, and a header with the target app's icon and name | entry heights scale by `font-size` / 13; the panel adds 5 pt on each side and has corner radius 8 |
+| `list` layout: entries 240 wide and 26 high (40 with a subtitle), sections, separators, and a header with the target app's icon and name | entry heights scale by `font-size` / 13; the panel adds 5 pt on each side and has corner radius 8 |
 | The tome draws in the dark appearance, whatever the system's setting | its panels are `darkAqua` |
 | `toolbar` layout: a row of 34 pt icon buttons, name on hover | without an icon, an entry or a group shows the first two letters of its name |
 | `labeled-toolbar` layout: 28 pt pills with icon and name | |
-| Hovering an entry fills it with the accent color | under `splatoon`, a random ink per entry; the theme also sets the text color, at rest and on hover |
+| Hovering an entry fills it with the accent color | under `splatoon`, a random ink per entry; the theme sets the text color at rest; on hover the text is black or white in the `list` layout, whichever contrasts more, and the theme's in the toolbars; under `system`, the `list` layout darkens the macOS accent by 10 %, which keeps the text white |
 | Entry decorations: chevron for a group, shortcut badge for `key` actions, `✓` / `–` state mark, icon chip | chevron and badge in the `list` layout only; badge and chip have switches in `[tome.row]` |
 | `state = "shell:…"` runs each time the panel opens | 100 ms limit |
 | Icons: emoji or one to two letters, `SF:`, `app:`, `favicon:`, `lucide:` / `phosphor:` / `tabler:` / `heroicons:`, or an image file | web icons are cached on disk and fetched at startup and reload; until then a placeholder symbol shows |
@@ -107,7 +107,7 @@ Both effects run at the cursor, in click-through windows, even when the overlay 
 | `dynamic` runs a shell command on hover and lists one entry per line of output | 500 ms limit, run again on every hover; failures show as one placeholder entry: `(timeout)`, `(error: exit N)`, `(spawn failed)`, `(no items)`, `(invalid dynamic)` |
 | Click runs the entry's action, then closes the panel; clicking a group does nothing | |
 | Closes on Esc and on a click of any button in another app | wand only observes both, so the app below receives them too |
-| DnD sort: drag an entry to a new place in the same panel | list layout only; 2 pt insertion line, dragged entry at half opacity; lasts until reload or restart |
+| DnD sort: drag an entry to a new place in the same panel | list layout only; 2 pt insertion line, dragged entry at half opacity, and a card of it under the pointer; lasts until reload or restart |
 | Row context menu: right-click, `Delete` | list layout and button-opened tome only; lasts until reload or restart; the panel shrinks with its top edge fixed; deleting the last entry closes it |
 | Open and close animations: `fade`, `pop` | 0.14 / 0.12 s and 0.18 / 0.14 s |
 | Border effects: `rainbow` cycles in `color-cycle-ms`; `terminal`, `neon`, `splatoon`, `mono`, `vapor`, `chomp` are one still color each | `width` 1 to 10 |
