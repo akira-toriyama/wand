@@ -162,8 +162,8 @@ struct CastLook {
     /// The dots of a card that leaves with `fireworks` or `confetti`; nil for
     /// the other effects.
     ///
-    /// The numbers reproduce the `CAEmitterLayer` of wand 14, measured from its
-    /// pixels: `fireworks` left the bottom edge to the right, in a half sphere,
+    /// The numbers reproduce the Core Animation emitter of wand 13, measured from
+    /// its pixels: `fireworks` left the bottom edge to the right, in a half sphere,
     /// and fell; `confetti` left the top edge to the left and floated up. The
     /// emitter was already running when it appeared, hence the negative birth.
     func exitDots(_ effect: ExitEffect) -> ParticleEmission? {

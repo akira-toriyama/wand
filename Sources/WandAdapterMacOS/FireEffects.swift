@@ -37,8 +37,8 @@ public enum FireEffects {
     static let burstDuration: TimeInterval = 0.78
     static let burstRadiusSpeed = -3.6
 
-    /// The numbers reproduce the `CAEmitterLayer` of wand 13, measured from
-    /// its pixels on a 2x display. That emitter was already running when its
+    /// The numbers reproduce the Core Animation emitter of wand 13, measured
+    /// from its pixels on a 2x display. That emitter was already running when its
     /// window appeared, hence the negative `birth` times: the first frame
     /// shows a full disc of dots.
     static func burstEmission(_ intensity: EffectIntensity) -> ParticleEmission {

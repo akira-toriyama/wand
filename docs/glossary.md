@@ -56,7 +56,7 @@ three-column layout `arrow [icon] name`; rules with a non-empty
 exit / fire animations are set individually via `[cast.overlay.cards]`'s
 `cancel` / `fire` / `armed`.
 - Config: `[cast.overlay]` / `[cast.overlay.cards]`
-- Code: the `WandAdapterMacOS` overlay
+- Code: `WandAdapterMacOS/CastCardView`
 - **Don't call it:** tooltip, popup, hint, chip, balloon, label
 
 ![assist card and badge — the overlay the moment D is drawn over Chrome](images/assist-card.png)
@@ -163,7 +163,7 @@ The two-color pair switching the [[assist card]] frame color and the
 the `assist card`s on screen, only the currently-matched candidate is
 highlighted in the match color — the rest stay in the normal color.
 - Config: `[cast.overlay]`
-- Code: `WandAdapterMacOS/CastOverlay`
+- Code: `WandAdapterMacOS/CastLook`
 - **Don't call it:** active color, hit color, highlight color, success
   color, fail color
 

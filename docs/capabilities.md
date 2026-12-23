@@ -31,10 +31,10 @@ to move.
 
 | Surface | What the user sees | Rendered by today | Target |
 |---|---|---|---|
-| trail | the line that follows the cursor during a cast | `TrailView.draw(_:)` in one `NSWindow` over the union of all displays | SwiftUI in a sill `OverlayShell` |
-| badge | the target app's icon at the point where the stroke started | `HUDContentView.draw(_:)` | SwiftUI |
-| assist cards | the directions reachable from here, and the card that fires on release | `HUDContentView.draw(_:)` over an `NSVisualEffectView` masked to the card shapes | SwiftUI over a sill backdrop |
-| no-match banner | `GAME OVER` at the cursor | `TrailView.draw(_:)` | SwiftUI |
+| trail | the line that follows the cursor during a cast | SwiftUI `Canvas` (`CastTrailView`), one sill `OverlayShell` per display (`CastOverlay`) | done |
+| badge | the target app's icon at the point where the stroke started | SwiftUI over a sill `ThemedBackdropView` (`CastCardView`) | done |
+| assist cards | the directions reachable from here, and the card that fires on release | SwiftUI, one sill `ThemedBackdropView` under each card (`CastCardView`) | done |
+| no-match banner | `GAME OVER` at the cursor | SwiftUI (`CastTrailView`) | done |
 | fire burst | particles at the cursor when a cast fires | sill `ParticleBurstView`, one `OverlayShell` per fire (`FireEffects`) | done |
 | fire decal | an ink splatter that stays, then fades | sill `InkSplatterView`, one `OverlayShell` per fire (`FireEffects`) | done |
 | tome panel and child panels | the tome entries, in one of three tome layouts | `NonActivatingPanel` + `NSStackView` + `ItemRow` | sill window shell + sill list / toolbar parts |
@@ -45,17 +45,17 @@ to move.
 
 | Capability | Notes |
 |---|---|
-| The overlay covers every display, lets clicks through, and shows over full-screen apps and on every Space | level `.screenSaver` |
+| The overlay covers every display, lets clicks through, and shows over full-screen apps and on every Space | level `.screenSaver`; one window per display |
 | `[cast.overlay].enabled = false` turns off everything in this section; the fire burst and the fire decal still run | |
 | Two trail colors: match color while the shape reaches a rule, no-match color once it does not | |
 | Trail color tokens: a color name, hex, `accent`, `rainbow`, `neon`, `splatoon`; an empty value takes the theme's color | `rainbow` and `neon` cycle in `color-cycle-ms`; `splatoon` picks one ink per stroke |
 | Outline behind the trail | `color-outline`; an empty value takes the theme's, and `system` has none |
 | Eight trail styles: `normal`, `dashed`, `dotted`, `pixel`, `ascii`, `rainbow-road`, `arrow`, `paws` | for `pixel`, `ascii` and `rainbow-road`, `width` counts cells or glyphs across the line; `normal`, `dashed` and `dotted` glow in the trail color |
-| During a stroke, the trail and the no-match banner redraw only when the cursor moves | with the cursor still, `rainbow`, `neon` and the blink stop; while the exit effect of the cards that left runs, both also redraw for 0.2 s after the shape stops matching |
+| During a stroke, the trail and the no-match banner redraw only when the cursor moves | with the cursor still, `rainbow`, `neon` and the blink stop; the banner's pop-in always runs to its end |
 | `straighten-on-turn` snaps finished segments to the axis; off draws the raw cursor path | recognition is the same either way |
 | After a fire the trail holds, then fades | `final-hold-ms`; the fade starts at 66%; `0` clears the trail at once; with `straighten-on-turn` the last segment snaps to its axis first |
-| The badge, the cards and the no-match banner stay inside the rectangle around all displays | near the edge between two displays, one of them can span both |
-| The overlay draws in the dark appearance, whatever the system's setting | its window is `darkAqua` |
+| The badge, the cards and the no-match banner each stay inside one display | the badge the display where the stroke started, the others the cursor's |
+| The overlay draws in the dark appearance, whatever the system's setting | its windows are `darkAqua` |
 | Badge with the target app's icon | corner radius 10, 2 pt border in the trail's current color, pop-in 0.85 → 1.0 in 0.15 s (`anim-enabled`) |
 | One assist card per next direction, placed on that side of the cursor, plus a separate card for the rule that fires on release | the firing card picks a corner that overlaps no other card |
 | At most six reachable rules are listed | arrows show the remaining strokes only |
@@ -66,11 +66,11 @@ to move.
 | Card text turns black or white, whichever reads better, where its contrast with the card is below 3:1 | taken over a black screen, which the blur turns into `#222525`; on the firing card the rule icon takes the text's new color; on the other cards the rule also covers the icons and the arrows after the first; a firing card whose match color cycles (`rainbow`, `neon`) keeps the theme's text color |
 | Badge background: the theme's color at 95%; under `system`, the blur, or black at 80% without it | |
 | Armed cue on the firing card: `pulse`, `glow`, `shake`, `sparkle`, `marching` | |
-| Exit effect for cards that became unreachable (`cancel`) and for the card that fired (`fire`): `drop`, `rise`, `slide-left`, `slide-right`, `explode`, `vibrate`, `fade`, `fireworks`, `confetti`, `random` | 0.35 s; `vibrate` 0.45 s; `fireworks` and `confetti` 0.9 s; travel, shake and particle count scale with `k`; `random` draws again for each card |
-| Line-pets walk the outline of the firing card | `[cast.overlay.cards].line-pets`; sill `drawLinePets`, 110 pt/s |
+| Exit effect for cards that became unreachable (`cancel`) and for the card that fired (`fire`): `drop`, `rise`, `slide-left`, `slide-right`, `explode`, `vibrate`, `fade`, `fireworks`, `confetti`, `random` | 0.35 s; `vibrate` 0.45 s; `fireworks` and `confetti` 0.9 s; travel, shake and particle count scale with `k`; `random` draws again for each card; a leaving card keeps its blur and its colors, and all of it fades together |
+| Line-pets walk the outline of the firing card | `[cast.overlay.cards].line-pets`; sill `LinePetsView`, 110 pt/s |
 | No-match banner: `GAME OVER` in red with a yellow outline, on a black card with a yellow border | pops in over 0.14 s, then blinks at 2 Hz; above and right of the cursor; it goes when the shape matches again |
 | A stroke that is cancelled or has expired shows the no-match color and its cards leave | |
-| Animations ignore the system's Reduce Motion setting | sill's parts honor it, so moving onto them changes what a Reduce Motion user sees |
+| Under the system's Reduce Motion setting the line-pets stand still, and the dots of `fireworks` and `confetti` show one still frame | sill's views do this; the other animations ignore the setting |
 
 ## 3. Cast: what is drawn when it fires
 
@@ -226,8 +226,6 @@ The view, window and layer code in `Sources` at this baseline, and the task on t
 
 | Class | File | Today | Goes to | Task |
 |---|---|---|---|---|
-| `TrailView` | `CastOverlay.swift`, `TrailView+*.swift` | trail, no-match banner; the geometry is in `WandCore` | SwiftUI `Canvas` | t-zcdp |
-| `HUDContentView` | `HUDContentView.swift` | assist cards, badge, armed cue; the layout is in `WandCore` | SwiftUI | t-zcdp |
 | `NonActivatingPanel` | `PanelController.swift` | tome panel | floor: sill `makeWindowShell`, key mode `.never` | t-akz8 |
 | `ItemRow` | `ItemRow.swift` | tome entry in all three layouts, hover, click, DnD sort | sill `ThemedListView` and `ThemedToolBarView` | t-e6x0, t-akz8 |
 | `TomePetsView` | `ItemRow.swift` | line-pets around the panel | sill `LinePetsView` | t-akz8 |
@@ -236,14 +234,12 @@ AppKit that is not its own class:
 
 | What | Where | Goes to | Task |
 |---|---|---|---|
-| overlay `NSWindow` | `CastOverlay.swift` | sill `OverlayShell` | t-zcdp |
-| `CAEmitterLayer` | `TrailView+Particles.swift` | sill `ParticleBurstView` | t-zcdp |
-| `NSVisualEffectView`, `.menu` | `CastOverlay.swift`, `PanelLayout.swift` | sill `ThemedBackdropView` with a blur | t-b0qv, then t-zcdp and t-akz8 |
+| `NSVisualEffectView`, `.menu` | `PanelLayout.swift` | sill `ThemedBackdropView` with a blur | t-akz8 |
 | `NSStackView`, `NSBox`, `NSTextField`, `NSImageView`, `NSTrackingArea`, `NSDraggingSource` | `PanelLayout.swift`, `ItemRow.swift` | sill `ThemedListView` and `ThemedToolBarView` | t-akz8 |
 | `CAKeyframeAnimation` border | `PanelController.swift` | sill `AnimatedBorderView` (`rainbow`), a SwiftUI stroke (the still ones) | t-akz8 |
 | `NSAnimationContext`: open, close | `PanelController.swift` | sill `ShellFade` for `fade`; SwiftUI for `pop` | t-akz8 |
 | global mouse-down and Esc monitors | `PanelController.swift` | stays, or a sill part; sill's `ShellDismissMonitor` watches local events only | t-e6x0 |
-| `lockFocus` image drawing | `IconResolver.swift` | SwiftUI for the icon chip and the tint of card icons | t-akz8, t-zcdp |
+| `lockFocus` image drawing | `IconResolver.swift` | SwiftUI for the icon chip | t-akz8 |
 
 The build reports two Swift 6 concurrency warnings (2026-12-23), both in this code:
 `PanelController.swift` lines 378 and 395. They go away with it.
@@ -261,5 +257,6 @@ each one checks:
 Both also film their surfaces in every look, for a comparison by eye.
 
 No gate covers the trail, badge, assist cards, decoration, animations, a second
-display, or the Homebrew build. The task that moves one of these surfaces adds its gate
-before it deletes the old implementation.
+display, or the Homebrew build. Task t-jjag adds the gate of the cast overlay. The task
+that moves another of these surfaces adds its gate before it deletes the old
+implementation.
