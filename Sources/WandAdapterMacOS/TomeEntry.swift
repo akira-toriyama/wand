@@ -188,11 +188,12 @@ struct TomeEntry {
     private func chevron(_ color: NSColor) -> NSImage {
         let symbol = NSImage(systemSymbolName: "chevron.right",
                              accessibilityDescription: nil)?
-            .withSymbolConfiguration(
-                .init(pointSize: 9, weight: .semibold)
-                    .applying(.init(paletteColors: [TomeLook.fixed(color)])))
+            .withSymbolConfiguration(.init(pointSize: 9, weight: .semibold))
         let size = symbol?.size ?? .zero
-        return mark(size, fromTheEdge: 8 + (10 - size.width) / 2) { symbol?.draw(in: $0) }
+        let color = TomeLook.fixed(color)
+        return mark(size, fromTheEdge: 8 + (10 - size.width) / 2) { rect in
+            symbol.map { IconResolver.draw($0, in: rect, color: color) }
+        }
     }
 
     /// A picture as high as the list shows it, so that it is drawn at its own

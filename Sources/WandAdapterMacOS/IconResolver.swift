@@ -305,28 +305,39 @@ enum IconResolver {
         return img
     }
 
-    /// `icon` as large as fits in `side`, in the middle of an empty `box`. A
-    /// template image gets `templateColor`.
+    /// `icon`, `side` wide, in the middle of an empty square `box`: a symbol is
+    /// as wide as the other icons, and may be higher. A template image gets
+    /// `templateColor`.
     static func framed(_ icon: NSImage, side: CGFloat, box: CGFloat,
                        templateColor: NSColor) -> NSImage {
-        let fit = side / max(icon.size.width, icon.size.height, 1)
+        let fit = min(side / max(icon.size.width, 1), box / max(icon.size.height, 1))
         let size = NSSize(width: icon.size.width * fit, height: icon.size.height * fit)
         let color = icon.isTemplate ? templateColor : nil
         let image = drawn(NSSize(width: box, height: box)) { _ in
-            let rect = NSRect(x: (box - size.width) / 2, y: (box - size.height) / 2,
-                              width: size.width, height: size.height)
-            guard let color, let context = NSGraphicsContext.current?.cgContext else {
-                return icon.draw(in: rect)
-            }
-            // In a layer of its own: `sourceIn` colors what is below the image too.
-            context.beginTransparencyLayer(auxiliaryInfo: nil)
-            icon.draw(in: rect)
-            color.setFill()
-            rect.fill(using: .sourceIn)
-            context.endTransparencyLayer()
+            // Whole pixels, or the icon is blurred on a 1x screen.
+            let pixels = NSGraphicsContext.current.map {
+                abs($0.cgContext.convertToDeviceSpace(CGSize(width: 1, height: 1)).height)
+            } ?? 1
+            draw(icon, in: NSRect(
+                x: ((box - size.width) / 2 * pixels).rounded(.down) / pixels,
+                y: ((box - size.height) / 2 * pixels).rounded(.up) / pixels,
+                width: size.width, height: size.height), color: color)
         }
         image.accessibilityDescription = icon.accessibilityDescription
         return image
+    }
+
+    /// Draws `image`; with a `color`, its shape in that color.
+    nonisolated static func draw(_ image: NSImage, in rect: NSRect, color: NSColor?) {
+        guard let color, let context = NSGraphicsContext.current?.cgContext else {
+            return image.draw(in: rect)
+        }
+        // In a layer of its own: `sourceIn` colors what is below the image too.
+        context.beginTransparencyLayer(auxiliaryInfo: nil)
+        image.draw(in: rect)
+        color.setFill()
+        rect.fill(using: .sourceIn)
+        context.endTransparencyLayer()
     }
 
     /// An image that draws itself at the scale of each screen it is on.

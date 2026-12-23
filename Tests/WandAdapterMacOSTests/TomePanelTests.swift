@@ -190,6 +190,12 @@ final class TomePanelTests: XCTestCase {
     /// The pictures at the end of a row are drawn at their own size, and turn
     /// with the title when the pointer comes.
     func testTheMarksAtTheEndOfARow() throws {
+        let sort = TomeLevel([.folder(name: "Sort", children: [item("A")])],
+                             layout: .list, look: TomeLook())
+        guard case .custom(let chevron) = sort.listItems[0].trailing else { return XCTFail() }
+        XCTAssertEqual(try peakAlpha(of: chevron),
+                       TomeLook.fixed(.secondaryLabelColor).alphaComponent, accuracy: 0.05)
+
         let level = TomeLevel([item("Cut", action: .key("cmd+x")), item("Plain")],
                               layout: .list, look: TomeLook())
         let image = { () throws -> NSImage in

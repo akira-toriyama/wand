@@ -37,6 +37,28 @@ public enum TomePanel {
     /// nothing else retains the tree once `present` returns.
     private static var current: PanelController?
 
+    /// Draws a small tome once in a window that nobody sees, before the event
+    /// taps are there. The first drawing of a process loads SwiftUI and takes
+    /// the main thread long enough, in a VM over a second, for macOS to switch
+    /// off a tap that waits for it.
+    public static func warmUp() {
+        let item = TomeItem(name: "A", header: "B", subtitle: "C", icon: "SF:circle",
+                            action: .key("cmd+a"))
+        let controller = PanelController(
+            [.item(item), .folder(name: "D", children: [])], path: "",
+            header: HeaderSpec(name: "E", icon: nil),
+            session: TomeSession(
+                look: TomeLook(),
+                target: Target(pid: 0, bundleID: "", title: "", frame: .zero),
+                onSelect: { _, _ in }))
+        controller.panel.alphaValue = 0
+        controller.panel.setContentSize(controller.level.contentSize)
+        controller.panel.orderFrontRegardless()
+        controller.panel.displayIfNeeded()
+        CATransaction.flush()
+        controller.panel.orderOut(nil)
+    }
+
     public static func present(filteredItems items: [TomeItem],
                                 target: Target,
                                 cocoaPoint: NSPoint,
