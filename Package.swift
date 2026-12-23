@@ -112,8 +112,10 @@ let package = Package(
         // Floor 12.0.0 — ConfigSchema's `Spec` decodes rows (sill#265) and
         // reads the tree of `Toml.parse`; CLIKit lists exit 3 from
         // `needsDaemon` (sill#266).
+        // Floor 13.1.0 — what the tome's rows need: `rowScale`, an accent of
+        // their own, icon effects, and the chase gap of the pets.
         .package(url: "https://github.com/akira-toriyama/sill.git",
-                 .upToNextMinor(from: "12.0.0")),
+                 .upToNextMinor(from: "13.1.0")),
         // swift-toml-edit — the family's ONE TOML implementation (Sill-1).
         // Provides the `Toml` module WandCore reads config with
         // (`Toml.parse`, which throws on a file that is not TOML).
@@ -156,7 +158,9 @@ let package = Package(
                 .product(name: "Palette", package: "sill"),
                 .product(name: "Effects", package: "sill"),
                 .product(name: "PaletteKit", package: "sill"),
+                .product(name: "ThemeKit", package: "sill"),
                 .product(name: "ThemeKitUI", package: "sill"),
+                .product(name: "ListCore", package: "sill"),
                 .product(name: "Gesture", package: "sill"),
                 // ScreenCoords: CG ↔ AppKit positions, given
                 // `NSScreen.primaryHeight` (PrimaryScreen.swift).
@@ -219,7 +223,10 @@ let package = Package(
             name: "WandAdapterMacOSTests",
             dependencies: ["WandAdapterMacOS", "WandCore",
                            .product(name: "Palette", package: "sill"),
-                           .product(name: "Effects", package: "sill")]),
+                           .product(name: "Effects", package: "sill"),
+                           .product(name: "ThemeKit", package: "sill"),
+                           .product(name: "ThemeKitUI", package: "sill"),
+                           .product(name: "ListCore", package: "sill")]),
         // The command line: `WandApp.grammar` resolved and dispatched the
         // way `main` does, minus the exit. `@testable import` of the
         // executable target is why `@main enum WandApp` is not a

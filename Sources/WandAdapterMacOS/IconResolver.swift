@@ -85,9 +85,8 @@ enum IconResolver {
             // surrounding column's footprint.
             //
             // `tintColor` path: the cached SVG carries `isTemplate =
-            // true` so AppKit can auto-tint it inside an NSImageView
-            // (tome panel). NSTextAttachment doesn't apply that auto-
-            // tint, so for callers that hand us a live colour (cast
+            // true`, and the rows of the tome tint it. NSTextAttachment
+            // doesn't apply that auto-tint, so for callers that hand us a live colour (cast
             // HUD card text) we bake the tint into a raster copy.
             // Without this the icon would render fully transparent
             // inside the card — phantom whitespace where a glyph
@@ -224,7 +223,7 @@ enum IconResolver {
     /// the column collapses to a phantom whitespace.
     ///
     /// Tome panel callers don't hit this path — they pass
-    /// `tintColor == nil` and let the row's NSImageView auto-tint the
+    /// `tintColor == nil` and let the row tint the
     /// template image based on hover state, which is the correct
     /// behaviour there (the icon needs to flip colour on hover).
     private static func tintedRaster(_ template: NSImage,
@@ -274,35 +273,71 @@ enum IconResolver {
         return "\(configDir)/\(spec)"
     }
 
+    /// Emoji, or one or two letters. Letters come as a template image, so the
+    /// row tints them like a symbol, chip included.
     private static func textIcon(_ text: String,
                                   pointSize pt: CGFloat,
                                   chip: Bool) -> NSImage? {
         // Shrink the glyph slightly when sitting on a chip so the
         // padding reads as deliberate rather than cramped.
-        let fontSize: CGFloat = chip ? pt * 0.72 : pt * 0.85
-        let attrs: [NSAttributedString.Key: Any] = [
-            .font: NSFont.systemFont(ofSize: fontSize),
-        ]
-        let attributed = NSAttributedString(string: text, attributes: attrs)
+        let attributed = NSAttributedString(string: text, attributes: [
+            .font: NSFont.systemFont(ofSize: chip ? pt * 0.72 : pt * 0.85),
+        ])
         let measured = attributed.size()
         guard measured.width > 0 && measured.height > 0 else { return nil }
-        let size = NSSize(width: pt, height: pt)
-        let img = NSImage(size: size)
-        img.lockFocus()
-        if chip {
-            // `quaternaryLabelColor` is the muted-grey baseline macOS
-            // uses for filled chips — visible against vibrant blur but
-            // soft enough not to compete with the row's title.
-            let chipRect = NSRect(origin: .zero, size: size)
-            NSColor.quaternaryLabelColor.setFill()
-            NSBezierPath(roundedRect: chipRect,
-                          xRadius: pt * 0.28, yRadius: pt * 0.28).fill()
+        let isEmoji = text.unicodeScalars.contains {
+            // U+FE0F asks for the emoji form of a character that also has a
+            // plain one ("✂️").
+            $0.properties.isEmojiPresentation || $0.value == 0xFE0F
         }
-        let origin = NSPoint(
-            x: (size.width - measured.width) / 2,
-            y: (size.height - measured.height) / 2)
-        attributed.draw(at: origin)
-        img.unlockFocus()
+        let img = drawn(side: pt) { rect in
+            if chip {
+                // The grey macOS fills a chip with in the dark appearance:
+                // 10 % of white, or of the tint.
+                (isEmoji ? NSColor.white : .black).withAlphaComponent(0.1).setFill()
+                NSBezierPath(roundedRect: rect,
+                             xRadius: pt * 0.28, yRadius: pt * 0.28).fill()
+            }
+            attributed.draw(at: NSPoint(x: (pt - measured.width) / 2,
+                                        y: (pt - measured.height) / 2))
+        }
+        img.isTemplate = !isEmoji
         return img
+    }
+
+    /// `icon` as large as fits in `side`, in the middle of an empty `box`.
+    static func framed(_ icon: NSImage, side: CGFloat, box: CGFloat) -> NSImage {
+        let fit = side / max(icon.size.width, icon.size.height, 1)
+        let size = NSSize(width: icon.size.width * fit, height: icon.size.height * fit)
+        return drawn(side: box) { _ in
+            icon.draw(in: NSRect(x: (box - size.width) / 2, y: (box - size.height) / 2,
+                                 width: size.width, height: size.height))
+        }
+    }
+
+    /// A square image that draws itself at the scale of each screen it is on.
+    /// `nonisolated`: AppKit may call `draw` on another thread, and a closure
+    /// that belongs to the main actor would trap there.
+    private nonisolated static func drawn(
+        side: CGFloat, _ draw: @escaping (NSRect) -> Void
+    ) -> NSImage {
+        NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
+            draw(rect)
+            return true
+        }
+    }
+
+    /// Fetches the web icon of `spec` if it is not in the cache, and calls
+    /// `landed` once `resolve` can return it. A failed fetch keeps the
+    /// placeholder.
+    static func fetchMissing(_ spec: String, landed: @escaping @MainActor () -> Void) {
+        let completion: @MainActor (NSImage?) -> Void = { if $0 != nil { landed() } }
+        if spec.hasPrefix("favicon:") {
+            guard let host = FaviconCache.host(from: spec),
+                  FaviconCache.shared.cached(host) == nil else { return }
+            FaviconCache.shared.loadOrFetch(host, completion: completion)
+        } else if IconSetCache.matches(spec), IconSetCache.shared.cached(spec) == nil {
+            IconSetCache.shared.loadOrFetch(spec, completion: completion)
+        }
     }
 }

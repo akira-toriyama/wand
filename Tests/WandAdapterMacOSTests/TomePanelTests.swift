@@ -1,0 +1,330 @@
+import AppKit
+import ListCore
+import Palette
+import ThemeKit
+import ThemeKitUI
+import XCTest
+@testable import WandAdapterMacOS
+import WandCore
+
+/// The tome cascade: what a level shows, and what hover, click, DnD sort and
+/// delete do to it. The pointer is played by calling what the views call.
+@MainActor
+final class TomePanelTests: XCTestCase {
+
+    private var controller: PanelController?
+    private var closed = 0
+
+    override func tearDown() async throws {
+        controller?.dismiss()
+        controller = nil
+    }
+
+    // MARK: - Fixtures
+
+    private func item(_ name: String, header: String = "", separator: Bool = false,
+                      subtitle: String = "", icon: String = "", tint: String = "",
+                      iconAnim: String = "", state: String = "", dynamic: String = "",
+                      action: Action = .shell("true")) -> PanelNode {
+        .item(TomeItem(name: name, group: [], separatorBefore: separator, apps: ["*"],
+                       header: header, subtitle: subtitle, icon: icon, tint: tint,
+                       iconAnim: iconAnim, filterTitle: "", filterShell: "",
+                       state: state, dynamic: dynamic,
+                       template: dynamic.isEmpty ? nil : TomeTemplate(
+                        kind: .shell, payload: "true", name: "{line}", icon: ""),
+                       action: action))
+    }
+
+    private var tree: [PanelNode] {
+        [item("Alpha"), item("Beta"),
+         .folder(name: "Sort", children: [
+            item("One", icon: "Ab", action: .key("cmd+shift+n")), item("Two"), item("Three")])]
+    }
+
+    /// The root panel, laid out as on the screen.
+    private func open(_ nodes: [PanelNode], layout: TomeLayout = .list,
+                      look: TomeLook = TomeLook(), edits: TomeEdits = TomeEdits(),
+                      onSelect: @escaping (TomeItem, Target) -> Void = { _, _ in },
+                      sort: Bool = true) throws -> PanelController {
+        let controller = PanelController(
+            nodes, path: "", layout: layout,
+            session: TomeSession(
+                look: look,
+                target: Target(pid: 1, bundleID: "com.example", title: "",
+                               frame: .zero),
+                edits: edits, onReorder: sort ? { _, _ in } : nil,
+                onDelete: sort ? { _, _ in } : nil, onSelect: onSelect,
+                onClose: { [weak self] in self?.closed += 1 }))
+        self.controller = controller
+        let size = controller.level.contentSize
+        controller.show(at: NSRect(origin: NSPoint(x: 100, y: 300), size: size))
+        controller.panel.contentView?.layoutSubtreeIfNeeded()
+        XCTAssertEqual(controller.level.rowRects.keys.filter { $0.isEntry }.count, nodes.count,
+                       "every row reports its frame")
+        return controller
+    }
+
+    private func id(_ label: String, in controller: PanelController) throws -> TomeRowID {
+        try XCTUnwrap(controller.level.entries.first { $0.label.hasSuffix(label) }).id
+    }
+
+    private func labels(_ controller: PanelController?) -> [String] {
+        controller?.level.entries.map(\.label) ?? []
+    }
+
+    // MARK: - Window
+
+    func testThePanelLeavesTheAppBelowItsFocus() throws {
+        let panel = try open(tree).panel
+        XCTAssertFalse(panel.canBecomeKey)
+        XCTAssertFalse(panel.canBecomeMain)
+        XCTAssertTrue(panel.styleMask.contains(.nonactivatingPanel))
+        XCTAssertFalse(panel.hidesOnDeactivate)
+        XCTAssertEqual(panel.level, .popUpMenu)
+        XCTAssertEqual(panel.collectionBehavior,
+                       [.canJoinAllSpaces, .fullScreenAuxiliary, .transient])
+        XCTAssertEqual(panel.appearance?.name, .darkAqua)
+        XCTAssertFalse(panel.hasShadow)
+        XCTAssertTrue(panel.allowsToolTipsWhenApplicationIsInactive)
+    }
+
+    // MARK: - Size and rows
+
+    func testListSizeFollowsTheFontSize() throws {
+        let level = TomeLevel([item("Alpha"), item("Beta")], layout: .list, look: TomeLook())
+        XCTAssertEqual(level.contentSize, NSSize(width: 250, height: 5 + 26 + 26 + 5))
+        var look = TomeLook()
+        look.fontSize = 26
+        look.linePets = [.chomp]
+        let large = TomeLevel([item("Alpha")], layout: .list, look: look)
+        XCTAssertEqual(large.contentSize, NSSize(width: 250 + 56, height: 10 + 52 + 56))
+    }
+
+    func testToolbarSizes() throws {
+        let toolbar = TomeLevel(tree, layout: .toolbar, look: TomeLook())
+        XCTAssertEqual(toolbar.contentSize, NSSize(width: 4 + 34 * 3 + 2 * 2 + 4, height: 42))
+        let pills = TomeLevel(tree, layout: .labeledToolbar, look: TomeLook())
+        XCTAssertEqual(pills.contentSize.height, 36)
+    }
+
+    func testRowFramesAreWhereTheChildPanelsGo() throws {
+        let root = try open(tree)
+        let sort = try XCTUnwrap(root.level.rowRects[id("Sort", in: root)])
+        XCTAssertEqual(sort, CGRect(x: 5, y: 5 + 52, width: 240, height: 26))
+        let bar = try open(tree, layout: .toolbar)
+        let button = try XCTUnwrap(bar.level.rowRects[id("Sort", in: bar)])
+        XCTAssertEqual(button, CGRect(x: 4 + 72, y: 4, width: 34, height: 34))
+    }
+
+    func testSectionsSeparatorsAndTheHeader() {
+        let entries = TomeLevel(
+            [item("A", separator: true), item("B", header: "Edit"), item("C"),
+             item("D", header: "Edit", separator: true), item("E", header: "View")],
+            layout: .list, look: TomeLook())
+        let kinds = { (items: [ListItem<TomeRowID>]) in items.map(\.id.part) }
+        XCTAssertEqual(kinds(entries.listItems),
+                       [.entry, .section, .entry, .entry, .separator, .entry, .section, .entry])
+        let app = HeaderSpec(name: "TextEdit", icon: nil)
+        let items = TomeEntry.listItems(entries.entries, header: app, look: TomeLook())
+        XCTAssertEqual(kinds(items).prefix(4), [.header, .headerRule, .separator, .entry])
+        XCTAssertTrue(items[0].isDisabled)
+    }
+
+    func testStateMarks() {
+        let level = TomeLevel(
+            [item("a", state: "on"), item("b", state: "mixed"), item("c", state: "off"),
+             item("d", state: "shell:true"), item("e", state: "shell:false")],
+            layout: .list, look: TomeLook())
+        XCTAssertEqual(level.entries.map(\.label), ["✓ a", "– b", "c", "✓ d", "e"])
+    }
+
+    func testTextOnTheSystemAccentIsWhite() throws {
+        let accent = try XCTUnwrap(NSColor(srgbRed: 0, green: 122 / 255, blue: 1, alpha: 1)
+            .blended(withFraction: 0.1, of: .black))
+        XCTAssertEqual(TomeLook().palette.bestContrast(on: accent), .white)
+    }
+
+    func testSplatoonRollsAnInkForEachEntry() {
+        let look = TomeLook(theme: wandTomePalette("splatoon"), named: "splatoon")
+        let level = TomeLevel(tree, layout: .list, look: look)
+        let inks = Set(Inks.splatoon.compactMap { HexColor($0) })
+        for entry in level.entries {
+            XCTAssertTrue(entry.ink.map(inks.contains) ?? false, entry.label)
+        }
+        XCTAssertNil(TomeLevel(tree, layout: .list, look: TomeLook()).entries[0].ink)
+    }
+
+    // MARK: - The defects of v12.1.0
+
+    func testAChildPanelKeepsTheRowSwitches() throws {
+        for on in [true, false] {
+            var look = TomeLook()
+            look.shortcutBadge = on
+            look.iconChip = on
+            let root = try open(tree, look: look)
+            root.hover(try id("Sort", in: root))
+            let one = try XCTUnwrap(root.child?.level.entries.first)
+            XCTAssertEqual(one.shortcut, on ? "⇧⌘N" : "")
+            XCTAssertEqual(try alpha(of: one.icon, x: 0.5, y: 0.06) > 0, on, "chip")
+            root.dismiss()
+        }
+    }
+
+    func testADynamicEntryHasASubtitleAnIconEffectAndItsWebIcon() throws {
+        var fetched: [String] = []
+        var landed: [@MainActor () -> Void] = []
+        let level = TomeLevel(
+            [item("Lines", subtitle: "two of them", icon: "SF:bell", iconAnim: "bounce",
+                  dynamic: "echo one"),
+             item("Site", icon: "favicon:wand.invalid", dynamic: "echo one")],
+            layout: .list, look: TomeLook(),
+            fetchIcon: { spec, done in fetched.append(spec); landed.append(done) })
+        let items = level.listItems
+        XCTAssertEqual(items[0].secondary, "two of them")
+        XCTAssertEqual(items[0].iconEffect, .bounce)
+        XCTAssertEqual(items[0].trailing, .chevron)
+        XCTAssertEqual(fetched, ["SF:bell", "favicon:wand.invalid"])
+        let placeholder = level.entries[1].icon
+        landed[1]()
+        XCTAssertFalse(level.entries[1].icon === placeholder, "resolved again")
+    }
+
+    func testAToolbarGroupShowsItsFirstTwoLetters() throws {
+        for layout in [TomeLayout.toolbar, .labeledToolbar] {
+            let level = TomeLevel(tree, layout: layout, look: TomeLook())
+            let sort = try XCTUnwrap(level.entries.last)
+            XCTAssertEqual(sort.iconSpec, "So")
+            // A template takes the color of the button's text.
+            XCTAssertEqual(sort.icon?.isTemplate, true)
+        }
+        XCTAssertNil(TomeLevel(tree, layout: .list, look: TomeLook()).entries[2].icon)
+        XCTAssertEqual(IconResolver.resolve("✂️", fontSize: 13)?.isTemplate, false)
+    }
+
+    /// projects t-d847.
+    func testASortInAChildPanelOutlivesTheHover() throws {
+        let root = try open(tree)
+        let sort = try id("Sort", in: root)
+        root.hover(sort)
+        let child = try XCTUnwrap(root.child)
+        child.move(try id("Three", in: child), above: try id("One", in: child))
+        XCTAssertEqual(labels(child), ["Three", "One", "Two"])
+        root.hover(try id("Alpha", in: root))
+        XCTAssertNil(root.child)
+        root.hover(sort)
+        XCTAssertEqual(labels(root.child), ["Three", "One", "Two"])
+    }
+
+    // MARK: - Hover and click
+
+    func testHoverOpensAndClosesTheChildPanel() throws {
+        let root = try open(tree)
+        let sort = try id("Sort", in: root)
+        root.hover(sort)
+        let child = try XCTUnwrap(root.child)
+        XCTAssertEqual(root.level.highlight, sort)
+        XCTAssertEqual(child.panel.frame.minX, root.panel.frame.minX + 245)
+        XCTAssertEqual(child.panel.frame.maxY, root.panel.frame.maxY - 57)
+        root.hover(nil)
+        XCTAssertNil(root.level.highlight)
+        XCTAssertTrue(root.child === child, "the pointer is on its way to the child")
+        root.hover(sort)
+        XCTAssertTrue(root.child === child)
+        root.hover(try id("Beta", in: root))
+        XCTAssertNil(root.child)
+        XCTAssertFalse(child.panel.isVisible)
+        XCTAssertNil(child.panel.contentView, "its clocks stop")
+    }
+
+    func testDynamicRunsOnEveryHoverAndCannotBeEdited() throws {
+        let root = try open([item("Lines", dynamic: "echo one; echo; echo two"),
+                             item("Bad", dynamic: "exit 3"), item("None", dynamic: "true")])
+        root.hover(try id("Lines", in: root))
+        XCTAssertEqual(labels(root.child), ["one", "two"])
+        XCTAssertNil(root.child?.level.onMove)
+        XCTAssertNil(root.child?.level.onSecondaryClick)
+        root.hover(try id("Bad", in: root))
+        XCTAssertEqual(labels(root.child), ["(error: exit 3)"])
+        root.hover(try id("None", in: root))
+        XCTAssertEqual(labels(root.child), ["(no items)"])
+    }
+
+    func testClickRunsALeafOnceAndClosesTheTree() throws {
+        var selected: [String] = []
+        let root = try open(tree) { item, _ in selected.append(item.name) }
+        let sort = try id("Sort", in: root)
+        root.click(sort)
+        XCTAssertEqual(closed, 0, "a group does nothing")
+        root.hover(sort)
+        let child = try XCTUnwrap(root.child)
+        let two = try id("Two", in: child)
+        child.click(two)
+        child.click(two)
+        XCTAssertEqual(selected, ["Two"])
+        XCTAssertEqual(closed, 1)
+        XCTAssertFalse(root.panel.isVisible)
+        XCTAssertFalse(child.panel.isVisible)
+    }
+
+    // MARK: - Sort and delete
+
+    func testTheGapOfADrop() {
+        let rows = TomeLevel([item("A"), item("B", header: "S", separator: true), item("C")],
+                             layout: .list, look: TomeLook()).listItems.map(\.id)
+        let (a, section, separator, b, c) = (rows[0], rows[1], rows[2], rows[3], rows[4])
+        let drop = { TomeRowID.entries(of: rows, moving: $0, above: $1) }
+        XCTAssertEqual(drop(c, section), [a, c, b])
+        XCTAssertEqual(drop(c, separator), [a, c, b])
+        XCTAssertEqual(drop(a, nil), [b, c, a])
+        XCTAssertNil(drop(a, b), "it is there already")
+        XCTAssertNil(drop(a, a))
+        XCTAssertNil(drop(c, nil))
+        XCTAssertNil(drop(section, nil))
+    }
+
+    func testDeleteKeepsTheTopEdge() throws {
+        let root = try open(tree)
+        let before = root.panel.frame
+        root.delete(try id("Alpha", in: root))
+        XCTAssertEqual(labels(root), ["Beta", "Sort"])
+        XCTAssertEqual(root.panel.frame.maxY, before.maxY)
+        XCTAssertEqual(root.panel.frame.height, before.height - 26)
+    }
+
+    func testDeletingEveryRowOfAGroupTakesTheGroupAndItsPanel() throws {
+        let root = try open(tree)
+        root.hover(try id("Sort", in: root))
+        let child = try XCTUnwrap(root.child)
+        for name in ["One", "Two", "Three"] { child.delete(try id(name, in: child)) }
+        XCTAssertNil(root.child)
+        XCTAssertEqual(labels(root), ["Alpha", "Beta"])
+        XCTAssertEqual(closed, 0)
+        for name in ["Alpha", "Beta"] { root.delete(try id(name, in: root)) }
+        XCTAssertEqual(closed, 1, "no empty tome stays")
+    }
+
+    func testOnlyAListThatTheButtonOpenedIsEdited() throws {
+        XCTAssertNotNil(try open(tree).level.onMove)
+        XCTAssertNil(try open(tree, layout: .toolbar).level.onMove)
+        XCTAssertNil(try open(tree, layout: .toolbar).level.onSecondaryClick)
+        let external = try open(tree, sort: false)
+        XCTAssertNil(external.level.onMove)
+        XCTAssertNil(external.level.onSecondaryClick)
+    }
+
+    // MARK: -
+
+    /// The alpha of `image` at a place given as a share of its size.
+    private func alpha(of image: NSImage?, x: CGFloat, y: CGFloat) throws -> CGFloat {
+        let image = try XCTUnwrap(image)
+        let rep = try XCTUnwrap(NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: 100, pixelsHigh: 100, bitsPerSample: 8,
+            samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        image.draw(in: NSRect(x: 0, y: 0, width: 100, height: 100))
+        return rep.colorAt(x: Int(x * 100), y: Int(y * 100))?.alphaComponent ?? 0
+    }
+}

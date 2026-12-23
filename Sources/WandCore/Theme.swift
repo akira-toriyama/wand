@@ -162,7 +162,6 @@ public func wandTomePalette(_ name: String) -> TomeThemePalette {
         let spec = wandSpec(name)
         return TomeThemePalette(
             accentColor:     themeHex(spec.primary),
-            accentTextColor: themeHex(spec.primary.bestForeground),
             textColor:       themeHex(spec.foreground),
             backgroundColor: themeHex(spec.background ?? HexColor(0x000000)))
     }
@@ -171,13 +170,11 @@ public func wandTomePalette(_ name: String) -> TomeThemePalette {
 extension TomeThemePalette {
     static let wandNeon = TomeThemePalette(
         accentColor: "#22d3ee",
-        accentTextColor: "#0f0a1f",
         textColor: "#ffffff",
         backgroundColor: "#0f0a1f")
 
     static let wandSplatoon = TomeThemePalette(
         accentColor: "splatoon",
-        accentTextColor: "",      // adapter picks black/white per ink luminance
         textColor: "#ffffff",
         backgroundColor: "#1a1a1a")
 }

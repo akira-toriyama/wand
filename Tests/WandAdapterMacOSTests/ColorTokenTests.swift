@@ -25,10 +25,10 @@ final class ColorTokenTests: XCTestCase {
         return color
     }
 
+    /// The accent the tome takes from `token`; nil when it took the default.
     private func tome(_ token: String) -> NSColor? {
-        TomeColors.resolve(TomeThemePalette(
-            accentColor: token, accentTextColor: "", textColor: "",
-            backgroundColor: "")).accent
+        let color = TomeLook(theme: TomeThemePalette(accentColor: token)).palette.primary
+        return color == TomeLook().palette.primary ? nil : color
     }
 
     func testColorNamesAreTheSystemColors() {

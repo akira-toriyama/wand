@@ -113,7 +113,6 @@ final class ThemeTests: XCTestCase {
     func testTomeTerminalDerivesFromSill() {
         let p = wandTomePalette("terminal")
         XCTAssertEqual(p.accentColor, "#33FF66")          // hover ← primary
-        XCTAssertEqual(p.accentTextColor, "#000000")      // ← primary.bestForeground (vivid green → black)
         XCTAssertEqual(p.textColor, "#9BFEDA")            // rows ← foreground
         XCTAssertEqual(p.backgroundColor, "#050805")      // panel ← background
     }
@@ -131,7 +130,6 @@ final class ThemeTests: XCTestCase {
         XCTAssertEqual(cast.badgeBackgroundColor, "#000000")
         let tome = wandTomePalette("chomp")
         XCTAssertEqual(tome.accentColor, "#FFEA00")
-        XCTAssertEqual(tome.accentTextColor, "#000000")
         XCTAssertEqual(tome.textColor, "#FFEA00")
         XCTAssertEqual(tome.backgroundColor, "#000000")
     }

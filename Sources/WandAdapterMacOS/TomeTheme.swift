@@ -1,10 +1,89 @@
-// Adapter-side colour resolution for the tome panel: the static
-// stroke colour per `TomeBorder` kind and `TomeColors`, the
-// NSColor mirror of Core's `TomeThemePalette` (Core stays AppKit-free).
+// The look of one tome: the `[tome.*]` settings and the colors that every
+// level of the cascade shares. Core stays AppKit-free, so its palette is
+// resolved to colors here.
 
 import AppKit
-import PaletteKit   // NSColor.parseToken
+import Effects      // LinePet, EffectSpec.rainbow (re-exports Palette)
+import Palette
+import PaletteKit
+import SwiftUI
+import ThemeKitUI
 import WandCore
+
+/// One value for the whole cascade. `openChild` hands it on as it is, so a
+/// child panel cannot miss a setting.
+struct TomeLook {
+    var fontSize = 13
+    var shortcutBadge = true
+    var iconChip = true
+    var openAnim: TomeOpenAnim = .off
+    var closeAnim: TomeCloseAnim = .off
+    var border: TomeBorder = .off
+    var borderCycleMs = 4000
+    var borderWidth = 2
+    var shadow = false
+    var linePets: [LinePet] = []
+    /// The rows, the toolbar buttons and the backdrop. Their type is the
+    /// system's in every theme.
+    let palette: ResolvedPalette
+    /// The row context menu: the same colors, in the theme's own type.
+    let menuPalette: ResolvedPalette
+    /// Each entry gets an ink of its own (`[tome].theme = "splatoon"`).
+    let rollsInk: Bool
+
+    @MainActor
+    init(theme: TomeThemePalette = TomeThemePalette(), named name: String = "system") {
+        // `neon` and `splatoon` are wand's own and not in sill's catalog. They
+        // are dark, so the system's dark inks suit them.
+        let base = resolve(paletteFor(name) ?? Theme.system.spec)
+        rollsInk = theme.accentColor.lowercased() == "splatoon"
+        let accent = NSColor.parseToken(theme.accentColor) ?? Self.systemAccent
+        palette = base.with(
+            background: .some(NSColor.parseToken(theme.backgroundColor)),
+            foreground: NSColor.parseToken(theme.textColor),
+            primary: accent,
+            selection: accent.withAlphaComponent(0.18),
+            font: .system,
+            backgroundAlpha: .some(nil))
+        menuPalette = palette.with(font: base.font)
+    }
+
+    /// The macOS accent, a shade darker. The text on a fill is black or white,
+    /// whichever contrasts more (`ResolvedPalette.onPrimary`), and the system
+    /// blue is just light enough for black; a menu of macOS has white there.
+    @MainActor
+    private static var systemAccent: NSColor {
+        var accent = NSColor.controlAccentColor
+        TomeLook.appearance?.performAsCurrentDrawingAppearance {
+            accent = NSColor.controlAccentColor.usingColorSpace(.sRGB)?
+                .blended(withFraction: 0.1, of: .black) ?? accent
+        }
+        return accent
+    }
+
+    /// The tome is dark whatever the system's setting.
+    static var appearance: NSAppearance? { NSAppearance(named: .darkAqua) }
+
+    /// `font-size` against the size the row metrics are made for.
+    var scale: CGFloat { CGFloat(fontSize) / CGFloat(TypeRole.body.token.pt) }
+    var petScale: CGFloat { max(1, scale) }
+    /// Around the panel's surface: the room for the outer half of the pets.
+    var outerMargin: CGFloat { linePets.isEmpty ? 0 : (14 * petScale).rounded() }
+
+    var listStyle: ThemedListStyle {
+        var style = ThemedListStyle()
+        style.density = .compact
+        style.rowScale = scale
+        style.selectionMode = .none
+        style.selectionInk = .solidAccent
+        style.roundedSelection = true
+        style.dragMode = .reorderBetween
+        style.showsReorderGrip = false
+        style.takesKeyboardFocus = false
+        style.vendsRowAXElements = true
+        return style
+    }
+}
 
 /// Per-kind stroke colour for non-animated `TomeBorder` cases.
 /// Lives in the adapter (Core stays AppKit-free). `.off` and
@@ -40,63 +119,5 @@ extension TomeBorder {
                 "TomeBorder.staticColor accessed for \(self)")
             return .controlAccentColor
         }
-    }
-}
-
-/// Resolved theme colours for the panel. Each field is `nil` when the
-/// corresponding `TomeThemePalette` slot was empty (or its colour
-/// string didn't parse), in which case the row/panel falls back to
-/// the system semantic colour. Adapter-layer mirror of
-/// `TomeThemePalette` — Core stays free of AppKit.
-@MainActor
-struct TomeColors {
-    let accent: NSColor?        // hover background fill
-    let accentText: NSColor?    // text colour while hovered
-    let text: NSColor?          // idle row text colour
-    /// Solid panel backdrop. When non-nil the system frosted blur is
-    /// **replaced** with a solid colour view — required for themes
-    /// that need a saturated backdrop the blur can't deliver
-    /// (chomp / terminal black, mono OLED, etc).
-    let background: NSColor?
-    /// When `true`, each `ItemRow` rolls its own random ink from
-    /// `Inks.splatoon` at init time and keeps it
-    /// across every hover. Set when the palette's `accentColor` is
-    /// the `"splatoon"` token. Panel-open creates fresh `ItemRow`
-    /// instances → fresh per-row inks; the colour only changes
-    /// when the menu is dismissed and re-opened. Matches the spec:
-    /// "each row random, fixed until the tome closes."
-    let accentRandomSplatoon: Bool
-
-    static func resolve(_ palette: TomeThemePalette) -> TomeColors {
-        let pick: (String) -> NSColor? = { s in
-            s.isEmpty ? nil : NSColor.parseToken(s)
-        }
-        let isSplatoonAccent = palette.accentColor
-            .trimmingCharacters(in: .whitespaces)
-            .lowercased() == "splatoon"
-        return TomeColors(
-            accent: isSplatoonAccent ? nil : pick(palette.accentColor),
-            accentText: pick(palette.accentTextColor),
-            text: pick(palette.textColor),
-            background: pick(palette.backgroundColor),
-            accentRandomSplatoon: isSplatoonAccent)
-    }
-
-    static let none = TomeColors(accent: nil, accentText: nil,
-                                  text: nil, background: nil,
-                                  accentRandomSplatoon: false)
-
-    /// Pick black or white text against an arbitrary fill so the
-    /// label stays legible. BT.601 luma gate at 0.55 — the Splatoon
-    /// ink palette has two brights (yellow / lime) where white-on-
-    /// white fails and a 0.5 threshold isn't enough headroom; 0.55
-    /// pushes those two onto black text and leaves the rest on
-    /// white.
-    static func legibleText(on fill: NSColor) -> NSColor {
-        let c = fill.usingColorSpace(.sRGB) ?? fill
-        let luma = 0.299 * c.redComponent
-                 + 0.587 * c.greenComponent
-                 + 0.114 * c.blueComponent
-        return luma > 0.55 ? .black : .white
     }
 }

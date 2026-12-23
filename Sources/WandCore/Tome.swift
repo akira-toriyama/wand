@@ -221,13 +221,9 @@ public struct TomeThemePalette: Sendable, Equatable {
     /// Hover-row background fill. Empty = `NSColor.controlAccentColor`
     /// (the macOS default). When a theme overrides this, the row's
     /// hover state reads in the theme's accent instead of the
-    /// generic system blue.
+    /// generic system blue. The text on it is black or white,
+    /// whichever contrasts more.
     public let accentColor: String
-    /// Text colour while a row is hovered. Empty = white (the
-    /// historical default that paired with the system blue accent).
-    /// Themes whose accent isn't dark-enough for white text override
-    /// this — e.g. yellow accent → black hover text.
-    public let accentTextColor: String
     /// Default idle row text colour. Empty = `.labelColor` (system
     /// semantic). Terminal-style themes use this to keep every row
     /// in the theme's signature hue.
@@ -242,11 +238,9 @@ public struct TomeThemePalette: Sendable, Equatable {
     public let backgroundColor: String
 
     public init(accentColor: String = "",
-                accentTextColor: String = "",
                 textColor: String = "",
                 backgroundColor: String = "") {
         self.accentColor = accentColor
-        self.accentTextColor = accentTextColor
         self.textColor = textColor
         self.backgroundColor = backgroundColor
     }

@@ -26,7 +26,7 @@
 //     `present(...)` dismisses the first.
 
 import AppKit
-import Effects   // drawLinePets (shared line-pet drawing; re-exports Palette)
+import Effects   // LinePet (re-exports Palette)
 import Foundation
 import WandCore
 
@@ -64,64 +64,39 @@ public enum TomePanel {
                      + "panel suppressed")
             return
         }
-        // Hidden filter first (deleted rows drop, emptied folders
-        // prune), then the DnD order re-applies to what's left.
-        // `counterTomeShown` was already bumped by the caller;
-        // the rare "every visible item was session-deleted" case
-        // below skews it by one — accepted, the counter reads as
-        // "panel requested with visible items".
-        let built = PanelTree.applyHidden(PanelTree.build(from: items),
-                                           path: "", hidden: hiddenOverride)
-        guard !built.isEmpty else {
+        // The caller has counted the tome as shown already
+        // (`counterTomeShown`), so the rare tome whose every visible entry
+        // was deleted counts one too many.
+        let edits = TomeEdits(order: orderOverride, hidden: hiddenOverride)
+        let nodes = edits.applied(to: PanelTree.build(from: items), path: "")
+        guard !nodes.isEmpty else {
             log.line("tome-panel: all items session-deleted for "
                      + "\(target.bundleID) — panel suppressed")
             return
         }
-        let nodes = PanelTree.applyOrder(built, path: "",
-                                          override: orderOverride)
-        let colors = TomeColors.resolve(palette)
-        // Header (app icon + name) only makes sense on the vertical
-        // list — in toolbar mode the panel is a single horizontal row
-        // and a header banner doesn't fit visually.
+        var look = TomeLook(theme: palette, named: themeName)
+        look.fontSize = fontSize
+        look.shortcutBadge = shortcutBadge
+        look.iconChip = iconChip
+        look.openAnim = openAnim
+        look.closeAnim = closeAnim
+        look.border = border
+        look.borderCycleMs = borderCycleMs
+        look.borderWidth = borderWidth
+        look.shadow = shadow
+        look.linePets = linePets
+        // A toolbar is a single row, with no place for the app's icon and name.
         let header = layout == .list
-            ? PanelLayout.makeHeaderSpec(for: target)
+            ? PanelLayout.makeHeaderSpec(for: target, fontSize: fontSize)
             : nil
-        // Outer margin around bg — needed by any decoration that sits
-        // OUTSIDE the panel content rather than inside it. Two sources
-        // contribute. `line-pets` ride the rim and need ~14 pt
-        // (scaled by `fontSize`) so the panel window doesn't clip
-        // their outer half.
-        let petScale = max(1.0, CGFloat(fontSize) / 13.0)
-        let outerMargin: CGFloat = linePets.isEmpty
-            ? 0 : round(14 * petScale)
-        let (content, rows) = PanelLayout.buildContent(
-            nodes: nodes, header: header, layout: layout,
-            shortcutBadge: shortcutBadge, iconChip: iconChip,
-            fontSize: fontSize,
-            colors: colors, outerMargin: outerMargin)
-        let frame = PanelLayout.placeRoot(
-            atCursor: cocoaPoint, contentSize: content.fittingSize)
         let controller = PanelController(
-            content: content, rows: rows, frame: frame,
-            layout: layout,
-            target: target, onSelect: onSelect,
-            isRoot: true,
-            panelPath: "",
-            onReorder: onReorder,
-            themeName: themeName,
-            onDelete: onDelete,
-            hidden: hiddenOverride,
-            openAnim: openAnim,
-            closeAnim: closeAnim,
-            border: border,
-            borderCycleMs: borderCycleMs,
-            borderWidth: borderWidth,
-            shadow: shadow,
-            linePets: linePets,
-            fontSize: fontSize,
-            colors: colors,
-            onDismissRoot: { current = nil })
+            nodes, path: "", layout: layout, header: header,
+            session: TomeSession(
+                look: look, target: target, edits: edits,
+                onReorder: onReorder, onDelete: onDelete, onSelect: onSelect,
+                onClose: { current = nil }))
         current = controller
-        controller.show()
+        controller.show(at: PanelLayout.placeRoot(
+            atCursor: cocoaPoint, contentSize: controller.level.contentSize))
     }
 }
