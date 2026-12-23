@@ -71,8 +71,28 @@ final class TomeTapTests: XCTestCase {
         for off in [CGEventType.tapDisabledByTimeout, .tapDisabledByUserInput] {
             let source = makeSource()
             XCTAssertTrue(try send(.otherMouseDown, to: source))
-            XCTAssertNotNil(source.handle(type: off, event: try event(.otherMouseUp)))
+            // Not XCTAssertNotNil: it reads the event, which is freed by then.
+            XCTAssertFalse(source.handle(type: off, event: try event(.otherMouseUp)) == nil)
             XCTAssertFalse(try send(.otherMouseUp, to: source))
+        }
+    }
+
+    /// The tap's caller releases an event as often as it retained it. A
+    /// retain that comes back with a passed event leaks the event.
+    func testAPassedEventComesBackWithoutARetain() throws {
+        let source = makeSource()
+        for (type, button, flags) in [
+            (CGEventType.otherMouseUp, Trigger.Button.middle, CGEventFlags()),
+            (.otherMouseDown, .middle, .maskCommand),
+            (.otherMouseDown, .side1, []),
+            (.tapDisabledByTimeout, .middle, []),
+        ] {
+            let event = try event(.otherMouseUp, button, flags)
+            let before = CFGetRetainCount(event)
+            let passed = source.handle(type: type, event: event) != nil
+            let after = CFGetRetainCount(event)
+            XCTAssertTrue(passed)
+            XCTAssertEqual(after, before, "\(type) \(button)")
         }
     }
 }

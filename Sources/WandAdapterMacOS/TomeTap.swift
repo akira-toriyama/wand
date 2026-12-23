@@ -58,7 +58,7 @@ public final class MacOSTomeSource: TomeSource, @unchecked Sendable {
             place: .headInsertEventTap,
             options: .listenOnly,
             eventsOfInterest: mask,
-            callback: { _, _, e, _ in Unmanaged.passRetained(e) },
+            callback: { _, _, e, _ in Unmanaged.passUnretained(e) },
             userInfo: nil
         ) else { return false }
         CGEvent.tapEnable(tap: tap, enable: false)
@@ -77,7 +77,7 @@ public final class MacOSTomeSource: TomeSource, @unchecked Sendable {
             options: .defaultTap,
             eventsOfInterest: mask,
             callback: { _, type, event, refcon in
-                guard let refcon else { return Unmanaged.passRetained(event) }
+                guard let refcon else { return Unmanaged.passUnretained(event) }
                 let me = Unmanaged<MacOSTomeSource>
                     .fromOpaque(refcon).takeUnretainedValue()
                 return me.handle(type: type, event: event)
@@ -122,7 +122,7 @@ public final class MacOSTomeSource: TomeSource, @unchecked Sendable {
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
             _ = swallow.swallows(.tapDisabled)
             log.line("tome-tap: re-enabled after disable (\(type.rawValue))")
-            return Unmanaged.passRetained(event)
+            return Unmanaged.passUnretained(event)
         }
 
         if type == downType {
@@ -130,7 +130,7 @@ public final class MacOSTomeSource: TomeSource, @unchecked Sendable {
             // by button number so a side-button click doesn't fire a
             // middle-configured menu (and vice versa).
             guard matchesConfiguredButton(event) else {
-                return Unmanaged.passRetained(event)
+                return Unmanaged.passUnretained(event)
             }
             // Modifier gate — only fire when the configured modifiers
             // match exactly. An empty `modifiers` requires NO modifier
@@ -139,7 +139,7 @@ public final class MacOSTomeSource: TomeSource, @unchecked Sendable {
             guard swallow.swallows(
                 .down(ours: event.matches(expectedFlags: expectedFlags)))
             else {
-                return Unmanaged.passRetained(event)
+                return Unmanaged.passUnretained(event)
             }
 
             let point = event.location  // CG global, Y-down
@@ -176,7 +176,7 @@ public final class MacOSTomeSource: TomeSource, @unchecked Sendable {
             return nil
         }
 
-        return Unmanaged.passRetained(event)
+        return Unmanaged.passUnretained(event)
     }
 
     /// `.otherMouseDown` carries middle / side1 / side2; the trigger
