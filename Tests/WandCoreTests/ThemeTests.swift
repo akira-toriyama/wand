@@ -72,19 +72,19 @@ final class ThemeTests: XCTestCase {
 
     // Config clamps theme to the native default.
 
-    func testConfigClampsCutThemeToSystem() {
-        XCTAssertEqual(WandConfig.parse("[cast]\ntheme = \"nord\"").theme, "system")
-        XCTAssertEqual(WandConfig.parse("[tome]\ntheme = \"aurora\"").tome.theme, "system")
+    func testConfigClampsCutThemeToSystem() throws {
+        XCTAssertEqual(try WandConfig.parse("[cast]\ntheme = \"nord\"").theme, "system")
+        XCTAssertEqual(try WandConfig.parse("[tome]\ntheme = \"aurora\"").tome.theme, "system")
     }
 
-    func testConfigDefaultThemeIsSystem() {
-        XCTAssertEqual(WandConfig.parse("").theme, "system")
-        XCTAssertEqual(WandConfig.parse("").tome.theme, "system")
+    func testConfigDefaultThemeIsSystem() throws {
+        XCTAssertEqual(try WandConfig.parse("").theme, "system")
+        XCTAssertEqual(try WandConfig.parse("").tome.theme, "system")
     }
 
-    func testConfigKeepsValidTheme() {
-        XCTAssertEqual(WandConfig.parse("[cast]\ntheme = \"dracula\"").theme, "dracula")
-        XCTAssertEqual(WandConfig.parse("[tome]\ntheme = \"gruvbox\"").tome.theme, "gruvbox")
+    func testConfigKeepsValidTheme() throws {
+        XCTAssertEqual(try WandConfig.parse("[cast]\ntheme = \"dracula\"").theme, "dracula")
+        XCTAssertEqual(try WandConfig.parse("[tome]\ntheme = \"gruvbox\"").tome.theme, "gruvbox")
     }
 
     // Cast palette derives from sill roles (Q5 maximal map).
@@ -136,8 +136,8 @@ final class ThemeTests: XCTestCase {
         XCTAssertEqual(tome.backgroundColor, "#000000")
     }
 
-    func testChompThemeKeepsTheTrailKeys() {
-        let trail = WandConfig.parse("""
+    func testChompThemeKeepsTheTrailKeys() throws {
+        let trail = try WandConfig.parse("""
         [cast]
         theme = "chomp"
         [cast.overlay.trail]

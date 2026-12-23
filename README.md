@@ -247,8 +247,10 @@ identity and restarts the daemon. Details:
 wand is **config.toml-driven** — there is no settings GUI by
 design. The `curl` line above drops the template at
 `~/.config/wand/config.toml`. Out-of-range / unknown values clamp
-silently to defaults — a typo can never break the daemon. Validate
-explicitly with `wand config --validate`.
+to defaults — a typo in a key or a value can never break the daemon.
+A file that is not valid TOML is refused whole: a running daemon keeps
+the config it has, and `wand daemon --show` says why; wand does not
+start on such a file. Validate explicitly with `wand config --validate`.
 
 > **`[failsafe]` is mandatory** — the daemon and `wand config
 > --validate` both refuse to run without it. The bundled template

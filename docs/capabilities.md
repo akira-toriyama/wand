@@ -139,7 +139,7 @@ cannot drop one.
 | `[exclude].apps` stops both the cast and the tome | in an excluded app the trail still draws, in the no-match color |
 | Held-button timeout and emergency release key | `[failsafe]`; wand does not start without the block |
 | An event tap that macOS disables is enabled again | a stroke in progress is dropped |
-| Saving `config.toml` reloads it | a stroke in progress is dropped; the trigger buttons, `[tome].enabled`, and turning the overlay on need a restart, and `wand daemon --show` lists them as `pending-restart`; `[failsafe]` needs one too, and is not listed |
+| Saving `config.toml` reloads it | a file that is not TOML changes nothing, and `wand daemon --show` says why; a stroke in progress is dropped; the trigger buttons, `[tome].enabled`, and turning the overlay on need a restart, and `wand daemon --show` lists them as `pending-restart`; `[failsafe]` needs one too, and is not listed |
 
 ## 6. Keyboard and mouse
 

@@ -53,20 +53,25 @@ extension WandApp {
             onChange: { reloadTarget?.reload(cause: "file-change") })
         watcher.start()
 
-        let cfg = WandConfig.load()
+        // A file that is not TOML shows no `[failsafe]` block, so the daemon
+        // does not start on it either: running on the defaults would be the
+        // silent safety net that config.toml's `[failsafe]` comment rules out.
+        let cfg: WandConfig
+        do {
+            cfg = try WandConfig.load()
+        } catch {
+            refuseToStart("config.toml is not parseable (\(error))", unparseableMessage(error))
+        }
         // A1: run the strict schema validate on the daemon load path too and
         // surface violations as WARNINGS (does NOT reject — load() already
         // clamped/dropped; this only makes the mismatches visible in the log,
         // matching facet/perch).
         WandConfig.warnSchemaViolations(
             (try? String(contentsOfFile: WandConfig.path, encoding: .utf8)) ?? "")
-        // `[failsafe]` is mandatory (CLAUDE.md "Safety invariants"): the one
-        // config problem the daemon refuses to start on — the same words
-        // `config --validate` fails with.
+        // `[failsafe]` is mandatory (CLAUDE.md "Safety invariants"): the
+        // daemon refuses with the words `config --validate` fails with.
         guard cfg.failsafeBlockPresent else {
-            FileHandle.standardError.write(Data((failsafeMissingMessage + "\n").utf8))
-            log.line("startup: [failsafe] block missing — refusing to start")
-            exit(1)
+            refuseToStart("[failsafe] block missing", failsafeMissingMessage)
         }
 
         let app = NSApplication.shared
@@ -278,5 +283,13 @@ extension WandApp {
             app.run()
         }
         exit(0)
+    }
+
+    /// The config does not let the daemon run. `reason` goes to the log,
+    /// `message` to whoever started it.
+    private static func refuseToStart(_ reason: String, _ message: String) -> Never {
+        FileHandle.standardError.write(Data((message + "\n").utf8))
+        log.line("startup: \(reason) — refusing to start")
+        exit(1)
     }
 }
