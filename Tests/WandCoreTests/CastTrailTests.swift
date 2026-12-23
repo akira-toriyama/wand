@@ -134,6 +134,11 @@ final class CastTrailTests: XCTestCase {
         XCTAssertEqual([paws.spacing, paws.pointSize, paws.outlinePad], [36, 18, 1.5])
     }
 
+    func testATrailThatEndsOnItsSpacingHasOneMarkThere() {
+        let paws = PawTrail(width: 2)   // 24 pt apart, on a trail of 120 pt
+        XCTAssertEqual(paws.prints(along: marks(every: paws.spacing)).count, 6)
+    }
+
     private func assertEqual(_ a: [CGPoint], _ b: [(CGFloat, CGFloat)],
                              line: UInt = #line) {
         XCTAssertEqual(a.count, b.count, line: line)

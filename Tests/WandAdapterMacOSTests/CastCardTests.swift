@@ -174,8 +174,8 @@ final class CastCardTests: XCTestCase {
         overlay.clear()
         try await Task.sleep(for: .milliseconds(150))
         stroke(overlay)
-        overlay.clear()
         let start = ContinuousClock.now
+        overlay.clear()
         while overlay.view.holdingFinal { try await Task.sleep(for: .milliseconds(5)) }
         XCTAssertGreaterThanOrEqual(ContinuousClock.now - start, .milliseconds(300))
     }

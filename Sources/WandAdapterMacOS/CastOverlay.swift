@@ -356,7 +356,7 @@ final class TrailView: NSView {
     /// Hold-and-fade for the trail when a rule fires. Set in `reset()`
     /// when the fires card was on screen at mouse-up. While true the
     /// trail keeps drawing (snapped to clean orthogonal lines via
-    /// `commitFinalSegment`) instead of vanishing instantly, so the
+    /// `CastTrail.finish`) instead of vanishing instantly, so the
     /// user sees the completed gesture as a tidy polyline for a beat
     /// before it fades out.
     var holdingFinal: Bool = false
