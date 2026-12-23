@@ -4,10 +4,12 @@
 // gesture's right-button-drag and the tome's middle-click never
 // fight over a single mask.
 //
-// We consume BOTH down and up of the trigger button: if we ate the
-// down but let the up through, the foreground app would see a
+// We consume BOTH down and up of a click that opens the tome: if we ate
+// the down but let the up through, the foreground app would see a
 // phantom mouse-up without a paired down and confuse its own click
-// tracking.
+// tracking. Every other up of the button passes (`ButtonSwallow`): an
+// up without its app-side down is noise, a down without its up is a
+// button that stays pressed.
 
 import AppKit
 import ApplicationServices
@@ -20,7 +22,14 @@ public final class MacOSTomeSource: TomeSource, @unchecked Sendable {
     private let trigger: Trigger
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
-    private var handler: (@Sendable (TomeEvent) -> Void)?
+    /// Set by `start`; tests set it alone, to install no tap.
+    var handler: (@Sendable (TomeEvent) -> Void)?
+    private var swallow = ButtonSwallow()
+
+    /// The one target lookup. A property only so that tests, which run
+    /// without the Accessibility grant, can stand in a target.
+    var resolveTarget: (CGPoint) -> Target? = AXTarget.resolveAt(point:)
+
     // Precomputed at init so the hot-path callback doesn't rebuild
     // them per event. Trigger is immutable post-init (a config
     // change needs a daemon restart, surfaced as pending-restart),
@@ -103,12 +112,16 @@ public final class MacOSTomeSource: TomeSource, @unchecked Sendable {
         // `pending-restart` in `daemon --show`.
     }
 
-    private func handle(type: CGEventType,
-                        event: CGEvent) -> Unmanaged<CGEvent>? {
+    /// The tap callback's body; internal so tests can feed it events
+    /// without a tap.
+    func handle(type: CGEventType,
+                event: CGEvent) -> Unmanaged<CGEvent>? {
         // The tap is auto-disabled on timeout or user-input throttling;
         // re-arm so the next click still fires the menu.
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
+            _ = swallow.swallows(.tapDisabled)
+            log.line("tome-tap: re-enabled after disable (\(type.rawValue))")
             return Unmanaged.passRetained(event)
         }
 
@@ -123,7 +136,9 @@ public final class MacOSTomeSource: TomeSource, @unchecked Sendable {
             // match exactly. An empty `modifiers` requires NO modifier
             // is held (a plain middle-click), so accidentally Cmd-
             // clicking still passes through to the app.
-            guard event.matches(expectedFlags: expectedFlags) else {
+            guard swallow.swallows(
+                .down(ours: event.matches(expectedFlags: expectedFlags)))
+            else {
                 return Unmanaged.passRetained(event)
             }
 
@@ -144,7 +159,7 @@ public final class MacOSTomeSource: TomeSource, @unchecked Sendable {
             // resolves under the empty bundle id. Result: middle-
             // click on Desktop shows the global subset of the menu
             // instead of being silently suppressed.
-            let target = AXTarget.resolveAt(point: point)
+            let target = resolveTarget(point)
                 ?? Target(pid: 0, bundleID: "",
                           title: "", frame: .zero, windowID: 0)
             log.line("tome-tap: down at \(point) → "
@@ -156,9 +171,8 @@ public final class MacOSTomeSource: TomeSource, @unchecked Sendable {
             return nil  // consume — don't let the foreground app see it
         }
 
-        if type == upType, matchesConfiguredButton(event) {
-            // Pair the consumed down by consuming the up too, so the
-            // foreground app's click tracking doesn't see a phantom up.
+        if type == upType, matchesConfiguredButton(event),
+           swallow.swallows(.up) {
             return nil
         }
 

@@ -197,8 +197,10 @@ down を飲み込んだので、system は押されたことを知らず、合�
     落ちると、ボタンが押されたままになる。
   - `FailsafeMonitor.postMouseUp`: 押されたままのボタンの mouseUp を post する。その直前に、system がそのボタンを
     押されていると見ていることを、`CGEventSource.buttonState` で確かめる。
-- cast の tap は、どのエラーの経路でも、mouseUp を決して飲み込んではならない。daemon のクラッシュからは回復できる
-  （OS が tap を外す）が、止められた mouseUp からは回復できない。
+- cast と tome の tap は、自分が down を飲み込んだ mouseUp のほかは、mouseUp を決して飲み込んではならない。エラーの経路、
+  trigger に合わなかったクリックの up、`FailsafeMonitor` が post した up は、どれもアプリに通す。daemon のクラッシュからは
+  回復できる（OS が tap を外す）が、止められた mouseUp からは回復できない。tome の判定は
+  [`ButtonSwallow`](Sources/WandCore/ButtonSwallow.swift) が持つ。
 - trigger の系統（bolt、scry、今後のどれでも）を足すときは、[docs/safety-roadmap.md](docs/safety-roadmap.md) の
   checklist を通す。そこには、PLANNED のもの（`--release-all`、tap の watchdog、mouseUp を post した後の確認）も記録してある。
   PLANNED のものを、使えるものとして挙げることは決してしない。
