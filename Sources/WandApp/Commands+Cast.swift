@@ -67,14 +67,14 @@ extension WandApp {
     }
 
     /// Build the overlay hint: the shape so far, plus a row per rule
-    /// reachable from here. Each row shows only the *remaining* arrows
+    /// reachable from here. Each row has only the *remaining* directions
     /// (the already-drawn prefix is stripped), and `fires` marks the
     /// rule the current shape triggers now. Capped so a permissive
     /// prefix can't grow a wall.
     static func assistHint(pattern: String, candidates: [Rule]) -> CastHint {
         let rows = candidates.prefix(6).map { r in
             CastHint.Row(
-                suffix: arrows(String(r.pattern.dropFirst(pattern.count))),
+                suffix: r.pattern.dropFirst(pattern.count).compactMap(Direction.init),
                 name: r.name,
                 icon: r.icon,
                 fires: r.pattern == pattern)
