@@ -125,14 +125,13 @@ private struct CardView: View {
 
     /// Centered on the middle of the capitals.
     private func icon(_ image: NSImage?, _ width: CGFloat) -> some View {
-        Image(nsImage: image ?? NSImage())
+        let capHeight = card.content.fonts.name.capHeight
+        return Image(nsImage: image ?? NSImage())
             .renderingMode(image?.isTemplate == true ? .template : .original)
             .resizable()
             .foregroundStyle(Color(nsColor: card.icon))
             .frame(width: card.content.iconSize, height: card.content.iconSize)
-            .alignmentGuide(.firstTextBaseline) {
-                $0[VerticalAlignment.center] + card.content.fonts.name.capHeight / 2
-            }
+            .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + capHeight / 2 }
             .frame(width: width, alignment: .leading)
             .accessibilityHidden(true)
     }
