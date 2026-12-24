@@ -41,27 +41,26 @@ struct TomeLook {
 
     @MainActor
     init(theme: TomeThemePalette = TomeThemePalette(), named name: String = "system") {
-        // `neon` and `splatoon` are wand's own and not in sill's catalog. They
-        // are dark, so the system's dark inks suit them.
-        let base = resolve(paletteFor(name) ?? Theme.system.spec)
+        // `neon` and `splatoon` are wand's own and not in sill's catalog. What
+        // they leave open, the context menu has from `terminal`.
+        let base = resolve(paletteFor(name) ?? Theme.terminal.spec)
         rollsInk = theme.accentColor.lowercased() == "splatoon"
         let themed = NSColor.parseToken(theme.accentColor)
         accent = themed ?? .controlAccentColor
         accentText = NSColor.parseToken(theme.accentTextColor)
         let background = NSColor.parseToken(theme.backgroundColor)
         isOnBlur = background == nil
-        let fill = themed ?? Self.fixed(.controlAccentColor, in: .darkAqua)
         menuPalette = base.with(
-            background: .some(background),
+            background: .some(background ?? base.background),
             foreground: NSColor.parseToken(theme.textColor),
-            primary: fill,
-            selection: fill.withAlphaComponent(0.18),
-            backgroundAlpha: .some(nil))
+            primary: themed,
+            selection: themed?.withAlphaComponent(0.18))
         // The list would draw its separators from edge to edge, and a line below
         // each section title, both in `border`. The tome has only separators,
         // which `TomeLevelView` draws.
         palette = menuPalette.with(
-            muted: .secondaryLabelColor, border: .clear, font: .system)
+            background: .some(background), muted: .secondaryLabelColor,
+            border: .clear, font: .system, backgroundAlpha: .some(nil))
     }
 
     /// The text of a toolbar button on `fill`, the ink of its own or `accent`.
@@ -82,11 +81,9 @@ struct TomeLook {
     var inkAppearance: NSAppearance.Name { isOnBlur ? .vibrantDark : .darkAqua }
 
     /// `color` as the tome shows it, for a place that takes no dynamic color.
-    func fixed(_ color: NSColor) -> NSColor { Self.fixed(color, in: inkAppearance) }
-
-    private static func fixed(_ color: NSColor, in name: NSAppearance.Name) -> NSColor {
+    func fixed(_ color: NSColor) -> NSColor {
         var fixed = color
-        NSAppearance(named: name)?.performAsCurrentDrawingAppearance {
+        NSAppearance(named: inkAppearance)?.performAsCurrentDrawingAppearance {
             fixed = color.usingColorSpace(.sRGB) ?? color
         }
         return fixed
