@@ -87,7 +87,10 @@ final class TomeLevel {
 struct TomeLevelView: View {
     let level: TomeLevel
     private var look: TomeLook { level.look }
+    @Environment(\.displayScale) private var displayScale
 
+    private static let surface = RoundedRectangle(
+        cornerRadius: PanelLayout.cornerRadius, style: .circular)
     /// From the edge of the surface to the highlight of a row.
     static let listInset: CGFloat = 5
     /// From the edge of the surface to the list, which insets the highlight
@@ -97,14 +100,12 @@ struct TomeLevelView: View {
     }
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: PanelLayout.cornerRadius,
-                                     style: .circular)
+        let shape = Self.surface
         // Up to the middle of the border's line: at the same edge, the backdrop
         // shows as a dark rim around the corners.
         let rim = look.border == .off ? 0 : CGFloat(look.borderWidth) / 2
         rows
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .clipShape(shape)
             .themedBackdrop(look.palette, in: shape.inset(by: rim))
             .overlay { border(shape).allowsHitTesting(false) }
             .padding(look.outerMargin)
@@ -115,7 +116,11 @@ struct TomeLevelView: View {
     @ViewBuilder private var rows: some View {
         if level.layout.isHorizontal {
             TomeToolBar(level: level)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipShape(Self.surface)
         } else {
+            // Not clipped to the surface: SwiftUI draws that as a mask, and no
+            // grey of the list is added to the blur through one.
             list.padding(.horizontal, listSides).padding(.vertical, Self.listInset)
         }
     }
@@ -146,6 +151,8 @@ struct TomeLevelView: View {
                                   dy: look.outerMargin + Self.listInset)
                 }
             })
+            // A separator and a section header count as the entry they belong to.
+            .insertionLineInk { level.entry(TomeRowID(node: $0.node, twin: $0.twin))?.ink }
             .dragSourceValidator(\.isEntry)
             .dropTargetValidator { drag, drop in
                 guard case .between(let next) = drop.placement else { return false }
@@ -162,12 +169,15 @@ struct TomeLevelView: View {
         .clipped()
     }
 
+    /// Where macOS draws them: 1 pt high, half a point above the middle of their
+    /// band, and on whole pixels.
     private var separators: some View {
         ZStack(alignment: .top) {
             ForEach(level.separators, id: \.self) { middle in
-                Rectangle().fill(Color(nsColor: .separatorColor))
+                Rectangle().fill(Color(nsColor: look.fixed(.separatorColor)))
+                    .blendMode(look.isOnBlur ? .plusLighter : .normal)
                     .frame(height: 1)
-                    .offset(y: middle - 0.5)
+                    .offset(y: ((middle - 1) * displayScale).rounded(.down) / displayScale)
             }
         }
         .padding(.horizontal, Self.listInset + 8 - listSides)
@@ -238,7 +248,7 @@ private struct TomeToolButton: View {
     var body: some View {
         let fill = entry.ink.map { NSColor($0) } ?? look.accent
         let ink = isLit ? look.accentText(on: fill, isInk: entry.ink != nil)
-            : look.palette.foreground
+            : look.fixed(look.palette.foreground)
         HStack(spacing: 6) {
             icon
             if isLabeled {

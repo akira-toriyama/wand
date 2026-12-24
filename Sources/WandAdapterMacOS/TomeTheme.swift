@@ -35,6 +35,9 @@ struct TomeLook {
     private let accentText: NSColor?
     /// Each entry gets an ink of its own (`[tome].theme = "splatoon"`).
     let rollsInk: Bool
+    /// The theme has no background of its own, so the rows stand on the blur.
+    /// macOS has greys of their own there, and adds them to what is below.
+    let isOnBlur: Bool
 
     @MainActor
     init(theme: TomeThemePalette = TomeThemePalette(), named name: String = "system") {
@@ -45,9 +48,11 @@ struct TomeLook {
         let themed = NSColor.parseToken(theme.accentColor)
         accent = themed ?? .controlAccentColor
         accentText = NSColor.parseToken(theme.accentTextColor)
-        let fill = themed ?? Self.listAccent
+        let background = NSColor.parseToken(theme.backgroundColor)
+        isOnBlur = background == nil
+        let fill = themed ?? Self.fixed(.controlAccentColor, in: .darkAqua)
         menuPalette = base.with(
-            background: .some(NSColor.parseToken(theme.backgroundColor)),
+            background: .some(background),
             foreground: NSColor.parseToken(theme.textColor),
             primary: fill,
             selection: fill.withAlphaComponent(0.18),
@@ -70,23 +75,18 @@ struct TomeLook {
         return luma > 0.55 ? .black : .white
     }
 
-    /// The macOS accent, a shade darker. A list row under the pointer has black
-    /// or white text, whichever contrasts more (`ResolvedPalette.onPrimary`),
-    /// and the system blue is just light enough for black; a menu of macOS has
-    /// white there.
-    @MainActor
-    private static var listAccent: NSColor {
-        fixed(.controlAccentColor).blended(withFraction: 0.1, of: .black)
-            ?? .controlAccentColor
-    }
-
     /// The tome is dark whatever the system's setting.
     static var appearance: NSAppearance? { NSAppearance(named: .darkAqua) }
 
+    /// The appearance that what stands on the backdrop has its colors from.
+    var inkAppearance: NSAppearance.Name { isOnBlur ? .vibrantDark : .darkAqua }
+
     /// `color` as the tome shows it, for a place that takes no dynamic color.
-    static func fixed(_ color: NSColor) -> NSColor {
+    func fixed(_ color: NSColor) -> NSColor { Self.fixed(color, in: inkAppearance) }
+
+    private static func fixed(_ color: NSColor, in name: NSAppearance.Name) -> NSColor {
         var fixed = color
-        appearance?.performAsCurrentDrawingAppearance {
+        NSAppearance(named: name)?.performAsCurrentDrawingAppearance {
             fixed = color.usingColorSpace(.sRGB) ?? color
         }
         return fixed
@@ -98,8 +98,26 @@ struct TomeLook {
     /// Around the panel's surface: the room for the outer half of the pets.
     var outerMargin: CGFloat { linePets.isEmpty ? 0 : (14 * petScale).rounded() }
 
-    var listStyle: ThemedListStyle {
+    @MainActor var listStyle: ThemedListStyle {
         var style = ThemedListStyle()
+        let box = IconResolver.pt(forFontSize: fontSize)
+        // The rows, the icons and the titles grow with `font-size`. What is
+        // around them, the second lines and the section headers do not.
+        style.sizes = [
+            \.twoLineRow: (38 * scale).rounded(), \.twoLineTop: 4, \.lineGap: 1,
+            \.header1: 22, \.headerInset: 13, \.headerTracking: 0,
+            \.separatorBand: 7, \.roundedRadius: 5,
+            \.leadingInset: 11, \.imageBox: box, \.iconGlyph: box,
+            \.gapImageToText: 8, \.trailingInset: 10,
+        ]
+        style.types = [
+            .sectionHeader: TypeToken(10, .semibold), .secondaryBody: TypeToken(11, .regular),
+        ]
+        style.accentSecondaryStrength = 0.85
+        style.highlightsDragGhost = true
+        style.tiltsDragGhost = false
+        style.insertionLineInset = 7
+        style.usesVibrantInks = isOnBlur
         style.density = .compact
         style.rowScale = scale
         style.selectionMode = .none

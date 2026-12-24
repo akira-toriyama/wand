@@ -154,46 +154,55 @@ struct TomeEntry {
 
     /// `isLit`: the pointer is on the row.
     func listItem(isLit: Bool) -> ListItem<TomeRowID> {
-        let ink = isLit
-            ? look.palette.bestContrast(on: self.ink.map { NSColor($0) } ?? look.palette.primary)
-            : nil
-        let trailing: TrailingAccessory = switch kind {
-        case .folder, .dynamic: .custom(chevron(ink ?? .secondaryLabelColor))
+        let onFill = look.accentText(on: ink.map { NSColor($0) } ?? look.accent,
+                                     isInk: ink != nil)
+        // The list adds the ink of a mark to the blur. On the fill, where
+        // nothing is added, a mark brings its color with it.
+        let color = isLit ? onFill : nil
+        let (trailing, markInk): (TrailingAccessory, NSColor) = switch kind {
+        case .folder, .dynamic: (.custom(chevron(color)), .secondaryLabelColor)
         case .leaf where !shortcut.isEmpty:
-            .custom(shortcutMark(ink?.withAlphaComponent(0.85) ?? .tertiaryLabelColor))
-        case .leaf, .placeholder: .none
+            (.custom(shortcutMark(color?.withAlphaComponent(0.85))), .tertiaryLabelColor)
+        case .leaf, .placeholder: (.none, .tertiaryLabelColor)
         }
-        return ListItem(id: id, image: icon.map { Self.listImage($0, look: look) },
-                        primary: label,
-                        secondary: subtitle.isEmpty ? nil : subtitle,
-                        trailing: trailing, isDisabled: !isInteractive)
-            .accented(self.ink)
+        let row = ListItem(id: id, image: icon.map { Self.listImage($0, look: look) },
+                           primary: label,
+                           secondary: subtitle.isEmpty ? nil : subtitle,
+                           trailing: trailing)
+            .accented(ink, ink: HexColor(onFill))
             .animatingIcon(iconEffect)
+            // An icon without a color of its own is grey, under the pointer too.
+            .inkingImages(leading: HexColor(look.fixed(.secondaryLabelColor)),
+                          trailing: HexColor(look.fixed(markInk)))
+        return isInteractive ? row : row.disabled(ink: HexColor(look.fixed(.tertiaryLabelColor)))
     }
 
     // The two marks at the end of a row, in the look of a macOS menu: sill's
     // own draw a frame around the shortcut and a Phosphor caret. They keep
-    // their size at every `font-size`.
+    // their size at every `font-size`. Without a `color` they are templates,
+    // which take the ink of the row's mark.
 
-    private func shortcutMark(_ color: NSColor) -> NSImage {
+    private func shortcutMark(_ color: NSColor?) -> NSImage {
         let text = NSAttributedString(string: shortcut, attributes: [
             .font: NSFont.monospacedSystemFont(ofSize: 11, weight: .regular),
-            .foregroundColor: TomeLook.fixed(color),
+            .foregroundColor: color ?? .black,
         ])
         let image = mark(text.size(), fromTheEdge: 10) { text.draw(in: $0) }
         image.accessibilityDescription = shortcut
+        image.isTemplate = color == nil
         return image
     }
 
-    private func chevron(_ color: NSColor) -> NSImage {
+    private func chevron(_ color: NSColor?) -> NSImage {
         let symbol = NSImage(systemSymbolName: "chevron.right",
                              accessibilityDescription: nil)?
             .withSymbolConfiguration(.init(pointSize: 9, weight: .semibold))
         let size = symbol?.size ?? .zero
-        let color = TomeLook.fixed(color)
-        return mark(size, fromTheEdge: 8 + (10 - size.width) / 2) { rect in
-            symbol.map { IconResolver.draw($0, in: rect, color: color) }
+        let image = mark(size, fromTheEdge: 8 + (10 - size.width) / 2) { rect in
+            symbol.map { IconResolver.draw($0, in: rect, color: color ?? .black) }
         }
+        image.isTemplate = color == nil
+        return image
     }
 
     /// A picture as high as the list shows it, so that it is drawn at its own
@@ -212,14 +221,10 @@ struct TomeEntry {
         }
     }
 
-    /// The list draws a template image a size smaller than one with colors of
-    /// its own, and in the color of the title. The icons of one tome are of one
-    /// size, and one without a color of its own is grey, under the pointer too.
+    /// The icons of one tome are of one width, whatever the size of their images.
     private static func listImage(_ icon: NSImage, look: TomeLook) -> NSImage {
-        IconResolver.framed(
-            icon, side: IconResolver.pt(forFontSize: look.fontSize),
-            box: look.listStyle.metrics.imageBox,
-            templateColor: TomeLook.fixed(.secondaryLabelColor))
+        IconResolver.framed(icon, side: look.listStyle.metrics.imageBox,
+                            in: look.inkAppearance)
     }
 
     /// `entries` as list rows: a header with the target app on top, a section
@@ -232,7 +237,8 @@ struct TomeEntry {
         if let header {
             items.append(ListItem(id: TomeRowID(part: .header),
                                   image: header.icon.map { listImage($0, look: look) },
-                                  primary: header.name, isDisabled: true))
+                                  primary: header.name, isDisabled: true)
+                .inkingImages(leading: HexColor(look.fixed(.secondaryLabelColor))))
             items.append(ListItem(id: TomeRowID(part: .headerRule), primary: "",
                                   kind: .separator))
         }
@@ -242,10 +248,9 @@ struct TomeEntry {
             if !entry.section.isEmpty, entry.section != section {
                 section = entry.section
                 id.part = .section
-                // The quietest grey, which the list has no other way to put
-                // on a header.
+                // Disabled only for its ink, the quietest grey.
                 items.append(ListItem(id: id, primary: section, kind: .sectionHeader())
-                    .accented(HexColor(TomeLook.fixed(.tertiaryLabelColor))).emphasized())
+                    .disabled(ink: HexColor(look.fixed(.tertiaryLabelColor))))
             }
             if entry.separatorBefore, !items.isEmpty {
                 id.part = .separator

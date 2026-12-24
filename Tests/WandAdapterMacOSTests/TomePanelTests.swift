@@ -99,6 +99,14 @@ final class TomePanelTests: XCTestCase {
         look.linePets = [.chomp]
         let large = TomeLevel([item("Alpha")], layout: .list, look: look)
         XCTAssertEqual(large.contentSize, NSSize(width: 250 + 56, height: 10 + 52 + 56))
+        // A second line makes the row higher. The bands keep their size.
+        let nodes = [item("A", header: "Edit", subtitle: "a"), item("B", separator: true)]
+        for (size, rows) in [(13, 38 + 26), (26, 76 + 52)] {
+            var look = TomeLook()
+            look.fontSize = size
+            XCTAssertEqual(TomeLevel(nodes, layout: .list, look: look).contentSize.height,
+                           CGFloat(10 + 22 + rows + 7), "font-size \(size)")
+        }
     }
 
     func testToolbarSizes() throws {
@@ -139,14 +147,8 @@ final class TomePanelTests: XCTestCase {
         XCTAssertEqual(level.entries.map(\.label), ["✓ a", "– b", "c", "✓ d", "e"])
     }
 
-    func testTextOnTheSystemAccentIsWhite() throws {
-        let accent = try XCTUnwrap(NSColor(srgbRed: 0, green: 122 / 255, blue: 1, alpha: 1)
-            .blended(withFraction: 0.1, of: .black))
-        XCTAssertEqual(TomeLook().palette.bestContrast(on: accent), .white)
-        XCTAssertEqual(TomeLook().accentText(on: accent, isInk: false), .white)
-    }
-
-    func testTextOnAToolbarButtonIsTheThemes() {
+    func testTextOnTheFillIsTheThemes() {
+        XCTAssertEqual(TomeLook().accentText(on: .systemBlue, isInk: false), .white)
         let look = { TomeLook(theme: wandTomePalette($0), named: $0) }
         let text = { (look: TomeLook) in look.accentText(on: look.accent, isInk: false) }
         XCTAssertEqual(text(look("chomp")), NSColor.parseToken("#000000"))
@@ -155,17 +157,57 @@ final class TomePanelTests: XCTestCase {
         XCTAssertEqual(Inks.splatoon.map { splatoon.accentText(on: $0, isInk: true) == .black },
                        [false, true, true, true, true, false, false, false, false, false],
                        "black on yellow, lime, neon green and peppermint only")
+        // The list has the same rule as the toolbars.
+        for (look, ink) in [(TomeLook(), HexColor(.white)), (look("chomp"), HexColor(.black))] {
+            XCTAssertEqual(TomeLevel(tree, layout: .list, look: look).listItems[0].accentInk, ink)
+        }
+        for entry in TomeLevel(tree, layout: .list, look: splatoon).entries {
+            let fill = NSColor(entry.ink ?? HexColor(0))
+            XCTAssertEqual(entry.listItem(isLit: false).accentInk,
+                           HexColor(splatoon.accentText(on: fill, isInk: true)), entry.label)
+        }
     }
 
-    /// Every theme keeps the greys of a macOS menu on what is not a title.
+    /// Every theme keeps the greys of a macOS menu on what is not a title: the
+    /// ones for a blur, or the ones for a surface of the theme's own.
     func testTheGreysAreTheSystems() throws {
         for name in ["system", "dracula", "splatoon"] {
             let look = TomeLook(theme: wandTomePalette(name), named: name)
+            XCTAssertEqual(look.isOnBlur, name == "system")
             XCTAssertEqual(look.palette.muted, .secondaryLabelColor, name)
-            let level = TomeLevel([item("A", header: "Edit")], layout: .list, look: look)
-            let header = level.listItems[0]
-            XCTAssertEqual(header.accent, HexColor(TomeLook.fixed(.tertiaryLabelColor)), name)
-            XCTAssertTrue(header.isEmphasized, name)
+            var grey: HexColor?
+            NSAppearance(named: name == "system" ? .vibrantDark : .darkAqua)?
+                .performAsCurrentDrawingAppearance { grey = HexColor(.tertiaryLabelColor) }
+            let rows = TomeLevel([item("A", header: "Edit"), .placeholder(label: "(no items)")],
+                                 layout: .list, look: look).listItems
+            for row in [rows[0], rows[2]] {
+                XCTAssertTrue(row.isDisabled)
+                XCTAssertEqual(row.disabledInk, grey, "\(row.primary) under \(name)")
+            }
+        }
+    }
+
+    /// macOS adds its greys to the blur. A mask between the two, which SwiftUI
+    /// also makes of a rounded clip, stops that without a word.
+    func testNothingMasksTheGreysThatAreAddedToTheBlur() throws {
+        for (name, adds) in [("system", true), ("splatoon", false)] {
+            let root = try open([item("A", header: "Edit", separator: true, subtitle: "a", icon: "SF:bell"),
+                                 item("B", separator: true, action: .key("cmd+b"))],
+                                look: TomeLook(theme: wandTomePalette(name), named: name))
+            defer { root.dismiss() }
+            var added: [Bool] = []
+            func visit(_ layer: CALayer, masked: Bool) {
+                if layer.delegate is NSVisualEffectView { return }
+                let masked = masked || layer.mask != nil
+                if layer.compositingFilter as? String == "plusL" { added.append(masked) }
+                layer.sublayers?.forEach { visit($0, masked: masked) }
+            }
+            let host = try XCTUnwrap(root.panel.contentView)
+            host.displayIfNeeded()
+            CATransaction.flush()
+            visit(try XCTUnwrap(host.layer), masked: false)
+            XCTAssertEqual(!added.isEmpty, adds, name)
+            XCTAssertFalse(added.contains(true), "\(name): a masked layer")
         }
     }
 
@@ -187,39 +229,54 @@ final class TomePanelTests: XCTestCase {
         ])
     }
 
-    /// The pictures at the end of a row are drawn at their own size, and turn
-    /// with the title when the pointer comes.
+    /// The marks at the end of a row are drawn at their own size. The list inks
+    /// them at rest; on the fill they are in the color of the title.
     func testTheMarksAtTheEndOfARow() throws {
-        let sort = TomeLevel([.folder(name: "Sort", children: [item("A")])],
-                             layout: .list, look: TomeLook())
-        guard case .custom(let chevron) = sort.listItems[0].trailing else { return XCTFail() }
-        XCTAssertEqual(try peakAlpha(of: chevron),
-                       TomeLook.fixed(.secondaryLabelColor).alphaComponent, accuracy: 0.05)
-
-        let level = TomeLevel([item("Cut", action: .key("cmd+x")), item("Plain")],
-                              layout: .list, look: TomeLook())
-        let image = { () throws -> NSImage in
-            guard case .custom(let image) = level.listItems[0].trailing else { return NSImage() }
-            return image
+        let look = TomeLook()
+        let level = TomeLevel(
+            [.folder(name: "Sort", children: [item("A")]),
+             item("Cut", action: .key("cmd+x")), item("Plain")],
+            layout: .list, look: look)
+        let greys: [NSColor] = [.secondaryLabelColor, .tertiaryLabelColor]
+        for (i, grey) in greys.enumerated() {
+            for isLit in [false, true] {
+                let row = level.entries[i].listItem(isLit: isLit)
+                guard case .custom(let mark) = row.trailing else { return XCTFail(row.primary) }
+                XCTAssertEqual(mark.size.height, look.listStyle.metrics.badgeHeight)
+                XCTAssertEqual(mark.isTemplate, !isLit, row.primary)
+                XCTAssertEqual(row.trailingInk, HexColor(look.fixed(grey)), row.primary)
+            }
         }
-        let atRest = try image()
-        XCTAssertEqual(atRest.size.height, level.look.listStyle.metrics.badgeHeight)
-        level.highlight = level.entries[0].id
-        let lit = try image()
-        XCTAssertGreaterThan(try peakAlpha(of: lit), try peakAlpha(of: atRest) + 0.3)
-        XCTAssertEqual(level.listItems[1].trailing, .none)
+        XCTAssertEqual(level.listItems[2].trailing, .none)
     }
 
     /// Plain icons in a list are grey, under the pointer too.
     func testAPlainIconInAListStaysGrey() throws {
-        let level = TomeLevel([item("Bell", icon: "SF:bell.fill")], layout: .list, look: TomeLook())
-        let grey = TomeLook.fixed(.secondaryLabelColor).alphaComponent
-        for lit in [nil, level.entries[0].id] {
-            level.highlight = lit
-            let icon = try XCTUnwrap(level.listItems[0].image)
-            XCTAssertFalse(icon.isTemplate)
-            XCTAssertEqual(try peakAlpha(of: icon), grey, accuracy: 0.02)
+        let level = TomeLevel([item("Bell", icon: "SF:bell.fill"),
+                               item("Tinted", icon: "SF:bell.fill", tint: "orange")],
+                              layout: .list, look: TomeLook())
+        for isLit in [false, true] {
+            let row = level.entries[0].listItem(isLit: isLit)
+            XCTAssertEqual(row.imageInk, HexColor(level.look.fixed(.secondaryLabelColor)))
+            let icon = try XCTUnwrap(row.image)
+            XCTAssertTrue(icon.isTemplate)
             XCTAssertNotNil(icon.accessibilityDescription)
+            XCTAssertEqual(icon.size, NSSize(width: 17, height: 17))
+        }
+        XCTAssertEqual(level.listItems[1].image?.isTemplate, false)
+    }
+
+    /// The one color of the tome that follows the system's setting.
+    func testTheChipBehindAnEmojiFollowsTheSystem() throws {
+        let app = NSApplication.shared
+        defer { app.appearance = nil }
+        for (name, white) in [(NSAppearance.Name.aqua, 0.0), (.darkAqua, 1.0)] {
+            app.appearance = NSAppearance(named: name)
+            let icon = try XCTUnwrap(IconResolver.resolve("✂️", fontSize: 13, iconChip: true))
+            let chip = try XCTUnwrap(bitmap(of: icon).colorAt(x: 50, y: 6)?
+                .usingColorSpace(.deviceRGB))
+            XCTAssertEqual(chip.alphaComponent, 0.1, accuracy: 0.01, name.rawValue)
+            XCTAssertEqual(chip.redComponent, white, accuracy: 0.05, name.rawValue)
         }
     }
 
@@ -407,12 +464,6 @@ final class TomePanelTests: XCTestCase {
     }
 
     // MARK: -
-
-    private func peakAlpha(of image: NSImage) throws -> CGFloat {
-        let rep = try bitmap(of: image)
-        return (0..<10_000).map { rep.colorAt(x: $0 % 100, y: $0 / 100)?.alphaComponent ?? 0 }
-            .max() ?? 0
-    }
 
     /// The alpha of `image` at a place given as a share of its size.
     private func alpha(of image: NSImage?, x: CGFloat, y: CGFloat) throws -> CGFloat {

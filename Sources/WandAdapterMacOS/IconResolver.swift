@@ -196,11 +196,18 @@ enum IconResolver {
             // plain one ("✂️").
             $0.properties.isEmojiPresentation || $0.value == 0xFE0F
         }
-        let img = drawn(NSSize(width: pt, height: pt)) { rect in
+        // Behind an emoji, the grey macOS fills a chip with in the system's own
+        // setting, the one color of the tome that follows it: 10 % of black or of
+        // white. Behind letters, 10 % of their tint.
+        var chipColor = NSColor.black.withAlphaComponent(0.1)
+        if isEmoji {
+            NSApplication.shared.effectiveAppearance.performAsCurrentDrawingAppearance {
+                chipColor = NSColor.quaternaryLabelColor.usingColorSpace(.sRGB) ?? chipColor
+            }
+        }
+        let img = drawn(NSSize(width: pt, height: pt)) { [chipColor] rect in
             if chip {
-                // The grey macOS fills a chip with in the dark appearance:
-                // 10 % of white, or of the tint.
-                (isEmoji ? NSColor.white : .black).withAlphaComponent(0.1).setFill()
+                chipColor.setFill()
                 NSBezierPath(roundedRect: rect,
                              xRadius: pt * 0.28, yRadius: pt * 0.28).fill()
             }
@@ -211,24 +218,26 @@ enum IconResolver {
         return img
     }
 
-    /// `icon`, `side` wide, in the middle of an empty square `box`: a symbol is
-    /// as wide as the other icons, and may be higher. A template image gets
-    /// `templateColor`.
-    static func framed(_ icon: NSImage, side: CGFloat, box: CGFloat,
-                       templateColor: NSColor) -> NSImage {
-        let fit = min(side / max(icon.size.width, 1), box / max(icon.size.height, 1))
+    /// `icon`, as large as it can be in the middle of a square of `side`. Its
+    /// dynamic colors are those of `appearance`; a template stays one.
+    static func framed(_ icon: NSImage, side: CGFloat,
+                       in appearance: NSAppearance.Name) -> NSImage {
+        let fit = side / max(icon.size.width, icon.size.height, 1)
         let size = NSSize(width: icon.size.width * fit, height: icon.size.height * fit)
-        let color = icon.isTemplate ? templateColor : nil
-        let image = drawn(NSSize(width: box, height: box)) { _ in
+        let color: NSColor? = icon.isTemplate ? .black : nil
+        let image = drawn(NSSize(width: side, height: side)) { _ in
             // Whole pixels, or the icon is blurred on a 1x screen.
             let pixels = NSGraphicsContext.current.map {
                 abs($0.cgContext.convertToDeviceSpace(CGSize(width: 1, height: 1)).height)
             } ?? 1
-            draw(icon, in: NSRect(
-                x: ((box - size.width) / 2 * pixels).rounded(.down) / pixels,
-                y: ((box - size.height) / 2 * pixels).rounded(.up) / pixels,
-                width: size.width, height: size.height), color: color)
+            NSAppearance(named: appearance)?.performAsCurrentDrawingAppearance {
+                draw(icon, in: NSRect(
+                    x: ((side - size.width) / 2 * pixels).rounded(.down) / pixels,
+                    y: ((side - size.height) / 2 * pixels).rounded(.up) / pixels,
+                    width: size.width, height: size.height), color: color)
+            }
         }
+        image.isTemplate = icon.isTemplate
         image.accessibilityDescription = icon.accessibilityDescription
         return image
     }
