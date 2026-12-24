@@ -270,7 +270,7 @@ date it was last checked against the code.
 - [commit-convention.md](commit-convention.md) — pointer to the
   fleet commit convention
 - [packaging/homebrew/README.md](../packaging/homebrew/README.md) —
-  release flow + TCC grant persistence across `brew upgrade`
+  the formula's source + TCC grant persistence across `brew upgrade`
 - [facet's architecture.md](https://github.com/akira-toriyama/facet/blob/main/docs/architecture.md)
   — same hexagonal pattern, different domain; its CLAUDE.md
   References list the hexagonal / Clean Architecture / DDD
