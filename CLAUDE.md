@@ -412,6 +412,9 @@ wand は **headless** である（`LSUIElement`、Dock のアイコンもウィ�
 - **docs は英語だけで書き、コードを第一にする**。fleet の
   [doc-consistency policy](https://github.com/akira-toriyama/.github/blob/main/docs/doc-consistency-policy.md) に従う（翻訳は
   保存しない。日本語で読む人は、英語の docs をその場で訳す。真実はコードと CLI にあり、docs はそれを指す）。
+- **release と formula**: 手順の正本は、hub の
+  [docs/app-release.md](https://github.com/akira-toriyama/.github/blob/main/docs/app-release.md)。wand の formula は
+  [packaging/homebrew/wand.rb](packaging/homebrew/wand.rb) で直す。tap の `Formula/wand.rb` はその写し。
 - ソースを編集したら、turn を終える前に **`swift build` が通らなければならない**。
 
 ## 参考資料
