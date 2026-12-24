@@ -320,14 +320,11 @@ final class TomePanelTests: XCTestCase {
             row.cacheDisplay(in: row.bounds, to: old)
             let new = try bitmap(of: IconResolver.framed(
                 icon, side: 17, on: row.bounds.size, x: 4, in: .darkAqua), side: 54)
-            var most: CGFloat = 0
-            for y in 0..<54 {
-                for x in 0..<54 {
-                    most = max(most, abs((old.colorAt(x: x, y: y)?.alphaComponent ?? 0)
-                                         - (new.colorAt(x: x, y: y)?.alphaComponent ?? 0)))
-                }
+            // The same pixels on a 2x screen. A view on a 1x screen, as on CI, has
+            // a coarser drawing of its own, so this asks for the same point only.
+            for (was, now) in zip(ink(of: old), ink(of: new)) {
+                XCTAssertLessThanOrEqual(abs(was - now), 2, "\(name): \(ink(of: old)), \(ink(of: new))")
             }
-            XCTAssertLessThan(most, 0.05, name)
         }
     }
 
@@ -534,6 +531,19 @@ final class TomePanelTests: XCTestCase {
     private func alpha(of image: NSImage?, x: CGFloat, y: CGFloat) throws -> CGFloat {
         try bitmap(of: XCTUnwrap(image))
             .colorAt(x: Int(x * 100), y: Int(y * 100))?.alphaComponent ?? 0
+    }
+
+    /// The left, upper, right and lower edge of what is drawn, in pixels.
+    private func ink(of map: NSBitmapImageRep) -> [Int] {
+        var xs: [Int] = [], ys: [Int] = []
+        for y in 0..<map.pixelsHigh {
+            for x in 0..<map.pixelsWide
+            where (map.colorAt(x: x, y: y)?.alphaComponent ?? 0) > 0.3 {
+                xs.append(x)
+                ys.append(y)
+            }
+        }
+        return [xs.min() ?? 0, ys.min() ?? 0, xs.max() ?? 0, ys.max() ?? 0]
     }
 
     private func blank(side: Int) throws -> NSBitmapImageRep {
