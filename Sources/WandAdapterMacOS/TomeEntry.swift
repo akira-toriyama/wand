@@ -223,9 +223,11 @@ struct TomeEntry {
 
     /// The icons of one tome are of one width, whatever the size of their images.
     private static func listImage(_ icon: NSImage, look: TomeLook) -> NSImage {
-        IconResolver.framed(icon, side: IconResolver.pt(forFontSize: look.fontSize),
-                            box: look.listStyle.metrics.imageBox,
-                            in: look.inkAppearance)
+        let box = look.listStyle.metrics.imageBox
+        return IconResolver.framed(
+            icon, side: IconResolver.pt(forFontSize: look.fontSize),
+            on: NSSize(width: box, height: box), x: TomeLook.iconMargin,
+            in: look.inkAppearance)
     }
 
     /// `entries` as list rows: a header with the target app on top, a section

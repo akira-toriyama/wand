@@ -261,7 +261,7 @@ final class TomePanelTests: XCTestCase {
             let icon = try XCTUnwrap(row.image)
             XCTAssertTrue(icon.isTemplate)
             XCTAssertNotNil(icon.accessibilityDescription)
-            XCTAssertEqual(icon.size, NSSize(width: 18, height: 18))
+            XCTAssertEqual(icon.size, NSSize(width: 26, height: 26))
         }
         XCTAssertEqual(level.listItems[1].image?.isTemplate, false)
     }
@@ -274,13 +274,50 @@ final class TomePanelTests: XCTestCase {
             $0.fill()
             return true
         }
-        let icon = IconResolver.framed(square, side: 17, box: 18, in: .darkAqua)
-        for (scale, ink) in [(1, 0..<17), (2, 1..<35)] {
-            let map = try bitmap(of: icon, side: 18 * scale)
+        let icon = IconResolver.framed(
+            square, side: 17, on: NSSize(width: 26, height: 26), x: 4, in: .darkAqua)
+        for (scale, ink) in [(1, 4..<21), (2, 9..<43)] {
+            let map = try bitmap(of: icon, side: 26 * scale)
             let rows = (0..<map.pixelsHigh).filter {
-                (map.colorAt(x: 4 * scale, y: $0)?.alphaComponent ?? 0) > 0.5
+                (map.colorAt(x: 8 * scale, y: $0)?.alphaComponent ?? 0) > 0.5
             }
             XCTAssertEqual(rows, Array(ink), "\(scale)x")
+        }
+    }
+
+    /// The icons are as large as an `NSImageView` draws them, which gives a narrow
+    /// symbol more height, and in the same place.
+    func testAnIconIsDrawnAsAnImageViewDrawsIt() throws {
+        for name in ["bell.fill", "text.bubble", "folder", "key", "pause", "trash", "keyboard"] {
+            let icon = try XCTUnwrap(IconResolver.resolve("SF:\(name)", fontSize: 13))
+            // 27 less 17 is even: no half pixel, which AppKit rounds by the screen.
+            let row = NSView(frame: NSRect(x: 0, y: 0, width: 27, height: 27))
+            let view = NSImageView()
+            view.translatesAutoresizingMaskIntoConstraints = false
+            view.imageScaling = .scaleProportionallyUpOrDown
+            view.contentTintColor = .black
+            view.image = icon
+            row.addSubview(view)
+            NSLayoutConstraint.activate([
+                view.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: 4),
+                view.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+                view.widthAnchor.constraint(equalToConstant: 17),
+                view.heightAnchor.constraint(equalToConstant: 17),
+            ])
+            row.layoutSubtreeIfNeeded()
+            let old = try blank(side: 54)
+            old.size = row.bounds.size
+            row.cacheDisplay(in: row.bounds, to: old)
+            let new = try bitmap(of: IconResolver.framed(
+                icon, side: 17, on: row.bounds.size, x: 4, in: .darkAqua), side: 54)
+            var most: CGFloat = 0
+            for y in 0..<54 {
+                for x in 0..<54 {
+                    most = max(most, abs((old.colorAt(x: x, y: y)?.alphaComponent ?? 0)
+                                         - (new.colorAt(x: x, y: y)?.alphaComponent ?? 0)))
+                }
+            }
+            XCTAssertLessThan(most, 0.05, name)
         }
     }
 
@@ -489,11 +526,15 @@ final class TomePanelTests: XCTestCase {
             .colorAt(x: Int(x * 100), y: Int(y * 100))?.alphaComponent ?? 0
     }
 
-    private func bitmap(of image: NSImage, side: Int = 100) throws -> NSBitmapImageRep {
-        let rep = try XCTUnwrap(NSBitmapImageRep(
+    private func blank(side: Int) throws -> NSBitmapImageRep {
+        try XCTUnwrap(NSBitmapImageRep(
             bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side, bitsPerSample: 8,
             samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
             colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+    }
+
+    private func bitmap(of image: NSImage, side: Int = 100) throws -> NSBitmapImageRep {
+        let rep = try blank(side: side)
         NSGraphicsContext.saveGraphicsState()
         defer { NSGraphicsContext.restoreGraphicsState() }
         NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)

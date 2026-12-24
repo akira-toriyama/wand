@@ -279,17 +279,20 @@ private struct TomeToolButton: View {
 
     private var icon: some View {
         let side = IconResolver.pt(forFontSize: look.fontSize) + (isLabeled ? 0 : 2)
+        let size = isLabeled ? NSSize(width: side, height: 28) : NSSize(width: 34, height: 34)
         return Group {
-            if let image = entry.icon {
+            if let icon = entry.icon {
+                let image = IconResolver.framed(
+                    icon, side: side, on: size, x: (size.width - side) / 2,
+                    in: look.inkAppearance)
                 Image(nsImage: image)
                     .renderingMode(image.isTemplate ? .template : .original)
-                    .resizable().scaledToFit()
             } else {
                 Color.clear
             }
         }
         .modifier(ToolIconEffect(effect: entry.iconEffect, isLit: isLit))
-        .frame(width: side, height: side)
+        .frame(width: size.width, height: size.height)
     }
 }
 

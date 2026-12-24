@@ -218,24 +218,36 @@ enum IconResolver {
         return img
     }
 
-    /// `icon`, as large as it can be in a square of `side`, which stands at the
-    /// left of a square of `box`, in the middle of its height. Its dynamic
+    /// `icon` on a canvas of `size`, where an `NSImageView` of `side` puts it that
+    /// stands `x` from the left and in the middle of the height. Its dynamic
     /// colors are those of `appearance`; a template stays one.
-    static func framed(_ icon: NSImage, side: CGFloat, box: CGFloat,
+    ///
+    /// The view fits the image into its frame, and the frame of a symbol is
+    /// larger than `side`, by what stands out of the symbol's alignment rect. So a
+    /// symbol is as wide as `side`, and a narrow one (`key`) is taller than that.
+    static func framed(_ icon: NSImage, side: CGFloat, on size: NSSize, x: CGFloat,
                        in appearance: NSAppearance.Name) -> NSImage {
-        let fit = side / max(icon.size.width, icon.size.height, 1)
-        let size = NSSize(width: icon.size.width * fit, height: icon.size.height * fit)
+        let inner = icon.alignmentRect
+        let frame = NSRect(x: x - inner.minX, y: (size.height - side) / 2 - inner.minY,
+                           width: side + icon.size.width - inner.width,
+                           height: side + icon.size.height - inner.height)
+        let fit = min(frame.width / max(icon.size.width, 1),
+                      frame.height / max(icon.size.height, 1))
+        let drawnSize = NSSize(width: icon.size.width * fit, height: icon.size.height * fit)
+        // In whole points from the corner of the frame, which is on a whole pixel.
+        let inset = NSPoint(x: ((frame.width - drawnSize.width) / 2).rounded(),
+                            y: ((frame.height - drawnSize.height) / 2).rounded())
         let color: NSColor? = icon.isTemplate ? .black : nil
-        let image = drawn(NSSize(width: box, height: box)) { _ in
-            // Whole pixels, or the icon is blurred on a 1x screen.
+        let image = drawn(size) { _ in
             let pixels = NSGraphicsContext.current.map {
                 abs($0.cgContext.convertToDeviceSpace(CGSize(width: 1, height: 1)).height)
             } ?? 1
             NSAppearance(named: appearance)?.performAsCurrentDrawingAppearance {
                 draw(icon, in: NSRect(
-                    x: ((side - size.width) / 2 * pixels).rounded(.down) / pixels,
-                    y: ((box - size.height) / 2 * pixels).rounded(.up) / pixels,
-                    width: size.width, height: size.height), color: color)
+                    origin: NSPoint(
+                        x: (frame.minX * pixels + 0.5).rounded(.down) / pixels + inset.x,
+                        y: (frame.minY * pixels + 0.5).rounded(.down) / pixels + inset.y),
+                    size: drawnSize), color: color)
             }
         }
         image.isTemplate = icon.isTemplate

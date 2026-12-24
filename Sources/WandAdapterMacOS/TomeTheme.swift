@@ -95,19 +95,26 @@ struct TomeLook {
     /// Around the panel's surface: the room for the outer half of the pets.
     var outerMargin: CGFloat { linePets.isEmpty ? 0 : (14 * petScale).rounded() }
 
+    /// Left of the icon of a list row, in the box that sill has for it.
+    static let iconMargin: CGFloat = 4
+
     @MainActor var listStyle: ThemedListStyle {
         var style = ThemedListStyle()
-        // 1 more than the icon: SwiftUI puts what is half a pixel off the middle
-        // lower, and the icon belongs on the upper pixel (17 in a row of 26, 1x).
-        let box = IconResolver.pt(forFontSize: fontSize) + 1
+        // Room around the icon for a tall symbol. `box` is odd or even as the row
+        // is, so that it stands on whole pixels, and the icon in it is where
+        // `IconResolver.framed` puts it.
+        let side = IconResolver.pt(forFontSize: fontSize)
+        let row = (26 * scale).rounded()
+        let box = side + 2 * Self.iconMargin
+            + (row - side).truncatingRemainder(dividingBy: 2).magnitude
         // The rows, the icons and the titles grow with `font-size`. What is
         // around them, the second lines and the section headers do not.
         style.sizes = [
             \.twoLineRow: (38 * scale).rounded(), \.twoLineTop: 4, \.lineGap: 1,
             \.header1: 22, \.headerInset: 13, \.headerTracking: 0,
             \.separatorBand: 7, \.roundedRadius: 5,
-            \.leadingInset: 11, \.imageBox: box, \.iconGlyph: box,
-            \.gapImageToText: 7, \.trailingInset: 10,
+            \.leadingInset: 11 - Self.iconMargin, \.imageBox: box, \.iconGlyph: box,
+            \.gapImageToText: 8 - (box - side - Self.iconMargin), \.trailingInset: 10,
         ]
         style.types = [
             .sectionHeader: TypeToken(10, .semibold), .secondaryBody: TypeToken(11, .regular),
