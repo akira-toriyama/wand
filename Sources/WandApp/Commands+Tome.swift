@@ -1,5 +1,6 @@
 // The client verbs that post to the daemon over the link (Control.swift):
-// `tome --open`, `daemon --reload` / `--quit`.
+// `tome --open`, `daemon --reload` / `--quit`. And `daemon --resign`, which
+// the link does without a daemon.
 
 import Foundation
 import CLIKit
@@ -62,6 +63,12 @@ extension WandApp {
     @MainActor
     static func daemonQuit(_: CLIKit.Invocation) -> CLIKit.Outcome {
         link.send(ControlCommand.quit.rawValue)
+    }
+
+    /// `wand daemon --resign`. The identity is `SIGNING_CN` in app.vars.
+    @MainActor
+    static func daemonResign(_: CLIKit.Invocation) -> CLIKit.Outcome {
+        link.resign(bundle: "Wand.app", identity: "wand Local Signing")
     }
 
     /// `path` with `~` expanded and made absolute against the current
