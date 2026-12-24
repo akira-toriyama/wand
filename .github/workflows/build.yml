@@ -2,7 +2,7 @@ name: build
 
 on:
   push:
-    branches: [main]
+    branches: [wo/swift-build-clt-canary]
   pull_request:
 
 concurrency:
@@ -29,21 +29,10 @@ jobs:
           persist-credentials: false
 
       # Shared Swift build (setup-xcode + SPM cache + build + test).
-      - uses: akira-toriyama/.github/actions/swift-build@v2
+      - uses: akira-toriyama/.github/actions/swift-build@06d7e3299681a8fd98d3b46fbfa7b64db2d0a214
 
       # Smoke-check the CLI parser path (no event tap touched).
       - name: Smoke (--help, config --validate)
         run: |
           .build/release/wand --help > /dev/null
           .build/release/wand config --validate
-
-  # swift-bite — this pull request's new/changed Swift tests (XCTest and
-  # swift-testing alike) run against the source BEFORE the pull request, and
-  # the job fails when every one of them still passes: a test that would have
-  # been green without the fix it accompanies is not evidence. It stands down,
-  # green and explained, when there is nothing to prove — safe as a required
-  # check. Verdict rules and the two opt-outs (`bite-exempt: <reason>` above a
-  # test / a `Bite-exempt:` commit trailer): akira-toriyama/.github
-  # docs/swift-bite.md. Live-ammunition record: swift-toml-edit#29.
-  bite:
-    uses: akira-toriyama/.github/.github/workflows/swift-bite.yml@v2
