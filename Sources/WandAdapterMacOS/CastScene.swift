@@ -27,8 +27,8 @@ struct CastScene {
         /// Never `off` or `random`.
         let effect: ExitEffect
         let start: TimeInterval
-        /// The colors of its dots.
-        let dotColors: [UInt32]
+        /// Of its dots. The cards that leave together share a stroke, not this.
+        let dotSeed: UInt64
         var end: TimeInterval { start + effect.duration }
     }
 
@@ -157,7 +157,7 @@ struct CastScene {
         guard effect != .off else { return }
         lastID += 1
         leaving.append(LeavingCard(id: lastID, card: card, effect: effect.rolled(), start: now,
-                                   dotColors: CastLook.dotColors.shuffled()))
+                                   dotSeed: .random(in: .min ... .max)))
     }
 
     // MARK: - Layout

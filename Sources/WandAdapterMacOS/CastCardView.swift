@@ -210,7 +210,7 @@ private struct LeavingCardView: View {
         var one = emission
         one.count = 1
         return ParticleBurstView(
-            emission: one, colors: leaving.dotColors,
+            emission: one, colors: CastLook.dotColors, seed: leaving.dotSeed,
             // The speeds and the count of `emission` have the intensity already.
             intensity: .normal, duration: effect.duration,
             radiusSpeed: CastLook.dotRadiusSpeed,

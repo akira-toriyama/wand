@@ -114,8 +114,10 @@ let package = Package(
         // `needsDaemon` (sill#266).
         // Floor 13.1.0 — `LinePetsView.maxFramesPerSecond`: the pets of a cast
         // walk 110 pt/s, which is 4 pt a frame at the default of 30.
+        // Floor 13.2.0 — `ParticleBurstView(seed:)`: every burst rolls its own
+        // dots.
         .package(url: "https://github.com/akira-toriyama/sill.git",
-                 .upToNextMinor(from: "13.1.0")),
+                 .upToNextMinor(from: "13.2.0")),
         // swift-toml-edit — the family's ONE TOML implementation (Sill-1).
         // Provides the `Toml` module WandCore reads config with
         // (`Toml.parse`, which throws on a file that is not TOML).
