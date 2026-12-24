@@ -80,6 +80,16 @@ struct TomeLook {
     /// The appearance that what stands on the backdrop has its colors from.
     var inkAppearance: NSAppearance.Name { isOnBlur ? .vibrantDark : .darkAqua }
 
+    /// `grey` added to `fill`, as the list adds it (`plusLighter`).
+    func sum(of grey: NSColor, and fill: NSColor) -> NSColor {
+        guard let grey = grey.usingColorSpace(.sRGB),
+              let fill = fixed(fill).usingColorSpace(.sRGB) else { return grey }
+        func add(_ a: CGFloat, _ b: CGFloat) -> CGFloat { min(1, a * grey.alphaComponent + b) }
+        return NSColor(srgbRed: add(grey.redComponent, fill.redComponent),
+                       green: add(grey.greenComponent, fill.greenComponent),
+                       blue: add(grey.blueComponent, fill.blueComponent), alpha: 1)
+    }
+
     /// `color` as the tome shows it, for a place that takes no dynamic color.
     func fixed(_ color: NSColor) -> NSColor {
         var fixed = color

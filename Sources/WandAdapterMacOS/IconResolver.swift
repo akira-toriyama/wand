@@ -220,13 +220,14 @@ enum IconResolver {
 
     /// `icon` on a canvas of `size`, where an `NSImageView` of `side` puts it that
     /// stands `x` from the left and in the middle of the height. Its dynamic
-    /// colors are those of `appearance`; a template stays one.
+    /// colors are those of `appearance`; a template stays one, unless it is drawn
+    /// in `ink`.
     ///
     /// The view fits the image into its frame, and the frame of a symbol is
     /// larger than `side`, by what stands out of the symbol's alignment rect. So a
     /// symbol is as wide as `side`, and a narrow one (`key`) is taller than that.
     static func framed(_ icon: NSImage, side: CGFloat, on size: NSSize, x: CGFloat,
-                       in appearance: NSAppearance.Name) -> NSImage {
+                       ink: NSColor? = nil, in appearance: NSAppearance.Name) -> NSImage {
         let inner = icon.alignmentRect
         let frame = NSRect(x: x - inner.minX, y: (size.height - side) / 2 - inner.minY,
                            width: side + icon.size.width - inner.width,
@@ -237,7 +238,7 @@ enum IconResolver {
         // In whole points from the corner of the frame, which is on a whole pixel.
         let inset = NSPoint(x: ((frame.width - drawnSize.width) / 2).rounded(),
                             y: ((frame.height - drawnSize.height) / 2).rounded())
-        let color: NSColor? = icon.isTemplate ? .black : nil
+        let color = icon.isTemplate ? ink ?? .black : nil
         let image = drawn(size) { _ in
             let pixels = NSGraphicsContext.current.map {
                 abs($0.cgContext.convertToDeviceSpace(CGSize(width: 1, height: 1)).height)
@@ -250,7 +251,7 @@ enum IconResolver {
                     size: drawnSize), color: color)
             }
         }
-        image.isTemplate = icon.isTemplate
+        image.isTemplate = icon.isTemplate && ink == nil
         image.accessibilityDescription = icon.accessibilityDescription
         return image
     }

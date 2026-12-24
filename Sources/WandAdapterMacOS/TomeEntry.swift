@@ -154,8 +154,8 @@ struct TomeEntry {
 
     /// `isLit`: the pointer is on the row.
     func listItem(isLit: Bool) -> ListItem<TomeRowID> {
-        let onFill = look.accentText(on: ink.map { NSColor($0) } ?? look.accent,
-                                     isInk: ink != nil)
+        let fill = ink.map { NSColor($0) } ?? look.accent
+        let onFill = look.accentText(on: fill, isInk: ink != nil)
         // The list adds the ink of a mark to the blur. On the fill, where
         // nothing is added, a mark brings its color with it.
         let color = isLit ? onFill : nil
@@ -165,7 +165,11 @@ struct TomeEntry {
             (.custom(shortcutMark(color?.withAlphaComponent(0.85))), .tertiaryLabelColor)
         case .leaf, .placeholder: (.none, .tertiaryLabelColor)
         }
-        let row = ListItem(id: id, image: icon.map { Self.listImage($0, look: look) },
+        // The card of a dragged row is the lit row on its own, where the list adds
+        // no ink to the fill, so a grey icon brings the sum of the two with it.
+        let iconInk = isLit && look.isOnBlur
+            ? look.sum(of: look.fixed(.secondaryLabelColor), and: fill) : nil
+        let row = ListItem(id: id, image: icon.map { Self.listImage($0, ink: iconInk, look: look) },
                            primary: label,
                            secondary: subtitle.isEmpty ? nil : subtitle,
                            trailing: trailing)
@@ -222,12 +226,13 @@ struct TomeEntry {
     }
 
     /// The icons of one tome are of one width, whatever the size of their images.
-    private static func listImage(_ icon: NSImage, look: TomeLook) -> NSImage {
+    private static func listImage(_ icon: NSImage, ink: NSColor? = nil,
+                                  look: TomeLook) -> NSImage {
         let box = look.listStyle.metrics.imageBox
         return IconResolver.framed(
             icon, side: IconResolver.pt(forFontSize: look.fontSize),
             on: NSSize(width: box, height: box), x: TomeLook.iconMargin,
-            in: look.inkAppearance)
+            ink: ink, in: look.inkAppearance)
     }
 
     /// `entries` as list rows: a header with the target app on top, a section

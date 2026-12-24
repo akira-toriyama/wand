@@ -250,7 +250,9 @@ final class TomePanelTests: XCTestCase {
         XCTAssertEqual(level.listItems[2].trailing, .none)
     }
 
-    /// Plain icons in a list are grey, under the pointer too.
+    /// Plain icons in a list are grey, and under the pointer the grey is added to
+    /// the fill: by the list at rest, by wand on the lit row, whose card in a drag
+    /// has no list to add it.
     func testAPlainIconInAListStaysGrey() throws {
         let level = TomeLevel([item("Bell", icon: "SF:bell.fill"),
                                item("Tinted", icon: "SF:bell.fill", tint: "orange")],
@@ -259,11 +261,19 @@ final class TomePanelTests: XCTestCase {
             let row = level.entries[0].listItem(isLit: isLit)
             XCTAssertEqual(row.imageInk, HexColor(level.look.fixed(.secondaryLabelColor)))
             let icon = try XCTUnwrap(row.image)
-            XCTAssertTrue(icon.isTemplate)
+            XCTAssertEqual(icon.isTemplate, !isLit)
             XCTAssertNotNil(icon.accessibilityDescription)
             XCTAssertEqual(icon.size, NSSize(width: 26, height: 26))
         }
         XCTAssertEqual(level.listItems[1].image?.isTemplate, false)
+        let look = TomeLook()
+        let sum = look.sum(of: NSColor(srgbRed: 0.5, green: 0.5, blue: 0.5, alpha: 1),
+                           and: NSColor(srgbRed: 0, green: 0.25, blue: 1, alpha: 1))
+        XCTAssertEqual(sum, NSColor(srgbRed: 0.5, green: 0.75, blue: 1, alpha: 1))
+        // On a color of its own, a theme has nothing to add to.
+        let opaque = TomeLevel([item("Bell", icon: "SF:bell.fill")], layout: .list,
+                               look: TomeLook(theme: wandTomePalette("splatoon"), named: "splatoon"))
+        XCTAssertEqual(opaque.entries[0].listItem(isLit: true).image?.isTemplate, true)
     }
 
     /// An icon of 17 in a row of 26 is half a pixel off the middle at 1x, and
