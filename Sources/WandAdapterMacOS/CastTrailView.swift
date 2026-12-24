@@ -264,3 +264,5 @@ private struct GameOverView: View {
         .position(x: rect.midX - display.minX, y: rect.midY - display.minY)
     }
 }
+
+// Throwaway canary: a source change that touches no macro.
