@@ -113,10 +113,15 @@ let package = Package(
         // Floor 12.0.0 — ConfigSchema's `Spec` decodes rows (sill#265) and
         // reads the tree of `Toml.parse`; CLIKit lists exit 3 from
         // `needsDaemon` (sill#266).
-        // Floor 13.1.0 — what the tome's rows need: `rowScale`, an accent of
-        // their own, icon effects, and the chase gap of the pets.
+        // Floor 13.1.0 — `LinePetsView.maxFramesPerSecond`: the pets of a cast
+        // walk 110 pt/s, which is 4 pt a frame at the default of 30.
+        // Floor 13.2.0 — `ParticleBurstView(seed:)`: every burst rolls its own
+        // dots.
+        // Floor 13.3.0 — what the rows of the tome need to look as they did
+        // before sill drew them: `ThemedListStyle.sizes`, `types` and
+        // `usesVibrantInks`, the inks of a row, and `insertionLineInk`.
         .package(url: "https://github.com/akira-toriyama/sill.git",
-                 .upToNextMinor(from: "13.1.0")),
+                 revision: "8ee7f7af0250fa6d36f38608ab143b110866ad1c"),
         // swift-toml-edit — the family's ONE TOML implementation (Sill-1).
         // Provides the `Toml` module WandCore reads config with
         // (`Toml.parse`, which throws on a file that is not TOML).
@@ -161,7 +166,10 @@ let package = Package(
                 .product(name: "PaletteKit", package: "sill"),
                 .product(name: "ThemeKit", package: "sill"),
                 .product(name: "ThemeKitUI", package: "sill"),
+                // ListCore: the drag values of the tome's list. Motion: the
+                // easing of the cards' exits.
                 .product(name: "ListCore", package: "sill"),
+                .product(name: "Motion", package: "sill"),
                 .product(name: "Gesture", package: "sill"),
                 // ScreenCoords: CG ↔ AppKit positions, given
                 // `NSScreen.primaryHeight` (PrimaryScreen.swift).

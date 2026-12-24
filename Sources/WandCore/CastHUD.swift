@@ -1,32 +1,29 @@
 // What stands around the cursor during a cast: the assist cards, the badge
-// and the no-match banner. Their places, the parts of a card's text and their
-// animations, all in the overlay's coordinates (Y up). The overlay measures
-// the text, picks the colors and draws.
+// and the no-match banner. Their places, the columns of a card and their
+// animations, in CG global coordinates (Y down). The overlay measures the text,
+// picks the colors and draws.
 
 import CoreGraphics
 import Foundation
 import Gesture
 import Motion
+import Palette
 
-/// What the overlay shows next to the cursor: the shape drawn so far
-/// (as arrows) plus the rules still reachable from it. Each row's
-/// `suffix` is only the *remaining* directions (the drawn prefix is
-/// stripped — you already see it), and `fires` marks the rule the
-/// current shape triggers right now (its suffix is empty).
-public struct CastHint: Sendable {
-    public struct Row: Sendable {
+/// What the overlay shows next to the cursor: the rules still reachable from
+/// the shape drawn so far. The shape itself is the trail, so each row has only
+/// the directions that are left.
+public struct CastHint: Equatable, Sendable {
+    public struct Row: Equatable, Sendable {
+        /// Empty on a rule that fires on release.
         public let suffix: [Direction]
         public let name: String
-        /// Optional icon spec from `[[cast.cursor.rule]].icon`. Same syntax
-        /// as `[[tome.cursor.item]].icon` (SF:<name> / emoji / file path /
-        /// `app:<bundle-id>`). Empty = the card collapses its icon
-        /// column for this row.
+        /// `[[cast.cursor.rule]].icon`, in the syntax of
+        /// `[[tome.cursor.item]].icon`. Empty for a rule without one.
         public let icon: String
-        public let fires: Bool
-        public init(suffix: [Direction], name: String,
-                    icon: String = "", fires: Bool) {
-            self.suffix = suffix; self.name = name
-            self.icon = icon; self.fires = fires
+        public init(suffix: [Direction], name: String, icon: String = "") {
+            self.suffix = suffix
+            self.name = name
+            self.icon = icon
         }
 
         /// The direction to draw next, as an arrow. Empty on a row that fires.
@@ -34,11 +31,22 @@ public struct CastHint: Sendable {
         /// The directions after it.
         public var laterArrows: String { suffix.dropFirst().map(\.arrow).joined() }
     }
-    public let shape: String
     public let rows: [Row]
-    public init(shape: String, rows: [Row]) {
-        self.shape = shape; self.rows = rows
+    public init(rows: [Row]) { self.rows = rows }
+
+    /// The shape matches a rule as it is, so releasing the button fires it.
+    public var fires: Bool { rows.contains { $0.suffix.isEmpty } }
+}
+
+/// The display of `displays` that `point` is on, or the nearest one: the last
+/// sample of a stroke can lie just past the edge.
+public func display(at point: CGPoint, of displays: [CGRect]) -> CGRect? {
+    func distance(_ r: CGRect) -> CGFloat {
+        hypot(max(r.minX - point.x, 0, point.x - r.maxX),
+              max(r.minY - point.y, 0, point.y - r.maxY))
     }
+    return displays.first { $0.contains(point) }
+        ?? displays.min { distance($0) < distance($1) }
 }
 
 // MARK: - Assist cards
@@ -54,10 +62,15 @@ public enum AssistCards {
     /// Between a card's edge and its text.
     public static let padding = CGSize(width: 12, height: 9)
 
-    /// The size of the card around a text of `size`.
-    public static func size(around text: CGSize) -> CGSize {
-        CGSize(width: ceil(text.width) + padding.width * 2,
-               height: ceil(text.height) + padding.height * 2)
+    /// Between two rows.
+    public static let rowSpacing: CGFloat = 4
+
+    /// The size of the card around rows of these sizes.
+    public static func size(around rows: [CGSize]) -> CGSize {
+        CGSize(width: ceil(rows.map(\.width).max() ?? 0) + padding.width * 2,
+               height: ceil(rows.map(\.height).reduce(0, +)
+                                + rowSpacing * CGFloat(max(0, rows.count - 1)))
+                   + padding.height * 2)
     }
 
     /// The rows of each card, in drawing order.
@@ -71,9 +84,9 @@ public enum AssistCards {
 
     /// Where the cards of `sizes` go around `cursor`: each direction's on its
     /// own side, and the firing one in the first corner where it covers no
-    /// other card. All of them stay inside `overlay`.
+    /// other card. All of them stay inside `display`.
     public static func rects(for sizes: [CardKind: CGSize], around cursor: CGPoint,
-                             in overlay: CGSize) -> [CardKind: CGRect] {
+                             in display: CGRect) -> [CardKind: CGRect] {
         // The cards above and below are centered on the cursor, and so are the
         // ones beside it. The gap grows with them so that they do not meet.
         let beside = max(24, max(sizes[.direction(.up)]?.width ?? 0,
@@ -81,7 +94,7 @@ public enum AssistCards {
         let above = max(24, max(sizes[.direction(.left)]?.height ?? 0,
                                 sizes[.direction(.right)]?.height ?? 0) / 2 + 8)
         func place(_ x: CGFloat, _ y: CGFloat, _ size: CGSize) -> CGRect {
-            CGRect(origin: CGPoint(x: x, y: y), size: size).kept(in: overlay, margin: 6)
+            CGRect(origin: CGPoint(x: x, y: y), size: size).kept(in: display, margin: 6)
         }
 
         var rects: [CardKind: CGRect] = [:]
@@ -91,13 +104,13 @@ public enum AssistCards {
             rects[.direction(direction)] = switch direction {
             case .left:  place(cursor.x - beside - size.width, midY, size)
             case .right: place(cursor.x + beside, midY, size)
-            case .up:    place(midX, cursor.y + above, size)
-            case .down:  place(midX, cursor.y - above - size.height, size)
+            case .up:    place(midX, cursor.y - above - size.height, size)
+            case .down:  place(midX, cursor.y + above, size)
             }
         }
         if let size = sizes[.fires] {
             let left = cursor.x - beside - size.width, right = cursor.x + beside
-            let up = cursor.y + above, down = cursor.y - above - size.height
+            let up = cursor.y - above - size.height, down = cursor.y + above
             let corners = [(right, up), (right, down), (left, down), (left, up)]
                 .map { place($0.0, $0.1, size) }
             rects[.fires] = corners.first { corner in
@@ -108,40 +121,25 @@ public enum AssistCards {
     }
 }
 
-/// One row of a card's text: its parts from left to right, and the tab stops
-/// that line them up with the other rows.
-///
-/// The columns are the target app's icon (on the firing card), the arrows,
-/// the rule's icon and the name. A row without an icon has no icon column, so
-/// its name follows the arrows directly.
-public struct CardRow: Equatable, Sendable {
-    public enum Part: Equatable, Sendable {
-        case appIcon, nextArrow, laterArrows, icon, name, tab
-    }
-    public let parts: [Part]
-    public let tabStops: [CGFloat]
+/// What stands left of the name on one row of a card, from left to right: the
+/// target app's icon (on the firing card), the arrows, the rule's icon. The
+/// arrows take the same width on every row, so that what follows lines up. A
+/// row without an icon has no column for it, so its name follows the arrows.
+public struct CardColumns: Equatable, Sendable {
+    /// The width with the gap after it; nil for a column that the row lacks.
+    public let appIcon, arrows, icon: CGFloat?
 
-    /// `arrowsWidth` is the width of the widest arrows on the card, 0 on the
-    /// firing one. `hasIcon` says whether the row's icon could be resolved.
+    /// `arrowsWidth` is the width of the widest arrows on the card. `hasIcon`
+    /// says whether the row's icon could be resolved.
     public init(_ row: CastHint.Row, hasIcon: Bool, hasAppIcon: Bool,
                 arrowsWidth: CGFloat, iconSize: CGFloat) {
-        var parts: [Part] = [], tabStops: [CGFloat] = [], end: CGFloat = 0
-        func column(_ column: [Part], width: CGFloat) {
-            if !parts.isEmpty { parts.append(.tab) }
-            parts += column
-            end += width
-            tabStops.append(end)
-        }
-        if hasAppIcon { column([.appIcon], width: iconSize + 6) }
-        if !row.suffix.isEmpty {
-            column(row.suffix.count > 1 ? [.nextArrow, .laterArrows] : [.nextArrow],
-                   width: arrowsWidth + 10)
-        }
-        if hasIcon { column([.icon], width: iconSize + 6) }
-        if !parts.isEmpty { parts.append(.tab) }
-        self.parts = parts + [.name]
-        self.tabStops = tabStops
+        appIcon = hasAppIcon ? iconSize + 6 : nil
+        arrows = row.suffix.isEmpty ? nil : arrowsWidth + 10
+        icon = hasIcon ? iconSize + 6 : nil
     }
+
+    /// The width of all of them: where the name starts.
+    public var width: CGFloat { (appIcon ?? 0) + (arrows ?? 0) + (icon ?? 0) }
 }
 
 // MARK: - Badge and no-match banner
@@ -150,9 +148,9 @@ public struct CardRow: Equatable, Sendable {
 public enum CastBadge {
     public static let popDuration: TimeInterval = 0.15
 
-    public static func rect(at origin: CGPoint, size: CGFloat, in overlay: CGSize) -> CGRect {
+    public static func rect(at origin: CGPoint, size: CGFloat, in display: CGRect) -> CGRect {
         CGRect(x: origin.x - size / 2, y: origin.y - size / 2, width: size, height: size)
-            .kept(in: overlay, margin: 8)
+            .kept(in: display, margin: 8)
     }
 
     /// The badge grows to its size, `elapsed` seconds after it appeared.
@@ -163,13 +161,14 @@ public enum CastBadge {
 
 /// The `game-over` banner, up and to the right of the cursor.
 public enum GameOverBanner {
-    static let popDuration: TimeInterval = 0.14
+    public static let popDuration: TimeInterval = 0.14
 
     public static func rect(around text: CGSize, at cursor: CGPoint,
-                            in overlay: CGSize) -> CGRect {
-        CGRect(x: cursor.x + 24, y: cursor.y + 24,
-               width: text.width + 2 * 14, height: text.height + 2 * 8)
-            .kept(in: overlay, margin: 8)
+                            in display: CGRect) -> CGRect {
+        let height = text.height + 2 * 8
+        return CGRect(x: cursor.x + 24, y: cursor.y - 24 - height,
+                      width: text.width + 2 * 14, height: height)
+            .kept(in: display, margin: 8)
     }
 
     /// The banner grows to its size, `elapsed` seconds after the shape fell
@@ -185,24 +184,17 @@ public enum GameOverBanner {
 }
 
 private extension CGRect {
-    /// Moved to lie `margin` inside `overlay`. A rect that does not fit keeps
-    /// to the left and bottom margins.
-    func kept(in overlay: CGSize, margin: CGFloat) -> CGRect {
-        CGRect(x: min(max(minX, margin), overlay.width - width - margin),
-               y: min(max(minY, margin), overlay.height - height - margin),
-               width: width, height: height)
+    /// Moved to lie `margin` inside `display`. A rect that does not fit starts
+    /// at the left and top margins.
+    func kept(in display: CGRect, margin: CGFloat) -> CGRect {
+        let area = display.insetBy(dx: margin, dy: margin)
+        return CGRect(x: max(min(minX, area.maxX - width), area.minX),
+                      y: max(min(minY, area.maxY - height), area.minY),
+                      width: width, height: height)
     }
 }
 
 // MARK: - Animations
-
-/// How an animation shows a card, against the card at rest.
-public struct CardPose: Equatable, Sendable {
-    public var dx: CGFloat = 0, dy: CGFloat = 0
-    public var scale: CGFloat = 1, alpha: CGFloat = 1
-
-    public static let rest = CardPose()
-}
 
 /// The trail after a fire: it stays, then fades out over the last third.
 public enum TrailHold {
@@ -214,45 +206,29 @@ public enum TrailHold {
     }
 }
 
-extension Effect {
-    /// A card that leaves with this effect, `elapsed` seconds after it began.
-    /// `intensity` scales the travel. The overlay picks what `.random` stands
-    /// for before the effect begins.
-    public func pose(after elapsed: TimeInterval, intensity k: CGFloat) -> CardPose {
-        let p = min(1, max(0, elapsed / duration))
+extension ExitEffect {
+    /// How long a card takes to leave.
+    public var duration: TimeInterval {
         switch self {
-        case .off, .random: return .rest
-        // Down is less Y.
-        case .drop:         return CardPose(dy: -240 * k * p * p, alpha: 1 - p)
-        case .rise:         return CardPose(dy: 120 * k * p, alpha: 1 - p)
-        case .slideLeft:    return CardPose(dx: -260 * k * p, alpha: 1 - p)
-        case .slideRight:   return CardPose(dx: 260 * k * p, alpha: 1 - p)
-        case .explode:      return CardPose(scale: 1 + 0.6 * k * p, alpha: 1 - p)
-        case .vibrate:      return CardPose(dx: 10 * k * sin(p * .pi * 8) * (1 - p),
-                                            alpha: 1 - p)
-        case .fade:         return CardPose(alpha: 1 - p)
-        // Gone at half time, so that the particles take over.
-        case .fireworks, .confetti: return CardPose(alpha: max(0, 1 - 2 * p))
+        case .off, .random:         0
+        case .vibrate:              0.45
+        case .fireworks, .confetti: 0.9
+        default:                    0.35
         }
     }
-
-    /// The effect that began `elapsed` seconds ago is over.
-    public func isOver(after elapsed: TimeInterval) -> Bool { elapsed >= duration }
 }
 
+/// The cue on the firing card at `now`. `pulse` and `shake` move the card; the
+/// others draw around it.
 extension ArmedEffect {
-    /// The firing card at `now`. `pulse` and `shake` move the card; the other
-    /// cues draw around it.
-    public func pose(at now: TimeInterval) -> CardPose {
-        switch self {
-        case .pulse:
-            return CardPose(scale: 1.03 + 0.03 * sin(now * (2 * .pi / 0.6)))
-        case .shake:
-            // A fast, small tremor: a slow, wide one looks like a card that leaves.
-            return CardPose(dx: 1.2 * sin(now * 2 * .pi * 24))
-        case .off, .glow, .sparkle, .marching:
-            return .rest
-        }
+    public func scale(at now: TimeInterval) -> CGFloat {
+        self == .pulse ? 1.03 + 0.03 * sin(now * (2 * .pi / 0.6)) : 1
+    }
+
+    /// Points to the right. A fast, small tremor: a slow, wide one looks like a
+    /// card that leaves.
+    public func shift(at now: TimeInterval) -> CGFloat {
+        self == .shake ? 1.2 * sin(now * 2 * .pi * 24) : 0
     }
 
     /// The alpha of the `glow` halo at `now`.
@@ -290,13 +266,13 @@ extension ArmedEffect {
             let out = 5 + 4 * abs(sin(Double(i) * 2.1))
             // Clockwise from the top left.
             let center = if along < w {
-                CGPoint(x: card.minX + along, y: card.maxY + out)
+                CGPoint(x: card.minX + along, y: card.minY - out)
             } else if along < w + h {
-                CGPoint(x: card.maxX + out, y: card.maxY - (along - w))
+                CGPoint(x: card.maxX + out, y: card.minY + (along - w))
             } else if along < 2 * w + h {
-                CGPoint(x: card.maxX - (along - w - h), y: card.minY - out)
+                CGPoint(x: card.maxX - (along - w - h), y: card.maxY + out)
             } else {
-                CGPoint(x: card.minX - out, y: card.minY + (along - 2 * w - h))
+                CGPoint(x: card.minX - out, y: card.maxY - (along - 2 * w - h))
             }
             return Star(center: center, alpha: 0.4 + 0.6 * brightness)
         }

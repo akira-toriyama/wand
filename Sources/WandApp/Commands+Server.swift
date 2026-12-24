@@ -113,7 +113,7 @@ extension WandApp {
         var overlay: CastOverlay?
         if cfg.overlay.enabled {
             overlay = CastOverlay(cfg)
-            overlay?.show()
+            overlay?.warmUp()
             // Cache the target app icon across drag samples — a single
             // NSRunningApplication lookup per stroke (the bundleID is
             // frozen at button-down) keeps the per-sample path cheap.
@@ -132,7 +132,7 @@ extension WandApp {
                 } else if s.expired || s.cancelled
                     || Matcher.isExcluded(bundleID: s.bundleID,
                                           by: live.excludeApps) {
-                    hint = CastHint(shape: arrows(s.pattern), rows: [])
+                    hint = CastHint(rows: [])
                 } else {
                     // `valid` = the current shape is still a prefix
                     // of at least one reachable rule — i.e. NOT off
@@ -142,8 +142,8 @@ extension WandApp {
                     // should keep the trail in the match colour
                     // (and skip the GAME OVER banner until a
                     // non-prefix direction lands). The exact-
-                    // match-fires signal is still available — any
-                    // `hint.rows.fires = true` carries it.
+                    // match-fires signal is still available as
+                    // `hint.fires`.
                     let cands = Matcher.candidates(
                         prefix: s.pattern, bundleID: s.bundleID,
                         rules: live.rules,

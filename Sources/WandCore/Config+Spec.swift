@@ -15,7 +15,7 @@
 // `canonicalLinePetNames` (pets) + the wand theme name set
 // (`wandCanonicalThemeName` over sill's `canonicalThemeNames` + wand's
 // engine themes) + `EffectIntensity.allCases`, and wand's own
-// `CaseIterable` enums (`Effect` / `ArmedEffect` / `TrailStyle` /
+// `CaseIterable` enums (`ExitEffect` / `ArmedEffect` / `TrailStyle` /
 // `DecalKind` / `TomeBorder` / `TomeOpenAnim` /
 // `TomeCloseAnim` / `NoMatchBanner` / `TrailEndKind` / `TomeLayout`
 // / `Trigger.Button` / `Modifier`). Numeric `min`/`max` are what the
@@ -77,8 +77,8 @@ public extension WandConfig {
         var badgeSize = 56
         var badgeAnimEnabled = true
         // [cast.overlay.cards]
-        var cardsFire: Effect = .off
-        var cardsCancel: Effect = .off
+        var cardsFire: ExitEffect = .off
+        var cardsCancel: ExitEffect = .off
         var cardsArmed: ArmedEffect = .off
         var cardsLinePets: [LinePet] = []
         var cardsFontSize = 13

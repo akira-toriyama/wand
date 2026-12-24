@@ -22,12 +22,12 @@ public enum FireEffects {
              side: burstSide(intensity), for: burstDuration)
     }
 
+    /// Every call rolls new dots.
     private static func burstView(_ color: NSColor,
                                   _ intensity: EffectIntensity) -> some View {
         ParticleBurstView(emission: burstEmission(intensity),
-                          // A one-shot burst always rolls the same dots; the
-                          // order of the colors is what differs.
-                          colors: burstColors(color).shuffled(),
+                          colors: burstColors(color),
+                          seed: .random(in: .min ... .max),
                           intensity: intensity,
                           duration: burstDuration,
                           radiusSpeed: burstRadiusSpeed)
@@ -37,8 +37,8 @@ public enum FireEffects {
     static let burstDuration: TimeInterval = 0.78
     static let burstRadiusSpeed = -3.6
 
-    /// The numbers reproduce the `CAEmitterLayer` of wand 13, measured from
-    /// its pixels on a 2x display. That emitter was already running when its
+    /// The numbers reproduce the Core Animation emitter of wand 13, measured
+    /// from its pixels on a 2x display. That emitter was already running when its
     /// window appeared, hence the negative `birth` times: the first frame
     /// shows a full disc of dots.
     static func burstEmission(_ intensity: EffectIntensity) -> ParticleEmission {
