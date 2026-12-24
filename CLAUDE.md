@@ -404,11 +404,9 @@ wand は **headless** である（`LSUIElement`、Dock のアイコンもウィ�
 
 ## 慣習
 
-- **commit メッセージ**: gitmoji で決まる — `<:gitmoji:>[(<scope>)][!] <subject>`。先頭の `:code:` が型 **そのもの** である
-  （Conventional の `<type>` の語は廃止した。古い `<type>(scope):` の token は、lint が受け入れて無視するので、古い履歴も
-  通る）。機械が読む正本は、repo の [glyph.toml](glyph.toml)。文章の規則は、fleet の
-  [CONTRIBUTING.md](https://github.com/akira-toriyama/.github/blob/main/CONTRIBUTING.md)。手元の hook は、clone ごとに一度
-  入れる: `glyph hook install`。
+- **commit メッセージ**: 文法の正本は、この repo の [glyph.toml](glyph.toml)。文章の規則は、fleet の
+  [CONTRIBUTING.md](https://github.com/akira-toriyama/.github/blob/main/CONTRIBUTING.md)。shortcode は `glyph emoji` の
+  一覧から選ぶ。手元の hook は、clone ごとに一度入れる: `glyph hook install`。
 - **docs は英語だけで書き、コードを第一にする**。fleet の
   [doc-consistency policy](https://github.com/akira-toriyama/.github/blob/main/docs/doc-consistency-policy.md) に従う（翻訳は
   保存しない。日本語で読む人は、英語の docs をその場で訳す。真実はコードと CLI にあり、docs はそれを指す）。
