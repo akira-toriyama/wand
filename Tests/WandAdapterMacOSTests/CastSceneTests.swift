@@ -224,7 +224,7 @@ final class CastSceneTests: XCTestCase {
 
     /// Where the light of the dots is, and how far up and down it spreads, as
     /// measured from the pixels of wand 13: from the left end of a card 144 pt wide
-    /// and from the edge that the dots leave, Y down.
+    /// and from the line that the dots leave, 4 pt inside its edge, Y down.
     func testTheDotsFlyAsTheyDidInWand13() throws {
         let look = try look()
         for (effect, time, x, y, spread) in [

@@ -383,8 +383,8 @@ anim-enabled = true
 #   "explode"      — scales up briefly then fades
 #   "vibrate"      — shakes in place, then fades
 #   "fade"         — pure opacity fade
-#   "fireworks"    — bursts upward from the card with a particle pop
-#   "confetti"     — rains particles down past the card
+#   "fireworks"    — throws particles to the right, which then fall
+#   "confetti"     — throws particles to the left, which float up
 #   "random"       — pick a random one each time a card disappears
 #
 # Particle effects (`fireworks` / `confetti`) read most naturally on
