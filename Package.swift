@@ -118,7 +118,7 @@ let package = Package(
         // dots.
         // Floor 13.3.0 — `DaemonLink.resign`, the whole of `daemon --resign`.
         .package(url: "https://github.com/akira-toriyama/sill.git",
-                 revision: "8ee7f7af0250fa6d36f38608ab143b110866ad1c"),
+                 .upToNextMinor(from: "13.3.0")),
         // swift-toml-edit — the family's ONE TOML implementation (Sill-1).
         // Provides the `Toml` module WandCore reads config with
         // (`Toml.parse`, which throws on a file that is not TOML).
