@@ -22,12 +22,12 @@ public enum FireEffects {
              side: burstSide(intensity), for: burstDuration)
     }
 
+    /// Every call rolls new dots.
     private static func burstView(_ color: NSColor,
                                   _ intensity: EffectIntensity) -> some View {
         ParticleBurstView(emission: burstEmission(intensity),
-                          // A one-shot burst always rolls the same dots; the
-                          // order of the colors is what differs.
-                          colors: burstColors(color).shuffled(),
+                          colors: burstColors(color),
+                          seed: .random(in: .min ... .max),
                           intensity: intensity,
                           duration: burstDuration,
                           radiusSpeed: burstRadiusSpeed)

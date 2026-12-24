@@ -59,14 +59,14 @@ to move.
 | Badge with the target app's icon | corner radius 10, 2 pt border in the trail's current color, pop-in 0.85 → 1.0 in 0.15 s (`anim-enabled`) |
 | One assist card per next direction, placed on that side of the cursor, plus a separate card for the rule that fires on release | the firing card picks a corner that overlaps no other card |
 | At most six reachable rules are listed | arrows show the remaining strokes only |
-| A card row is `arrow [icon] name`; icons scale with `font-size` | the next arrow is larger, bold and in the match color |
+| A card row is `arrow [icon] name`; icons scale with `font-size` | the next arrow is larger, bold and in the match color; an SF Symbol that is not square is stretched to a square |
 | The firing card is filled in the match color and carries the target app's icon | `fires-app-icon`; 50% opaque, 78% without the blur |
 | The theme sets the color of the cards' text and border | border 1 pt; under `neon` it cycles, under `splatoon` it takes the ink of the stroke |
 | Card background: the theme's body color over the blur; without the blur, black at 80% | `blur-enabled`; the blur is the `.menu` material cut to the card and badge shapes; `system` has no body color |
 | Card text turns black or white, whichever reads better, where its contrast with the card is below 3:1 | taken over a black screen, which the blur turns into `#222525`; on the firing card the rule icon takes the text's new color; on the other cards the rule also covers the icons and the arrows after the first; a firing card whose match color cycles (`rainbow`, `neon`) keeps the theme's text color |
 | Badge background: the theme's color at 95%; under `system`, the blur, or black at 80% without it | |
 | Armed cue on the firing card: `pulse`, `glow`, `shake`, `sparkle`, `marching` | |
-| Exit effect for cards that became unreachable (`cancel`) and for the card that fired (`fire`): `drop`, `rise`, `slide-left`, `slide-right`, `explode`, `vibrate`, `fade`, `fireworks`, `confetti`, `random` | 0.35 s; `vibrate` 0.45 s; `fireworks` and `confetti` 0.9 s; travel, shake and particle count scale with `k`; `random` draws again for each card; a leaving card keeps its blur and its colors, and all of it fades together |
+| Exit effect for cards that became unreachable (`cancel`) and for the card that fired (`fire`): `drop`, `rise`, `slide-left`, `slide-right`, `explode`, `vibrate`, `fade`, `fireworks`, `confetti`, `random` | 0.35 s; `vibrate` 0.45 s; `fireworks` and `confetti` 0.9 s; travel, shake and particle count scale with `k`; `random` draws again for each card; a leaving card keeps its blur and its colors, and all of it fades together; the dots of `fireworks` leave the bottom edge of the card to the right and fall, those of `confetti` leave the top edge to the left and float up; each card rolls its own dots |
 | Line-pets walk the outline of the firing card | `[cast.overlay.cards].line-pets`; sill `LinePetsView`, 110 pt/s |
 | No-match banner: `GAME OVER` in red with a yellow outline, on a black card with a yellow border | pops in over 0.14 s, then blinks at 2 Hz; above and right of the cursor; it goes when the shape matches again; with the trail styles `normal`, `dashed` and `dotted` it glows in the no-match color |
 | A stroke that is cancelled or has expired shows the no-match color and its cards leave | |
@@ -78,7 +78,7 @@ Both effects run at the cursor, in click-through windows, even when the overlay 
 
 | Capability | Notes |
 |---|---|
-| `burst`: flat dots in five hues around the burst color | 351·`k` dots, 10 to 14 pt wide, at 185·`k` to 255·`k` pt/s in every direction of space, falling at 80·`k` pt/s²; the first frame already shows a full disc of them; gone after 0.8 s |
+| `burst`: flat dots in five hues around the burst color | 351·`k` dots, 10 to 14 pt wide, at 185·`k` to 255·`k` pt/s in every direction of space, falling at 80·`k` pt/s²; the first frame already shows a full disc of them; each burst rolls its own dots; gone after 0.8 s |
 | Burst color: `trail`, `splatoon`, a name or hex; empty means `trail` | `[cast.fire.burst].color` |
 | `ink-splatter` decal: 2 to 3 blots from ten inks, a new shape each time | holds for 66% of `duration-ms`, then fades; `size` is its width; not scaled by `k` |
 | Fires in quick succession overlap; none cuts another short | one window per fire |

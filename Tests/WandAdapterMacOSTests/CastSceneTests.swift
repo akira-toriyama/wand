@@ -1,4 +1,5 @@
 import AppKit
+import Effects
 import Palette
 import XCTest
 @testable import WandAdapterMacOS
@@ -192,6 +193,7 @@ final class CastSceneTests: XCTestCase {
         XCTAssertTrue(scene.cards.isEmpty)
         XCTAssertEqual(scene.leaving.map(\.card.kind), [.direction(.right), .fires])
         XCTAssertEqual(Set(scene.leaving.map(\.id)).count, 2)
+        XCTAssertEqual(Set(scene.leaving.map(\.dotSeed)).count, 2, "each throws its own dots")
         XCTAssertFalse(scene.leaving.contains { [.off, .random].contains($0.effect) })
         XCTAssertEqual(scene.missedAt, 1)
         XCTAssertEqual(scene.trailRestsAt, 1.14, accuracy: 1e-9, "the banner pops in")
@@ -218,6 +220,38 @@ final class CastSceneTests: XCTestCase {
         XCTAssertEqual(half(.explode), [0, 0, 1 + 0.3 * k, 0.5])
         XCTAssertEqual(half(.fade), [0, 0, 1, 0.5])
         XCTAssertEqual(half(.confetti), [0, 0, 1, 0])
+    }
+
+    /// Where the light of the dots is, and how far up and down it spreads, as
+    /// measured from the pixels of wand 13: from the left end of a card 144 pt wide
+    /// and from the line that the dots leave, 4 pt inside its edge, Y down.
+    func testTheDotsFlyAsTheyDidInWand13() throws {
+        let look = try look()
+        for (effect, time, x, y, spread) in [
+            (ExitEffect.fireworks, 0.3, 118.7, 12.9, 34.9), (.fireworks, 0.7, 155.3, 33.0, 54.8),
+            (.confetti, 0.3, 37.9, -8.2, 8.3), (.confetti, 0.7, 15.7, -20.5, 9.5),
+        ] {
+            var one = try XCTUnwrap(look.exitDots(effect))
+            let edge = (0..<one.count).map { (x: 144 * Double($0) / Double(one.count), y: 0.0) }
+            one.count = 1
+            var light = 0.0, sumX = 0.0, sumY = 0.0, sumYY = 0.0
+            for seed in 0..<40 as Range<UInt64> {
+                let burst = rollBurst(seed: seed, emission: one, from: edge, colors: [0xFFFFFF],
+                                      intensity: .normal, now: 0, duration: effect.duration,
+                                      radiusSpeed: CastLook.dotRadiusSpeed)
+                for dot in resolveParticles(burst, now: time) {
+                    let weight = dot.alpha * dot.radius * dot.radius
+                    light += weight
+                    sumX += weight * dot.x
+                    sumY += weight * dot.y
+                    sumYY += weight * dot.y * dot.y
+                }
+            }
+            let middle = sumY / light, label = "\(effect) at \(time) s"
+            XCTAssertEqual(sumX / light, x, accuracy: 2, label)
+            XCTAssertEqual(middle, y, accuracy: 2, label)
+            XCTAssertEqual((sumYY / light - middle * middle).squareRoot(), spread, accuracy: 2, label)
+        }
     }
 
     // MARK: clocks

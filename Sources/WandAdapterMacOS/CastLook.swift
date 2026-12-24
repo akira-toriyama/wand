@@ -163,17 +163,19 @@ struct CastLook {
     /// the other effects.
     ///
     /// The numbers reproduce the Core Animation emitter of wand 13, measured from
-    /// its pixels: `fireworks` left the bottom edge to the right, in a half sphere,
-    /// and fell; `confetti` left the top edge to the left and floated up. The
-    /// emitter was already running when it appeared, hence the negative birth.
+    /// its pixels: `fireworks` left the bottom edge to the right and fell;
+    /// `confetti` left the top edge to the left and floated up. That emitter threw
+    /// its dots in a cone around the axis, denser near it. The box of `launch` has
+    /// the mean and the spread of those velocities. The emitter was already running
+    /// when it appeared, hence the negative birth.
     func exitDots(_ effect: ExitEffect) -> ParticleEmission? {
         let k = intensity.multiplier, duration = effect.duration
         switch effect {
         case .fireworks:
-            let birth = -0.8...0.12, speed = 180 * k
+            let birth = -0.8...0.12
             return ParticleEmission(
                 count: Int(480 * k * (birth.upperBound - birth.lowerBound)),
-                launch: .cone(vx: 0...speed, vy: -speed...speed),
+                launch: .cone(vx: 64 * k ... 196 * k, vy: -148 * k ... 148 * k),
                 gravity: 160 * k, radius: 2.4...3.6,
                 life: 0.6 / duration...0.8 / duration, birth: birth,
                 alphaSpeed: -1.2, shape: .dot)
@@ -182,7 +184,7 @@ struct CastLook {
             let birth = -0.84...0.12
             return ParticleEmission(
                 count: Int(180 * k * (birth.upperBound - birth.lowerBound)),
-                launch: .cone(vx: -120 * k ... -56 * k, vy: -32 * k ... 32 * k),
+                launch: .cone(vx: -118 * k ... -58 * k, vy: -22 * k ... 22 * k),
                 gravity: -90 * k, radius: 2.4...3.6,
                 life: 1...1, birth: birth,
                 alphaSpeed: -1.2, shape: .dot)
