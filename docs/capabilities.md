@@ -100,7 +100,7 @@ Both effects run at the cursor, in click-through windows, even when the overlay 
 | Hovering an entry fills it with the accent color | under `splatoon`, a random ink per entry; the theme also sets the text color, at rest and on hover |
 | Entry decorations: chevron for a group, shortcut badge for `key` actions, `✓` / `–` state mark, icon chip | chevron and badge in the `list` layout only; badge and chip have switches in `[tome.row]` |
 | `state = "shell:…"` runs each time the panel opens | 100 ms limit |
-| Icons: emoji or one to two letters, `SF:`, `app:`, `favicon:`, `lucide:` / `phosphor:` / `tabler:` / `heroicons:`, or an image file | web icons are cached on disk and fetched at startup and reload; until then a placeholder symbol shows |
+| Icons: emoji or one to two letters, `SF:`, `app:`, `favicon:`, `lucide:` / `phosphor:` / `tabler:` / `heroicons:`, or an image file | 17 wide at `font-size` 13, so a narrow symbol (`key`, `trash`) is taller than that; web icons are cached on disk and fetched at startup and reload; until then a placeholder symbol shows |
 | `tint`, `tint-colors` and `icon-anim` (`bounce` / `pulse`) on `SF:` icons | |
 | `group` nests entries; the child panel opens on hover, with no delay | right of a list (left at the screen edge), below a toolbar; a child panel is always a list |
 | Hovering an entry without children closes the open child panel | |
