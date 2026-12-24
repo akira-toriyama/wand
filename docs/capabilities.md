@@ -246,17 +246,18 @@ The build reports two Swift 6 concurrency warnings (2026-12-23), both in this co
 
 ## 11. What the VM gate covers
 
-capsule has two profiles for wand. Both build with `package.sh` and run on one display.
+capsule has three profiles for wand. All of them build with `package.sh`.
 The table in [its README](https://github.com/akira-toriyama/capsule#readme) says what
 each one checks:
 
-- `wand-cast`: the rule that a cast fires, the fire burst and the fire decal.
+- `wand-cast`: the rule that a cast fires, the trail, the badge and the assist cards in
+  their default look, the fire burst and the fire decal.
+- `wand-displays`: which of two displays shows the cast overlay.
 - `wand`: the entries of the tome and of its child panels, the context menu,
   `wand tome --open` and the DnD sort.
 
-Both also film their surfaces in every look, for a comparison by eye.
+`wand-cast` and `wand` also film their surfaces in every look, for a comparison by eye.
 
-No gate covers the trail, badge, assist cards, decoration, animations, a second
-display, or the Homebrew build. Task t-jjag adds the gate of the cast overlay. The task
-that moves another of these surfaces adds its gate before it deletes the old
-implementation.
+No gate covers the other looks of the cast overlay, decoration, animations, the tome and
+the fire effects on a second display, or the Homebrew build. The task that moves one of
+these surfaces adds its gate before it deletes the old implementation.
