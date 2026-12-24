@@ -266,7 +266,3 @@ private struct GameOverView: View {
 }
 
 // Throwaway canary: a source change that touches no macro.
-
-extension EnvironmentValues {
-    @Entry var throwawayCanary: Int = 0
-}
