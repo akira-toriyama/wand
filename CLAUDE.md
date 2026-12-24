@@ -388,7 +388,9 @@ wand は **headless** である（`LSUIElement`、Dock のアイコンもウィ�
   終わる。`tome --open` は、先に items ファイルを読んで確かめる（読めない、または行が 1 つも得られないときは exit `1`）。
   そのため、悪いファイルは CLI が報告し、daemon が黙って捨てることはない。`daemon --resign` には、動いている daemon は
   要らない。インストール済みの bundle を永続する identity で署名し直し、daemon を（再）起動する。`brew install` や upgrade で
-  TCC の許可が落ちた後の、1 回で済む復旧手段である。
+  TCC の許可が落ちた後の、1 回で済む復旧手段である。行うのは sill の `DaemonLink.resign` で、wand は bundle と identity の
+  名前を渡すだけ（sill の
+  [docs/daemon-link.md](https://github.com/akira-toriyama/sill/blob/main/docs/daemon-link.md#signing-the-installed-app)）。
 - **`daemon --show` は、逆向きの一方通行である**。DNC は返信できないので、daemon が、起動・reload・cast の認識のたびに、小さな
   status ファイル（`/tmp/wand.status`、link の `statusPath`）を書き直し、`daemon --show` がそれを表示する（rule の数、trigger、
   最近の gesture、counter、最後の reload）。表示するのは、daemon が lock を持っている間だけ。ファイルは daemon が終わった後も
