@@ -97,7 +97,9 @@ struct TomeLook {
 
     @MainActor var listStyle: ThemedListStyle {
         var style = ThemedListStyle()
-        let box = IconResolver.pt(forFontSize: fontSize)
+        // 1 more than the icon: SwiftUI puts what is half a pixel off the middle
+        // lower, and the icon belongs on the upper pixel (17 in a row of 26, 1x).
+        let box = IconResolver.pt(forFontSize: fontSize) + 1
         // The rows, the icons and the titles grow with `font-size`. What is
         // around them, the second lines and the section headers do not.
         style.sizes = [
@@ -105,7 +107,7 @@ struct TomeLook {
             \.header1: 22, \.headerInset: 13, \.headerTracking: 0,
             \.separatorBand: 7, \.roundedRadius: 5,
             \.leadingInset: 11, \.imageBox: box, \.iconGlyph: box,
-            \.gapImageToText: 8, \.trailingInset: 10,
+            \.gapImageToText: 7, \.trailingInset: 10,
         ]
         style.types = [
             .sectionHeader: TypeToken(10, .semibold), .secondaryBody: TypeToken(11, .regular),

@@ -261,9 +261,27 @@ final class TomePanelTests: XCTestCase {
             let icon = try XCTUnwrap(row.image)
             XCTAssertTrue(icon.isTemplate)
             XCTAssertNotNil(icon.accessibilityDescription)
-            XCTAssertEqual(icon.size, NSSize(width: 17, height: 17))
+            XCTAssertEqual(icon.size, NSSize(width: 18, height: 18))
         }
         XCTAssertEqual(level.listItems[1].image?.isTemplate, false)
+    }
+
+    /// An icon of 17 in a row of 26 is half a pixel off the middle at 1x, and
+    /// stands on the upper pixel: 4 from the top. At 2x it is in the middle.
+    func testAnIconStandsOnTheUpperPixel() throws {
+        let square = NSImage(size: NSSize(width: 17, height: 17), flipped: false) {
+            NSColor.red.setFill()
+            $0.fill()
+            return true
+        }
+        let icon = IconResolver.framed(square, side: 17, box: 18, in: .darkAqua)
+        for (scale, ink) in [(1, 0..<17), (2, 1..<35)] {
+            let map = try bitmap(of: icon, side: 18 * scale)
+            let rows = (0..<map.pixelsHigh).filter {
+                (map.colorAt(x: 4 * scale, y: $0)?.alphaComponent ?? 0) > 0.5
+            }
+            XCTAssertEqual(rows, Array(ink), "\(scale)x")
+        }
     }
 
     /// The one color of the tome that follows the system's setting.
@@ -471,15 +489,15 @@ final class TomePanelTests: XCTestCase {
             .colorAt(x: Int(x * 100), y: Int(y * 100))?.alphaComponent ?? 0
     }
 
-    private func bitmap(of image: NSImage) throws -> NSBitmapImageRep {
+    private func bitmap(of image: NSImage, side: Int = 100) throws -> NSBitmapImageRep {
         let rep = try XCTUnwrap(NSBitmapImageRep(
-            bitmapDataPlanes: nil, pixelsWide: 100, pixelsHigh: 100, bitsPerSample: 8,
+            bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side, bitsPerSample: 8,
             samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
             colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
         NSGraphicsContext.saveGraphicsState()
         defer { NSGraphicsContext.restoreGraphicsState() }
         NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
-        image.draw(in: NSRect(x: 0, y: 0, width: 100, height: 100))
+        image.draw(in: NSRect(x: 0, y: 0, width: side, height: side))
         return rep
     }
 }

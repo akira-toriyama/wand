@@ -218,14 +218,15 @@ enum IconResolver {
         return img
     }
 
-    /// `icon`, as large as it can be in the middle of a square of `side`. Its
-    /// dynamic colors are those of `appearance`; a template stays one.
-    static func framed(_ icon: NSImage, side: CGFloat,
+    /// `icon`, as large as it can be in a square of `side`, which stands at the
+    /// left of a square of `box`, in the middle of its height. Its dynamic
+    /// colors are those of `appearance`; a template stays one.
+    static func framed(_ icon: NSImage, side: CGFloat, box: CGFloat,
                        in appearance: NSAppearance.Name) -> NSImage {
         let fit = side / max(icon.size.width, icon.size.height, 1)
         let size = NSSize(width: icon.size.width * fit, height: icon.size.height * fit)
         let color: NSColor? = icon.isTemplate ? .black : nil
-        let image = drawn(NSSize(width: side, height: side)) { _ in
+        let image = drawn(NSSize(width: box, height: box)) { _ in
             // Whole pixels, or the icon is blurred on a 1x screen.
             let pixels = NSGraphicsContext.current.map {
                 abs($0.cgContext.convertToDeviceSpace(CGSize(width: 1, height: 1)).height)
@@ -233,7 +234,7 @@ enum IconResolver {
             NSAppearance(named: appearance)?.performAsCurrentDrawingAppearance {
                 draw(icon, in: NSRect(
                     x: ((side - size.width) / 2 * pixels).rounded(.down) / pixels,
-                    y: ((side - size.height) / 2 * pixels).rounded(.up) / pixels,
+                    y: ((box - size.height) / 2 * pixels).rounded(.up) / pixels,
                     width: size.width, height: size.height), color: color)
             }
         }
