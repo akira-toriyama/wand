@@ -68,7 +68,7 @@ to move.
 | Armed cue on the firing card: `pulse`, `glow`, `shake`, `sparkle`, `marching` | |
 | Exit effect for cards that became unreachable (`cancel`) and for the card that fired (`fire`): `drop`, `rise`, `slide-left`, `slide-right`, `explode`, `vibrate`, `fade`, `fireworks`, `confetti`, `random` | 0.35 s; `vibrate` 0.45 s; `fireworks` and `confetti` 0.9 s; travel, shake and particle count scale with `k`; `random` draws again for each card; a leaving card keeps its blur and its colors, and all of it fades together |
 | Line-pets walk the outline of the firing card | `[cast.overlay.cards].line-pets`; sill `LinePetsView`, 110 pt/s |
-| No-match banner: `GAME OVER` in red with a yellow outline, on a black card with a yellow border | pops in over 0.14 s, then blinks at 2 Hz; above and right of the cursor; it goes when the shape matches again |
+| No-match banner: `GAME OVER` in red with a yellow outline, on a black card with a yellow border | pops in over 0.14 s, then blinks at 2 Hz; above and right of the cursor; it goes when the shape matches again; with the trail styles `normal`, `dashed` and `dotted` it glows in the no-match color |
 | A stroke that is cancelled or has expired shows the no-match color and its cards leave | |
 | Under the system's Reduce Motion setting the line-pets stand still, and the dots of `fireworks` and `confetti` show one still frame | sill's views do this; the other animations ignore the setting |
 

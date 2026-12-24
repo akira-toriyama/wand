@@ -195,6 +195,9 @@ final class CastSceneTests: XCTestCase {
         XCTAssertFalse(scene.leaving.contains { [.off, .random].contains($0.effect) })
         XCTAssertEqual(scene.missedAt, 1)
         XCTAssertEqual(scene.trailRestsAt, 1.14, accuracy: 1e-9, "the banner pops in")
+        scene.append(CGPoint(x: -1, y: 200), valid: false, hint: CastHint(rows: []),
+                     on: [display], at: 1.05)
+        XCTAssertEqual(scene.cursorDisplay, display, "the banner stays past the edge")
         scene.end(at: 1.1)
         XCTAssertEqual(scene.leaving.count, 2)
         XCTAssertNil(scene.missedAt)

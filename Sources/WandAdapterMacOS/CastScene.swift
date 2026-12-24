@@ -47,6 +47,8 @@ struct CastScene {
     private(set) var cards: [Card] = []
     private(set) var badge: Badge?
     private(set) var leaving: [LeavingCard] = []
+    /// The display that shows the cards and the banner.
+    private(set) var cursorDisplay: CGRect?
     /// When the last sample came. Between samples the trail does not change.
     private(set) var sampledAt: TimeInterval = 0
     /// Per stroke: the ink of `splatoon`, the characters of `ascii`.
@@ -92,6 +94,7 @@ struct CastScene {
         isMatching = valid
         sampledAt = now
         trail.append(point, minStrokePx: look.minStrokePx)
+        cursorDisplay = display(at: point, of: displays)
 
         let before = cards
         layOut(on: displays)
@@ -174,7 +177,7 @@ struct CastScene {
         let mode = isMatching ? look.match : look.noMatch
         let accent = look.color(mode, at: sampledAt, seed: seed)
 
-        if let display = display(at: cursor, of: displays) {
+        if let display = cursorDisplay {
             let rects = AssistCards.rects(
                 for: Dictionary(uniqueKeysWithValues: contents.map { ($0.kind, $0.content.size) }),
                 around: cursor, in: display)

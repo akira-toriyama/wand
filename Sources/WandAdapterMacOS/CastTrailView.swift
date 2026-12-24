@@ -25,13 +25,27 @@ struct CastTrailLayer: View {
                 }
                 .accessibilityHidden(true)
                 if scene.look.banner == .gameOver, let missedAt = scene.missedAt,
-                   let cursor = scene.trail.cursor, display.contains(cursor) {
-                    GameOverView(elapsed: now - missedAt, cursor: cursor, display: display)
+                   let cursor = scene.trail.cursor, scene.cursorDisplay == display {
+                    GameOverView(elapsed: now - missedAt, cursor: cursor, display: display,
+                                 glow: bannerGlow(at: now))
                 }
             }
             .opacity(scene.trailAlpha(at: now))
         }
     }
+
+    /// The banner glows as the line does, in the styles that draw one.
+    private func bannerGlow(at now: TimeInterval) -> Color {
+        let look = scene.look
+        guard [.normal, .dashed, .dotted].contains(look.trailStyle) else { return .clear }
+        return LineGlow.color(look.color(look.noMatch, at: now, seed: scene.seed))
+    }
+}
+
+/// The glow of a trail that is a line.
+private enum LineGlow {
+    static let radius: CGFloat = 3.5
+    static func color(_ line: NSColor) -> Color { Color(nsColor: line.withAlphaComponent(0.5)) }
 }
 
 /// One date per frame until `end`, then none: an overlay at rest has no clock.
@@ -110,7 +124,7 @@ private struct TrailPainter {
         }
         if let outline { stroke(width + 2, shade(outline, 0.9), in: context) }
         context.drawLayer { glowing in
-            glowing.addFilter(.shadow(color: Color(nsColor: color.withAlphaComponent(0.5)), radius: 3.5))
+            glowing.addFilter(.shadow(color: LineGlow.color(color), radius: LineGlow.radius))
             stroke(width, shade(color, 0.9), in: glowing)
         }
     }
@@ -198,6 +212,7 @@ private struct GameOverView: View {
     let elapsed: TimeInterval
     let cursor: CGPoint
     let display: CGRect
+    let glow: Color
 
     private static let red = Color(.sRGB, red: 1, green: 0.10, blue: 0.10)
     private static let yellow = Color(.sRGB, red: 1, green: 0.92, blue: 0)
@@ -232,12 +247,16 @@ private struct GameOverView: View {
         let rect = GameOverBanner.rect(around: Self.size, at: cursor, in: display)
         let card = RoundedRectangle(cornerRadius: 6, style: .circular)
         ZStack {
-            Self.letters.fill(Self.red)
-            Self.letters.stroke(Self.yellow, lineWidth: 0.03 * Self.font.pointSize)
+            card.fill(.black.opacity(0.92)).shadow(color: glow, radius: LineGlow.radius)
+            card.stroke(Self.yellow, lineWidth: 2).shadow(color: glow, radius: LineGlow.radius)
+            ZStack {
+                Self.letters.fill(Self.red)
+                Self.letters.stroke(Self.yellow, lineWidth: 0.03 * Self.font.pointSize)
+            }
+            .frame(width: Self.size.width, height: Self.size.height)
+            .shadow(color: glow, radius: LineGlow.radius)
         }
-        .frame(width: Self.size.width, height: Self.size.height)
         .frame(width: rect.width, height: rect.height)
-        .background { card.fill(.black.opacity(0.92)).stroke(Self.yellow, lineWidth: 2) }
         .scaleEffect(GameOverBanner.scale(after: elapsed))
         .opacity(GameOverBanner.alpha(after: elapsed))
         .accessibilityElement()
