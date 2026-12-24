@@ -179,35 +179,119 @@ enum IconResolver {
         return "\(configDir)/\(spec)"
     }
 
+    /// Emoji, or one or two letters. Letters come as a template image, so the
+    /// row tints them like a symbol, chip included.
     private static func textIcon(_ text: String,
                                   pointSize pt: CGFloat,
                                   chip: Bool) -> NSImage? {
         // Shrink the glyph slightly when sitting on a chip so the
         // padding reads as deliberate rather than cramped.
-        let fontSize: CGFloat = chip ? pt * 0.72 : pt * 0.85
-        let attrs: [NSAttributedString.Key: Any] = [
-            .font: NSFont.systemFont(ofSize: fontSize),
-        ]
-        let attributed = NSAttributedString(string: text, attributes: attrs)
+        let attributed = NSAttributedString(string: text, attributes: [
+            .font: NSFont.systemFont(ofSize: chip ? pt * 0.72 : pt * 0.85),
+        ])
         let measured = attributed.size()
         guard measured.width > 0 && measured.height > 0 else { return nil }
-        let size = NSSize(width: pt, height: pt)
-        let img = NSImage(size: size)
-        img.lockFocus()
-        if chip {
-            // `quaternaryLabelColor` is the muted-grey baseline macOS
-            // uses for filled chips — visible against vibrant blur but
-            // soft enough not to compete with the row's title.
-            let chipRect = NSRect(origin: .zero, size: size)
-            NSColor.quaternaryLabelColor.setFill()
-            NSBezierPath(roundedRect: chipRect,
-                          xRadius: pt * 0.28, yRadius: pt * 0.28).fill()
+        let isEmoji = text.unicodeScalars.contains {
+            // U+FE0F asks for the emoji form of a character that also has a
+            // plain one ("✂️").
+            $0.properties.isEmojiPresentation || $0.value == 0xFE0F
         }
-        let origin = NSPoint(
-            x: (size.width - measured.width) / 2,
-            y: (size.height - measured.height) / 2)
-        attributed.draw(at: origin)
-        img.unlockFocus()
+        // Behind an emoji, the grey macOS fills a chip with in the system's own
+        // setting, the one color of the tome that follows it: 10 % of black or of
+        // white. Behind letters, 10 % of their tint.
+        var chipColor = NSColor.black.withAlphaComponent(0.1)
+        if isEmoji {
+            NSApplication.shared.effectiveAppearance.performAsCurrentDrawingAppearance {
+                chipColor = NSColor.quaternaryLabelColor.usingColorSpace(.sRGB) ?? chipColor
+            }
+        }
+        let img = drawn(NSSize(width: pt, height: pt)) { [chipColor] rect in
+            if chip {
+                chipColor.setFill()
+                NSBezierPath(roundedRect: rect,
+                             xRadius: pt * 0.28, yRadius: pt * 0.28).fill()
+            }
+            attributed.draw(at: NSPoint(x: (pt - measured.width) / 2,
+                                        y: (pt - measured.height) / 2))
+        }
+        img.isTemplate = !isEmoji
         return img
+    }
+
+    /// `icon` on a canvas of `size`, where an `NSImageView` of `side` puts it that
+    /// stands `x` from the left and in the middle of the height. Its dynamic
+    /// colors are those of `appearance`; a template stays one, unless it is drawn
+    /// in `ink`.
+    ///
+    /// The view fits the image into its frame, and the frame of a symbol is
+    /// larger than `side`, by what stands out of the symbol's alignment rect. So a
+    /// symbol is as wide as `side`, and a narrow one (`key`) is taller than that.
+    static func framed(_ icon: NSImage, side: CGFloat, on size: NSSize, x: CGFloat,
+                       ink: NSColor? = nil, in appearance: NSAppearance.Name) -> NSImage {
+        let inner = icon.alignmentRect
+        let frame = NSRect(x: x - inner.minX, y: (size.height - side) / 2 - inner.minY,
+                           width: side + icon.size.width - inner.width,
+                           height: side + icon.size.height - inner.height)
+        let fit = min(frame.width / max(icon.size.width, 1),
+                      frame.height / max(icon.size.height, 1))
+        let drawnSize = NSSize(width: icon.size.width * fit, height: icon.size.height * fit)
+        // In whole points from the corner of the frame, which is on a whole pixel.
+        let inset = NSPoint(x: ((frame.width - drawnSize.width) / 2).rounded(),
+                            y: ((frame.height - drawnSize.height) / 2).rounded())
+        let color = icon.isTemplate ? ink ?? .black : nil
+        let image = drawn(size) { _ in
+            let pixels = NSGraphicsContext.current.map {
+                abs($0.cgContext.convertToDeviceSpace(CGSize(width: 1, height: 1)).height)
+            } ?? 1
+            NSAppearance(named: appearance)?.performAsCurrentDrawingAppearance {
+                draw(icon, in: NSRect(
+                    origin: NSPoint(
+                        x: (frame.minX * pixels + 0.5).rounded(.down) / pixels + inset.x,
+                        y: (frame.minY * pixels + 0.5).rounded(.down) / pixels + inset.y),
+                    size: drawnSize), color: color)
+            }
+        }
+        image.isTemplate = icon.isTemplate && ink == nil
+        image.accessibilityDescription = icon.accessibilityDescription
+        return image
+    }
+
+    /// Draws `image`; with a `color`, its shape in that color.
+    nonisolated static func draw(_ image: NSImage, in rect: NSRect, color: NSColor?) {
+        guard let color, let context = NSGraphicsContext.current?.cgContext else {
+            return image.draw(in: rect)
+        }
+        // In a layer of its own: `sourceIn` colors what is below the image too.
+        context.beginTransparencyLayer(auxiliaryInfo: nil)
+        image.draw(in: rect)
+        color.setFill()
+        rect.fill(using: .sourceIn)
+        context.endTransparencyLayer()
+    }
+
+    /// An image that draws itself at the scale of each screen it is on.
+    /// `nonisolated`: AppKit may call `draw` on another thread, and a closure
+    /// that belongs to the main actor would trap there.
+    nonisolated static func drawn(
+        _ size: NSSize, _ draw: @escaping (NSRect) -> Void
+    ) -> NSImage {
+        NSImage(size: size, flipped: false) { rect in
+            draw(rect)
+            return true
+        }
+    }
+
+    /// Fetches the web icon of `spec` if it is not in the cache, and calls
+    /// `landed` once `resolve` can return it. A failed fetch keeps the
+    /// placeholder.
+    static func fetchMissing(_ spec: String, landed: @escaping @MainActor () -> Void) {
+        let completion: @MainActor (NSImage?) -> Void = { if $0 != nil { landed() } }
+        if spec.hasPrefix("favicon:") {
+            guard let host = FaviconCache.host(from: spec),
+                  FaviconCache.shared.cached(host) == nil else { return }
+            FaviconCache.shared.loadOrFetch(host, completion: completion)
+        } else if IconSetCache.matches(spec), IconSetCache.shared.cached(spec) == nil {
+            IconSetCache.shared.loadOrFetch(spec, completion: completion)
+        }
     }
 }

@@ -213,6 +213,7 @@ extension WandApp {
                     fromCG: cgPoint, primaryHeight: NSScreen.primaryHeight))
             }
         }
+        if cfg.tome.enabled { TomePanel.warmUp() }
         controller.start()
 
         let failsafe = FailsafeMonitor(config: cfg.failsafe, cast: source)

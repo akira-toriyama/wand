@@ -51,8 +51,9 @@ let package = Package(
         // neon flash data, `drawLinePets` and the numbers of a particle
         // burst, plus `PaletteKit` + `ThemeKitUI`: the row context menu is
         // sill's `ThemedMenu` (wand#128), fed a `ResolvedPalette` derived from
-        // the same `TomeColors` the rows are painted with, and the fire
-        // effects are sill views in its `OverlayShell`. PaletteKit also reads
+        // the same `TomeLook` as the rows, the tome is its list in its
+        // window shell (`ThemeKit`), with drag values from `ListCore`, and the
+        // fire effects are sill views in its `OverlayShell`. PaletteKit also reads
         // the config's color tokens (`NSColor.parseToken`). sill 0.6.0
         // moves the pure `LinePet` vocabulary into
         // `Palette` (so a no-AppKit Core can validate it) and adds
@@ -116,8 +117,11 @@ let package = Package(
         // walk 110 pt/s, which is 4 pt a frame at the default of 30.
         // Floor 13.2.0 — `ParticleBurstView(seed:)`: every burst rolls its own
         // dots.
+        // Floor 13.3.0 — what the rows of the tome need to look as they did
+        // before sill drew them: `ThemedListStyle.sizes`, `types` and
+        // `usesVibrantInks`, the inks of a row, and `insertionLineInk`.
         .package(url: "https://github.com/akira-toriyama/sill.git",
-                 .upToNextMinor(from: "13.2.0")),
+                 .upToNextMinor(from: "13.3.0")),
         // swift-toml-edit — the family's ONE TOML implementation (Sill-1).
         // Provides the `Toml` module WandCore reads config with
         // (`Toml.parse`, which throws on a file that is not TOML).
@@ -160,10 +164,11 @@ let package = Package(
                 .product(name: "Palette", package: "sill"),
                 .product(name: "Effects", package: "sill"),
                 .product(name: "PaletteKit", package: "sill"),
-                .product(name: "ThemeKitUI", package: "sill"),
-                // ThemeKit: `ScreenReconfigGlue`. Motion: the easing of the
-                // cards' exits.
                 .product(name: "ThemeKit", package: "sill"),
+                .product(name: "ThemeKitUI", package: "sill"),
+                // ListCore: the drag values of the tome's list. Motion: the
+                // easing of the cards' exits.
+                .product(name: "ListCore", package: "sill"),
                 .product(name: "Motion", package: "sill"),
                 .product(name: "Gesture", package: "sill"),
                 // ScreenCoords: CG ↔ AppKit positions, given
@@ -227,7 +232,10 @@ let package = Package(
             name: "WandAdapterMacOSTests",
             dependencies: ["WandAdapterMacOS", "WandCore",
                            .product(name: "Palette", package: "sill"),
-                           .product(name: "Effects", package: "sill")]),
+                           .product(name: "Effects", package: "sill"),
+                           .product(name: "ThemeKit", package: "sill"),
+                           .product(name: "ThemeKitUI", package: "sill"),
+                           .product(name: "ListCore", package: "sill")]),
         // The command line: `WandApp.grammar` resolved and dispatched the
         // way `main` does, minus the exit. `@testable import` of the
         // executable target is why `@main enum WandApp` is not a

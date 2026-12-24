@@ -88,13 +88,14 @@ commit の前に、`swift build` と `swift test` の両方を手元で通す。
   これに依存している（[architecture.md → Tome panel](docs/architecture.md#tome-panel)）。
 - **`TomePanel` も `WandAdapterMacOS` に置く**
   （[Sources/WandAdapterMacOS/TomePanel.swift](Sources/WandAdapterMacOS/TomePanel.swift)）。別の module に昇格させない。
-  理由は `CastOverlay` と同じ。root の panel は `NonActivatingPanel`（`canBecomeKey = false` + `.nonactivatingPanel`）の
+  理由は `CastOverlay` と同じ。panel の窓は、どの段も sill の `makeWindowShell` で、key mode は `.never` の
   ままにする。ネイティブの NSMenu が持つ、カーソルの斜め移動への許容は、意図して再現 **しない**。tree、アイコン、
   dynamic item、チェックマークの状態の作り方は、[architecture.md → Tome panel](docs/architecture.md#tome-panel) にある。
-- **`ItemRow` の `NSTrackingArea` には、必ず `.activeAlways` を使う**。wand は `LSUIElement` で panel は non-activating
-  なので、`.activeInActiveApp` は「決して有効にならない」と同じになり、`mouseEntered` が一度も発火しない。hover の
-  ハイライトも、hover での展開も、何も言わずに壊れる。過去に一度、これの debug に手間を取られた。回帰テストは、
-  フォルダの行を hover で開くこと（クリックはしない。フォルダの行にクリックの handler は無い）。
+- **tome の panel の中では、wand が前面のアプリになることは無い**（`LSUIElement` で、panel は non-activating）。アプリが
+  前面のときだけ働く仕組みは、何も言わずに働かない: `.activeInActiveApp` の `NSTrackingArea`、既定の tooltip、pointer の形。
+  hover は SwiftUI の `onHover`（sill の `ThemedListView` と `TomeToolBar`）で受け、tooltip は panel の
+  `allowsToolTipsWhenApplicationIsInactive` で出す。unit test では分からない。capsule の `wand` の profile が、
+  フォルダの行を hover で開いて確かめる（クリックはしない。フォルダの行のクリックは何もしない）。
 - **dynamic item は hover の時点で展開する。panel を開いた時点では決して展開せず、決して cache しない**。shell は、
   ユーザーが実際に submenu を開いたときにだけ走り、開き直すたびに走り直す。`{line}` は信頼できない入力で、
   `WAND_TARGET_TITLE` と同じ注意が要る。どの形のエラーも placeholder の行にまとまるので、ユーザーには必ず何かが
@@ -432,7 +433,8 @@ commit の慣習の参考資料は、fleet の [CONTRIBUTING.md](https://github.
 
 - **[sill](https://github.com/akira-toriyama/sill)** — theme と CLI の共有の土台。設計 →
   [`docs/DESIGN.md`](https://github.com/akira-toriyama/sill/blob/main/docs/DESIGN.md)。wand が使うもの: `Palette` /
-  `Effects`（line-pet、border） / `CLIKit`（CLI の文法） / `ConfigSchema`（設定の宣言: decode、検証、taplo の schema） / `LogKit`（logger） /
+  `Effects`（line-pet、border） / `ThemeKit` と `ThemeKitUI`（窓、list、menu、背景、fire の効果） /
+  `ListCore`（list の drag の値） / `CLIKit`（CLI の文法） / `ConfigSchema`（設定の宣言: decode、検証、taplo の schema） / `LogKit`（logger） /
   `FileWatch`（設定の hot reload） / `DaemonKit`（daemon とその CLI をつなぐ link: lock、DNC の post、status ファイル） /
   `Gesture`（stroke の認識） / `Glob`（bundle id と title の `*` / `?` の照合） /
   `ScreenCoords`（CG と AppKit の座標の変換）。
