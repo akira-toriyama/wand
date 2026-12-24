@@ -10,8 +10,8 @@ final class CastTrailTests: XCTestCase {
     /// Down, then right. The hand is a few points off the axis.
     private func stroke() -> CastTrail {
         var trail = CastTrail()
-        for (x, y) in [(100, 300), (101, 280), (99, 262), (98, 240),
-                       (104, 239), (118, 241), (140, 238), (160, 243)] {
+        for (x, y) in [(100, 300), (101, 320), (99, 338), (98, 360),
+                       (104, 361), (118, 359), (140, 362), (160, 357)] {
             trail.append(CGPoint(x: x, y: y), minStrokePx: 16)
         }
         return trail
@@ -35,22 +35,22 @@ final class CastTrailTests: XCTestCase {
 
     func testATurnPutsTheFinishedSegmentOnItsAxis() {
         let line = stroke().line(straightened: true)
-        XCTAssertEqual(line.turns, points([(100, 300), (100, 240)]))
-        XCTAssertEqual(line.tail, points([(104, 239), (118, 241), (140, 238), (160, 243)]))
+        XCTAssertEqual(line.turns, points([(100, 300), (100, 360)]))
+        XCTAssertEqual(line.tail, points([(104, 361), (118, 359), (140, 362), (160, 357)]))
     }
 
     func testTheEndOfAGesturePutsTheLastSegmentOnItsAxis() {
         var trail = stroke()
         trail.finish()
         XCTAssertEqual(trail.points(straightened: true),
-                       points([(100, 300), (100, 240), (160, 240)]))
-        XCTAssertEqual(trail.cursor, CGPoint(x: 160, y: 240))
+                       points([(100, 300), (100, 360), (160, 360)]))
+        XCTAssertEqual(trail.cursor, CGPoint(x: 160, y: 360))
     }
 
     func testWithoutStraighteningTheTrailIsEverySample() {
         XCTAssertEqual(stroke().points(straightened: false),
-                       points([(100, 300), (101, 280), (99, 262), (98, 240),
-                               (104, 239), (118, 241), (140, 238), (160, 243)]))
+                       points([(100, 300), (101, 320), (99, 338), (98, 360),
+                               (104, 361), (118, 359), (140, 362), (160, 357)]))
     }
 
     func testAClickHasNoTrail() {
@@ -73,13 +73,13 @@ final class CastTrailTests: XCTestCase {
 
     func testPixelCellsFollowTheTrailOnce() {
         let line = PixelTrail.cells(along: marks(every: PixelTrail.spacing), width: 1)
-        XCTAssertEqual(line, (stride(from: 300, through: 240, by: -5).map { (100, $0) }
-                              + stride(from: 105, through: 160, by: 5).map { ($0, 240) })
+        XCTAssertEqual(line, (stride(from: 300, through: 360, by: 5).map { (100, $0) }
+                              + stride(from: 105, through: 160, by: 5).map { ($0, 360) })
             .map { CGRect(x: $0.0, y: $0.1, width: 5, height: 5) })
 
         let band = PixelTrail.cells(along: marks(every: PixelTrail.spacing), width: 3)
         XCTAssertEqual(band.prefix(4).map(\.origin),
-                       points([(95, 300), (100, 300), (105, 300), (95, 295)]))
+                       points([(95, 300), (100, 300), (105, 300), (95, 305)]))
         // Two bands of 3 by 13 cells, which share four at the corner.
         XCTAssertEqual(band.count, 74)
         XCTAssertEqual(Set(band.map { "\($0)" }).count, 74)
@@ -112,8 +112,8 @@ final class CastTrailTests: XCTestCase {
         let marks = marks(every: arrow.spacing)
         XCTAssertEqual(marks.count, 9)
         // Down, then right.
-        assertEqual(arrow.chevron(at: marks[0]), [(109, 307.2), (100, 295.2), (91, 307.2)])
-        assertEqual(arrow.chevron(at: marks[8]), [(152.8, 249), (164.8, 240), (152.8, 231)])
+        assertEqual(arrow.chevron(at: marks[0]), [(109, 292.8), (100, 304.8), (91, 292.8)])
+        assertEqual(arrow.chevron(at: marks[8]), [(152.8, 351), (164.8, 360), (152.8, 369)])
 
         let thin = ArrowTrail(width: 1)
         XCTAssertEqual(thin.lineWidth, 1.5)
@@ -124,8 +124,8 @@ final class CastTrailTests: XCTestCase {
         let paws = PawTrail(width: 3)
         let prints = paws.prints(along: marks(every: paws.spacing))
         assertEqual(prints.map(\.center),
-                    [(105, 300), (95, 264), (112, 245), (148, 235), (160, 245)])
-        for (print, angle) in zip(prints, [-1, -1, -0.5, -0.5, -0.5]) {
+                    [(105, 300), (95, 336), (112, 355), (148, 365), (160, 355)])
+        for (print, angle) in zip(prints, [1, 1, 0.5, 0.5, 0.5]) {
             XCTAssertEqual(print.angle, angle * .pi, accuracy: 1e-9)
         }
         let large = PawTrail(width: 9)

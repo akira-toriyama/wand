@@ -110,26 +110,26 @@ commit の前に、`swift build` と `swift test` の両方を手元で通す。
   しない）。`Matcher.candidates()` だけは、title と shell を丸ごと飛ばす。overlay の assist の hint のために sample ごとに
   走るので、余分な仕事をするとフレームの持ち時間を超えるからである。その結果、cast の trail が「到達できる」と描いた
   rule が、button-up で却下されることがある。これは意図したトレードオフで、呼び出し箇所に書いてある。
-- **cast の trail の overlay は `WandAdapterMacOS` に置き**、別の View module にはしない。1 つの `TrailView` を囲む
-  4 つのファイルからなる:
-  [CastOverlay.swift](Sources/WandAdapterMacOS/CastOverlay.swift)（`CastOverlay` の facade と、`TrailView` の状態、
-  描画の振り分け、HUD の組み立て）、
-  [TrailView+StyleRenderers.swift](Sources/WandAdapterMacOS/TrailView+StyleRenderers.swift)
-  （`[cast.overlay.trail].style` の preset の描画）、
-  [TrailView+Particles.swift](Sources/WandAdapterMacOS/TrailView+Particles.swift)（退場のアニメーション、emitter、再描画の
-  tick）、[HUDContentView.swift](Sources/WandAdapterMacOS/HUDContentView.swift)（`TrailView` の layout から card / badge /
-  armed の装飾を描く。状態は持たない）。stored property は `CastOverlay.swift` に置く。新しい renderer や effect は、
-  対応する extension のファイルに入れ、style ごとに 5 つ目のファイルを作ることは決してしない。
+- **cast の overlay は `WandAdapterMacOS` に置き**、別の module にはしない。event tap の sample を受けて描くだけで、
+  ほかに使う側が無いからである。SwiftUI で描き、画面ごとに 1 枚の sill の `OverlayShell` に載せる。macOS は 1 枚の
+  window を 1 つの画面にしか描かないので、全画面の和集合に 1 枚を張る形には戻さない。5 つのファイルからなる:
+  [CastOverlay.swift](Sources/WandAdapterMacOS/CastOverlay.swift)（`CastOverlay` の facade。window と時計を持つ）、
+  [CastLook.swift](Sources/WandAdapterMacOS/CastLook.swift)（`[cast.overlay]` と theme を、色と数にする）、
+  [CastScene.swift](Sources/WandAdapterMacOS/CastScene.swift)（画面に何がいつまで出ているか。値型で、時刻を引数で受け取る）、
+  [CastTrailView.swift](Sources/WandAdapterMacOS/CastTrailView.swift)（trail と no-match banner）、
+  [CastCardView.swift](Sources/WandAdapterMacOS/CastCardView.swift)（card、badge、armed の装飾、card の退場）。
+  view は状態も時計も持たず、`CastScene` に時刻を渡して絵を決める。新しい状態は `CastScene` に足し、
+  `CastSceneTests` で固める。退場する card は、自分の色と seed を持ったまま残る。次の stroke の値で塗り直さない。
   **位置と時間の計算は、描画のファイルに書かず `WandCore` に置き**、値を `WandCoreTests` で固める:
   [CastTrail.swift](Sources/WandCore/CastTrail.swift)（stroke の path、style ごとの印の位置）と
-  [CastHUD.swift](Sources/WandCore/CastHUD.swift)（card / badge / banner の位置、card の文字の列、動き）。
-  線に沿って印を並べる計算と角の丸めは sill の `Effects`（`resampleAlongPolyline`、`roundedCornerPath`）にある。
-  `Effects` は AppKit を link するので Core からは呼ばず、adapter が呼んで結果を Core に渡す。
-  これはプロジェクトで唯一の、画面に出る UI である。event tap の sample の流れを受けて描くだけの、純粋な AppKit/CG の
-  描画なので、facet 風の View 層を設ける理由にはならず、macOS の adapter に属する。Core には UI を入れない。trail の点は、
-  ただの `CGPoint` として継ぎ目を渡る。2 つ目の UI の面が現れない限り、**独立した module に昇格させない**。
-  これに入力を渡す hook は `MacOSMouseSource.onSample` / `onStrokeEnd`（`@Sendable` ではなく、main thread 専用）である。
+  [CastHUD.swift](Sources/WandCore/CastHUD.swift)（card / badge / banner の位置、card の列、動き）。どちらも座標は
+  CG の global（Y が下向き）で、各画面の view が自分の原点を引く。
+  線に沿って印を並べる計算、角の丸め、card の退場の動き（`resolveExit`）は sill の `Effects` にある。
+  `Effects` は AppKit を link するので Core からは呼ばず、adapter が呼ぶ。Core には UI を入れない。
+  overlay に入力を渡す hook は `MacOSMouseSource.onSample` / `onStrokeEnd`（`@Sendable` ではなく、main thread 専用）である。
   Sendable でない overlay を capture できるように、protocol の `@Sendable` な wand の `handler` とは意図して分けてある。
+  描画と event tap は同じ main thread で動く。main が 1 秒ほど止まると macOS が tap を切るので、最初の描画
+  （shader の compile と material の読み込み）は、起動時に `CastOverlay.warmUp()` が見えない window で済ませる。
 - **adapter の共用 helper** は、目的を 1 つずつ持つ 3 つのファイルにある。それぞれの裏にある不変条件は、重複させると
   簡単に壊れる。実装し直さずに、これらを使う:
   - [Sources/WandAdapterMacOS/CGTrigger.swift](Sources/WandAdapterMacOS/CGTrigger.swift) —

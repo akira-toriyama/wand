@@ -7,7 +7,7 @@ import PaletteKit   // NSColor.parseToken
 /// time-based animation modes (`rainbow`, `neon`) or to a per-stroke
 /// random pick (`splatoon`).
 ///
-/// The mode is consumed per-frame in `TrailView.draw(_:)` via
+/// `CastLook.color` reads the mode at each redraw, via
 /// `currentColor(at:strokeSeed:)` — time-cycling modes change colour
 /// as the cursor moves (each sample is a redraw); `splatoon` reads
 /// the per-stroke seed so one stroke stays in one team's colour

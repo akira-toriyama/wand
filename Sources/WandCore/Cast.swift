@@ -7,7 +7,7 @@
 
 import CoreGraphics
 import Foundation
-import Palette   // LinePet (shared pet vocabulary)
+import Palette   // LinePet, ExitEffect (shared vocabulary)
 
 /// Coordinated colour palette for the cast HUD — supplies defaults
 /// for `[cast.overlay.trail]` + `[cast.overlay.cards]` colour
@@ -128,9 +128,9 @@ public struct CastOverlayBadgeSpec: Sendable, Equatable {
 /// = true`. Default `.off` (cards just vanish).
 public struct CastOverlayCardsSpec: Sendable, Equatable {
     /// Animation when the firing card actually fires at button-up.
-    public let fire: Effect
+    public let fire: ExitEffect
     /// Animation when a card becomes unreachable mid-gesture.
-    public let cancel: Effect
+    public let cancel: ExitEffect
     /// Live decoration on the currently-armed firing card while the
     /// stroke is still in progress. Distinct from `fire` (one-shot
     /// at button-up) — `armed` is a continuous, looping cue layered
@@ -160,8 +160,8 @@ public struct CastOverlayCardsSpec: Sendable, Equatable {
     /// firing row stays flush against the rule icon / name.
     public let firesAppIcon: Bool
 
-    public init(fire: Effect = .off,
-                cancel: Effect = .off,
+    public init(fire: ExitEffect = .off,
+                cancel: ExitEffect = .off,
                 armed: ArmedEffect = .off,
                 linePets: [LinePet] = [],
                 fontSize: Int = 13,

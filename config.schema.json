@@ -315,13 +315,13 @@
                   "description" : "Animation when a card becomes unreachable.",
                   "enum" : [
                     "off",
+                    "fade",
+                    "explode",
                     "drop",
                     "rise",
                     "slide-left",
                     "slide-right",
-                    "explode",
                     "vibrate",
-                    "fade",
                     "fireworks",
                     "confetti",
                     "random"
@@ -333,13 +333,13 @@
                   "description" : "Animation when the firing card fires.",
                   "enum" : [
                     "off",
+                    "fade",
+                    "explode",
                     "drop",
                     "rise",
                     "slide-left",
                     "slide-right",
-                    "explode",
                     "vibrate",
-                    "fade",
                     "fireworks",
                     "confetti",
                     "random"

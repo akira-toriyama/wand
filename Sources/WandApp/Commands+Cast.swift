@@ -62,25 +62,16 @@ extension WandApp {
         }
     }
 
-    /// Render a `L U R D` pattern as arrow glyphs (`DL` → `↓←`).
-    static func arrows(_ pattern: String) -> String {
-        pattern.compactMap { Direction(rawValue: $0)?.arrow }.joined()
-    }
-
-    /// Build the overlay hint: the shape so far, plus a row per rule
-    /// reachable from here. Each row has only the *remaining* directions
-    /// (the already-drawn prefix is stripped), and `fires` marks the
-    /// rule the current shape triggers now. Capped so a permissive
-    /// prefix can't grow a wall.
+    /// The rules that `pattern` can still reach, for the overlay: each with the
+    /// directions that are left. Capped so that a short prefix of many rules
+    /// does not grow a wall.
     static func assistHint(pattern: String, candidates: [Rule]) -> CastHint {
-        let rows = candidates.prefix(6).map { r in
+        CastHint(rows: candidates.prefix(6).map { r in
             CastHint.Row(
                 suffix: r.pattern.dropFirst(pattern.count).compactMap(Direction.init),
                 name: r.name,
-                icon: r.icon,
-                fires: r.pattern == pattern)
-        }
-        return CastHint(shape: arrows(pattern), rows: Array(rows))
+                icon: r.icon)
+        })
     }
 
     /// `cast --record`: interactive recorder. Installs an event tap in

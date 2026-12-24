@@ -99,45 +99,9 @@ public enum Action: Sendable, Equatable {
     public static let axVerbs: Set<String> = ["close", "minimize", "zoom", "raise"]
 }
 
-/// Exit-animation kind for the assist cards in the gesture overlay.
-/// Raw values match the `[cast.overlay.cards]` strings in `config.toml`
-/// so the parser is a one-liner. `.random` is a selector — the adapter
-/// resolves it to one of the renderable cases per card at queue time.
-public enum Effect: String, Sendable, Hashable, CaseIterable {
-    case off
-    case drop
-    case rise
-    case slideLeft = "slide-left"
-    case slideRight = "slide-right"
-    case explode
-    case vibrate
-    case fade
-    case fireworks
-    case confetti
-    case random
-
-    /// How long the animation runs before the card is pruned. `.off`
-    /// and `.random` are nonsensical here (the adapter resolves the
-    /// latter first); 0 is just a placeholder so the switch stays
-    /// exhaustive.
-    public var duration: TimeInterval {
-        switch self {
-        case .off, .random:          return 0
-        case .vibrate:               return 0.45
-        case .fireworks, .confetti:  return 0.9
-        default:                     return 0.35
-        }
-    }
-
-    /// Pool that `.random` chooses from — every concrete renderable
-    /// effect, excluding `.off` and the selector itself.
-    public static let randomPool: [Effect] =
-        Effect.allCases.filter { $0 != .off && $0 != .random }
-}
-
 /// Live "armed" decoration on the firing assist card while a stroke is
 /// in progress (the card whose pattern would dispatch if the user
-/// released the mouse right now). Distinct from `Effect`, which fires
+/// released the mouse right now). Distinct from sill's `ExitEffect`, which plays
 /// once at button-up — `ArmedEffect` is a continuous, looping cue. The
 /// match-colour fill carries the baseline "fires on release" read;
 /// these kinds layer on top.
@@ -167,7 +131,7 @@ public enum ArmedEffect: String, Sendable, Hashable, CaseIterable {
 /// Trail-end burst — fire-moment effect emitted at the cursor
 /// position when a gesture rule fires. Independent of the static
 /// `DecalKind` (which lingers at the same point) and the assist-
-/// card `Effect` (which animates the HUD card). Default `.off`.
+/// card's `ExitEffect`. Default `.off`.
 public enum TrailEndKind: String, Sendable, Hashable, CaseIterable {
     case off
     case burst

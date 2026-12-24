@@ -112,8 +112,10 @@ let package = Package(
         // Floor 12.0.0 — ConfigSchema's `Spec` decodes rows (sill#265) and
         // reads the tree of `Toml.parse`; CLIKit lists exit 3 from
         // `needsDaemon` (sill#266).
+        // Floor 13.1.0 — `LinePetsView.maxFramesPerSecond`: the pets of a cast
+        // walk 110 pt/s, which is 4 pt a frame at the default of 30.
         .package(url: "https://github.com/akira-toriyama/sill.git",
-                 .upToNextMinor(from: "12.0.0")),
+                 .upToNextMinor(from: "13.1.0")),
         // swift-toml-edit — the family's ONE TOML implementation (Sill-1).
         // Provides the `Toml` module WandCore reads config with
         // (`Toml.parse`, which throws on a file that is not TOML).
@@ -157,6 +159,10 @@ let package = Package(
                 .product(name: "Effects", package: "sill"),
                 .product(name: "PaletteKit", package: "sill"),
                 .product(name: "ThemeKitUI", package: "sill"),
+                // ThemeKit: `ScreenReconfigGlue`. Motion: the easing of the
+                // cards' exits.
+                .product(name: "ThemeKit", package: "sill"),
+                .product(name: "Motion", package: "sill"),
                 .product(name: "Gesture", package: "sill"),
                 // ScreenCoords: CG ↔ AppKit positions, given
                 // `NSScreen.primaryHeight` (PrimaryScreen.swift).
