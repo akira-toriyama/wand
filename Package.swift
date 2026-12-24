@@ -159,6 +159,10 @@ let package = Package(
                 .product(name: "Effects", package: "sill"),
                 .product(name: "PaletteKit", package: "sill"),
                 .product(name: "ThemeKitUI", package: "sill"),
+                // ThemeKit: `ScreenReconfigGlue`. Motion: the easing of the
+                // cards' exits.
+                .product(name: "ThemeKit", package: "sill"),
+                .product(name: "Motion", package: "sill"),
                 .product(name: "Gesture", package: "sill"),
                 // ScreenCoords: CG ↔ AppKit positions, given
                 // `NSScreen.primaryHeight` (PrimaryScreen.swift).
