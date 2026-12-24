@@ -107,7 +107,7 @@ Both effects run at the cursor, in click-through windows, even when the overlay 
 | `dynamic` runs a shell command on hover and lists one entry per line of output | 500 ms limit, run again on every hover; failures show as one placeholder entry: `(timeout)`, `(error: exit N)`, `(spawn failed)`, `(no items)`, `(invalid dynamic)` |
 | Click runs the entry's action, then closes the panel; clicking a group does nothing | |
 | Closes on Esc and on a click of any button in another app | wand only observes both, so the app below receives them too |
-| DnD sort: drag an entry to a new place in the same panel | list layout only; 2 pt insertion line, dragged entry at half opacity; lasts until reload or restart |
+| DnD sort: drag an entry to a new place in the same panel | list layout only; 2 pt insertion line, the dragged entry at 40% opacity, its card under the pointer; lasts until reload or restart |
 | Row context menu: right-click, `Delete` | list layout and button-opened tome only; lasts until reload or restart; the panel shrinks with its top edge fixed; deleting the last entry closes it |
 | Open and close animations: `fade`, `pop` | 0.14 / 0.12 s and 0.18 / 0.14 s |
 | Border effects: `rainbow` cycles in `color-cycle-ms`; `terminal`, `neon`, `splatoon`, `mono`, `vapor`, `chomp` are one still color each | `width` 1 to 10 |
