@@ -105,8 +105,9 @@ struct TomeEntry {
             (name, item) = (text, nil)
             kind = .placeholder
         }
-        label = [item.flatMap { PanelLayout.stateMark($0.state) }, name]
-            .compactMap(\.self).joined(separator: " ")
+        // Not on a `dynamic` entry: the config says that its `state` is ignored.
+        let mark = item.flatMap { $0.dynamic.isEmpty ? PanelLayout.stateMark($0.state) : nil }
+        label = [mark, name].compactMap(\.self).joined(separator: " ")
         // The toolbars have no room for a second line, a badge or a band.
         subtitle = layout == .list ? item?.subtitle ?? "" : ""
         section = layout == .list ? item?.header ?? "" : ""

@@ -145,6 +145,11 @@ final class TomePanelTests: XCTestCase {
              item("d", state: "shell:true"), item("e", state: "shell:false")],
             layout: .list, look: TomeLook())
         XCTAssertEqual(level.entries.map(\.label), ["✓ a", "– b", "c", "✓ d", "e"])
+        // On a `dynamic` entry the config warns that `state` is ignored.
+        let dynamic = TomeLevel(
+            [item("f", state: "on", dynamic: "true"), item("g", state: "shell:true", dynamic: "true")],
+            layout: .list, look: TomeLook())
+        XCTAssertEqual(dynamic.entries.map(\.label), ["f", "g"])
     }
 
     func testTextOnTheFillIsTheThemes() {
