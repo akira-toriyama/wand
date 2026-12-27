@@ -389,7 +389,9 @@ wand は **headless** である（`LSUIElement`、Dock のアイコンもウィ�
   終わる。`tome --open` は、先に items ファイルを読んで確かめる（読めない、または行が 1 つも得られないときは exit `1`）。
   そのため、悪いファイルは CLI が報告し、daemon が黙って捨てることはない。`daemon --resign` には、動いている daemon は
   要らない。インストール済みの bundle を永続する identity で署名し直し、daemon を（再）起動する。`brew install` や upgrade で
-  TCC の許可が落ちた後の、1 回で済む復旧手段である。
+  TCC の許可が落ちた後の、1 回で済む復旧手段である。行うのは sill の `DaemonLink.resign` で、wand は bundle と identity の
+  名前を渡すだけ（sill の
+  [docs/daemon-link.md](https://github.com/akira-toriyama/sill/blob/main/docs/daemon-link.md#signing-the-installed-app)）。
 - **`daemon --show` は、逆向きの一方通行である**。DNC は返信できないので、daemon が、起動・reload・cast の認識のたびに、小さな
   status ファイル（`/tmp/wand.status`、link の `statusPath`）を書き直し、`daemon --show` がそれを表示する（rule の数、trigger、
   最近の gesture、counter、最後の reload）。表示するのは、daemon が lock を持っている間だけ。ファイルは daemon が終わった後も
@@ -405,11 +407,9 @@ wand は **headless** である（`LSUIElement`、Dock のアイコンもウィ�
 
 ## 慣習
 
-- **commit メッセージ**: gitmoji で決まる — `<:gitmoji:>[(<scope>)][!] <subject>`。先頭の `:code:` が型 **そのもの** である
-  （Conventional の `<type>` の語は廃止した。古い `<type>(scope):` の token は、lint が受け入れて無視するので、古い履歴も
-  通る）。機械が読む正本は、repo の [glyph.toml](glyph.toml)。文章の規則は、fleet の
-  [CONTRIBUTING.md](https://github.com/akira-toriyama/.github/blob/main/CONTRIBUTING.md)。手元の hook は、clone ごとに一度
-  入れる: `glyph hook install`。
+- **commit メッセージ**: 文法の正本は、この repo の [glyph.toml](glyph.toml)。文章の規則は、fleet の
+  [CONTRIBUTING.md](https://github.com/akira-toriyama/.github/blob/main/CONTRIBUTING.md)。shortcode は `glyph emoji` の
+  一覧から選ぶ。手元の hook は、clone ごとに一度入れる: `glyph hook install`。
 - **docs は英語だけで書き、コードを第一にする**。fleet の
   [doc-consistency policy](https://github.com/akira-toriyama/.github/blob/main/docs/doc-consistency-policy.md) に従う（翻訳は
   保存しない。日本語で読む人は、英語の docs をその場で訳す。真実はコードと CLI にあり、docs はそれを指す）。

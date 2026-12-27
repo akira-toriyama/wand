@@ -117,6 +117,7 @@ let package = Package(
         // walk 110 pt/s, which is 4 pt a frame at the default of 30.
         // Floor 13.2.0 — `ParticleBurstView(seed:)`: every burst rolls its own
         // dots.
+        // Floor 13.3.0 — `DaemonLink.resign`, the whole of `daemon --resign`.
         // Floor 13.3.0 — what the rows of the tome need to look as they did
         // before sill drew them: `ThemedListStyle.sizes`, `types` and
         // `usesVibrantInks`, the inks of a row, and `insertionLineInk`.
