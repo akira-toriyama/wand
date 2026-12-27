@@ -71,7 +71,7 @@ final class TomeLevel {
     var contentSize: NSSize {
         let size: NSSize
         if layout.isHorizontal {
-            size = NSHostingView(rootView: TomeToolBar(level: self)).fittingSize
+            size = NSHostingView(rootView: TomeToolBar(level: self, isInPanel: false)).fittingSize
         } else {
             size = NSSize(
                 width: PanelLayout.contentWidth + 2 * TomeLevelView.listInset,
@@ -220,6 +220,8 @@ struct TomeToolBar: View {
     nonisolated static let panelSpace = "tome-panel"
 
     let level: TomeLevel
+    /// Not so for the copy that `contentSize` measures: its frames are of no panel.
+    var isInPanel = true
 
     var body: some View {
         let isLabeled = level.layout == .labeledToolbar
@@ -228,7 +230,7 @@ struct TomeToolBar: View {
                 TomeToolButton(entry: entry, level: level)
                     .onGeometryChange(for: CGRect.self) {
                         $0.frame(in: .named(Self.panelSpace))
-                    } action: { level.rowRects[entry.id] = $0 }
+                    } action: { if isInPanel { level.rowRects[entry.id] = $0 } }
             }
         }
         .padding(.vertical, 4)

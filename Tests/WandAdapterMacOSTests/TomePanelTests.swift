@@ -524,6 +524,10 @@ final class TomePanelTests: XCTestCase {
         let wide = bar.panel.frame
         bar.hover(try id("Sort", in: bar))
         let child = try XCTUnwrap(bar.child)
+        // The buttons are still where they are: the next child panel goes there.
+        child.move(try id("One", in: child), above: nil)
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05))
+        XCTAssertEqual(bar.level.rowRects[try id("Beta", in: bar)]?.origin, CGPoint(x: 40, y: 4))
         for name in ["One", "Two", "Three"] { child.delete(try id(name, in: child)) }
         XCTAssertEqual(labels(bar), ["Alpha", "Beta"])
         XCTAssertEqual(bar.panel.frame.width, wide.width - 36)
