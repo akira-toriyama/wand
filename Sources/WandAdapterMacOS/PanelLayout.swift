@@ -95,6 +95,15 @@ enum PanelLayout {
         return NSRect(origin: NSPoint(x: originX, y: originY), size: size)
     }
 
+    /// `frame` in the size its rows have after an edit, with its top left corner
+    /// where it is. It ends at the bottom of the screen: a list scrolls there.
+    static func resized(_ frame: NSRect, to contentSize: NSSize) -> NSRect {
+        let room = frame.maxY - visibleFrame(for: NSPoint(x: frame.midX, y: frame.midY)).minY
+        let height = room > 0 ? min(contentSize.height, room) : contentSize.height
+        return NSRect(x: frame.minX, y: frame.maxY - height,
+                      width: contentSize.width, height: height)
+    }
+
     /// A list with more rows than the screen has room for scrolls.
     private static func fitted(_ size: NSSize, in visible: NSRect) -> NSSize {
         guard visible.height > 0 else { return size }

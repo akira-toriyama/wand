@@ -267,17 +267,15 @@ final class PanelController {
     }
 
     /// Bring this level, and the ones open from it, in line with the edits. The
-    /// panel keeps its top edge. No panel is left empty: a folder without rows
-    /// is gone from the level above, and the panel it opened goes with it.
+    /// panel takes the size of its rows and keeps its top left corner: a delete
+    /// takes rows away, and a sort can bring a separator or a section header
+    /// with it. No panel is left empty: a folder without rows is gone from the
+    /// level above, and the panel it opened goes with it.
     private func showEdits() {
         if let path { level.show(session.edits.applied(to: nodes, path: path)) }
         guard !level.entries.isEmpty else { return dismiss() }
-        let height = level.contentSize.height
-        if height < panel.frame.height {
-            panel.setFrame(NSRect(x: panel.frame.minX, y: panel.frame.maxY - height,
-                                  width: panel.frame.width, height: height),
-                           display: true)
-        }
+        let frame = PanelLayout.resized(panel.frame, to: level.contentSize)
+        if frame != panel.frame { panel.setFrame(frame, display: true) }
         if let childAnchor, level.entry(childAnchor) == nil { closeChild() }
         child?.showEdits()
     }

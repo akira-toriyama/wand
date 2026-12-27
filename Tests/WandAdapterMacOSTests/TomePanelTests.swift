@@ -509,6 +509,32 @@ final class TomePanelTests: XCTestCase {
         XCTAssertEqual(root.panel.frame.height, before.height - 26)
     }
 
+    /// A sort can add a row: an entry shows its separator once it is no longer
+    /// the first of its panel. A toolbar loses a group whose last entry is
+    /// deleted.
+    func testAnEditGivesThePanelTheSizeOfItsRows() throws {
+        let list = try open([item("A", separator: true), item("B")])
+        let before = list.panel.frame
+        list.move(try id("A", in: list), above: nil)
+        XCTAssertEqual(list.level.listItems.map(\.id.part), [.entry, .separator, .entry])
+        XCTAssertEqual(list.panel.frame.height, before.height + 7)
+        XCTAssertEqual(list.panel.frame.maxY, before.maxY)
+
+        let bar = try open(tree, layout: .toolbar)
+        let wide = bar.panel.frame
+        bar.hover(try id("Sort", in: bar))
+        let child = try XCTUnwrap(bar.child)
+        for name in ["One", "Two", "Three"] { child.delete(try id(name, in: child)) }
+        XCTAssertEqual(labels(bar), ["Alpha", "Beta"])
+        XCTAssertEqual(bar.panel.frame.width, wide.width - 36)
+        XCTAssertEqual(bar.panel.frame.minX, wide.minX)
+
+        // No further down than the screen, where the list scrolls.
+        let bottom = NSScreen.screens.first?.visibleFrame.minY ?? 0
+        let low = NSRect(x: 100, y: bottom, width: 250, height: 62)
+        XCTAssertEqual(PanelLayout.resized(low, to: NSSize(width: 250, height: 69)), low)
+    }
+
     func testDeletingEveryRowOfAGroupTakesTheGroupAndItsPanel() throws {
         let root = try open(tree)
         root.hover(try id("Sort", in: root))
