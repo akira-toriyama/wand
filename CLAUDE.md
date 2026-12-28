@@ -63,10 +63,6 @@ swift test                   # tests
 commit の前に、`swift build` と `swift test` の両方を手元で通す。どの toolchain で動くかと、`no such module 'XCTest'`
 で落ちたときの直し方は、hub の [docs/swift-toolchain.md](https://github.com/akira-toriyama/.github/blob/main/docs/swift-toolchain.md) にある。
 
-`@main enum WandApp` は [Sources/WandApp/Main.swift](Sources/WandApp/Main.swift) に置く（`main.swift` のトップレベルの
-コードには **しない**）。CLI のテストが入ったときに、XCTest による executable target の `@testable import` が動き続ける
-ようにするため。**`main.swift` というファイルを復活させない**。facet / ws-tabs と同じ罠である。
-
 ## 自明でない制約 — 編集する前に読む
 
 ### 層の規則（プロジェクトの背骨）

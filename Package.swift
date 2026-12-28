@@ -220,9 +220,7 @@ let package = Package(
                            .product(name: "ThemeKitUI", package: "sill"),
                            .product(name: "ListCore", package: "sill")]),
         // The command line: `WandApp.grammar` resolved and dispatched the
-        // way `main` does, minus the exit. `@testable import` of the
-        // executable target is why `@main enum WandApp` is not a
-        // top-level main.swift.
+        // way `main` does, minus the exit.
         .testTarget(
             name: "WandAppTests",
             dependencies: ["WandApp", "WandCore",
