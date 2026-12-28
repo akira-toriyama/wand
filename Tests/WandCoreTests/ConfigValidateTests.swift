@@ -1,93 +1,86 @@
 import XCTest
 @testable import WandCore
 
-/// `WandConfig.validate` — structural validation against the SAME `configSpec`
-/// that drives decode + `--emit-schema` (sill 1.29.0's `Spec.validate` bridge,
-/// t-0029). The strict counterpart to the lenient `parse()`/`load()`: it
-/// surfaces the type / enum / range / unknown-key mismatches the loader
-/// silently clamps or drops.
+/// What `WandConfig.load` tells the user about a file. The daemon logs it, and
+/// `config --validate` prints it.
 final class ConfigValidateTests: XCTestCase {
 
-    // No regression: the shipped template validates clean.
+    /// The messages about `lines`, below a `[failsafe]` header on line 1.
+    private func messages(_ lines: String) -> [String] {
+        WandConfig.load(text: "[failsafe]\n" + lines).messages
+    }
 
-    /// The committed `config.toml` template MUST validate with zero errors —
-    /// the keys it uses are exactly the keys the spec declares. Guards against
-    /// the spec drifting from the template (a key renamed in one, not the other).
-    func testCommittedTemplateValidatesClean() throws {
-        let repoRoot = URL(fileURLWithPath: #filePath)
+    /// The bundled config.toml uses exactly the keys the spec declares.
+    func testTheBundledConfigIsValid() throws {
+        let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()   // Tests/WandCoreTests
             .deletingLastPathComponent()   // Tests
             .deletingLastPathComponent()   // <repo root>
-        let url = repoRoot.appendingPathComponent("config.toml")
-        let source = try String(contentsOf: url, encoding: .utf8)
-        let errors = try WandConfig.validate(source)
-        XCTAssertEqual(errors, [],
-                       "shipped config.toml should validate clean; got: "
-                           + errors.map(\.message).joined(separator: "; "))
+        let loaded = WandConfig.load(from: root.appendingPathComponent("config.toml").path)
+        XCTAssertEqual(loaded.messages, [])
+        XCTAssertTrue(loaded.isValid)
     }
 
-    func testEmptyDocumentIsValid() throws {
-        XCTAssertEqual(try WandConfig.validate(""), [])
-    }
-
-    // It catches what load() silently accepts.
-
-    func testUnknownKeyIsReported() throws {
-        let errors = try WandConfig.validate("""
-        [cast.overlay]
-        enabled = true
-        bogus-key = 1
-        """)
-        XCTAssertTrue(errors.contains {
-            if case .unknownKey(let k) = $0.rule { return k == "bogus-key" }
-            return false
-        }, "unknown key should be reported; got \(errors.map(\.rule))")
-    }
-
-    /// `[tomee]` for `[tome]`: a whole table nobody reads. With no key under
-    /// it, too.
-    func testUnknownTopLevelTableIsReported() throws {
-        for text in ["[tomee]\nenabled = true\n", "[tomee]\n"] {
-            XCTAssertEqual(try WandConfig.validate(text).map(\.rule),
-                           [.unknownKey(key: "tomee")], text)
+    /// Each mistake is said once, with its place, and the file is not valid.
+    func testAMistakeIsSaidOnceWithItsPlace() {
+        for (lines, message) in [
+            // A whole table nobody reads, also with no key under it.
+            ("[tomee]\nenabled = true", "tomee (config.toml:2:1): unknown table 'tomee'"),
+            ("[tomee]", "tomee (config.toml:2:1): unknown table 'tomee'"),
+            // The names wand gave up are names like any other.
+            ("[[cast.rule]]\npattern = \"DR\"",
+             "cast.rule (config.toml:2:1): unknown table 'rule'"),
+            ("[cast.overlay]\nenabled = \"yes\"",
+             "cast.overlay.enabled (config.toml:3:11): expected boolean, so the default is used"),
+            ("[cast.overlay.trail]\nwidth = 99",
+             "cast.overlay.trail.width (config.toml:3:9): must be ≤ 40 (got 99), so 40 is used"),
+            ("[cast.recognition]\nmax-segment-ms = 50",
+             "cast.recognition.max-segment-ms: must be 0 or ≥ 100 (got 50), so 100 is used"),
+            ("[cast]\ntheme = \"splatoo\"",
+             "cast.theme (config.toml:3:9): 'splatoo' is not accepted: did you mean 'splatoon'?"),
+            ("[[cast.cursor.rule]]\npattern = \"DD\"\naction-type = \"ax\"\naction-verb = \"zoom\"",
+             "cast.cursor.rule[0].pattern (config.toml:3:11): 'DD' is not accepted: "
+                + "consecutive duplicate direction 'DD' — the recogniser coalesces "
+                + "same-direction segments, so this pattern can never be drawn. "
+                + "The rule is dropped"),
+            ("[[cast.cursor.rule]]\npattern = \"DR\"",
+             "cast.cursor.rule[0] (config.toml:2:1): is dropped: \(ActionRow.missing)"),
+            ("[[tome.cursor.item]]\naction-type = \"ax\"\naction-verb = \"zoom\"",
+             "tome.cursor.item[0] (config.toml:2:1): required key 'name' is missing"),
+            ("[[tome.cursor.item]]\nname = \"\"\naction-type = \"ax\"\naction-verb = \"zoom\"",
+             "tome.cursor.item[0].name (config.toml:3:8): '' is not accepted: "
+                + "the menu shows it. The item is dropped"),
+        ] {
+            XCTAssertEqual(messages(lines), [message])
+            XCTAssertFalse(WandConfig.load(text: "[failsafe]\n" + lines).isValid, lines)
         }
     }
 
-    /// The names wand gave up say what to write instead, and their rows are
-    /// dropped.
-    func testRetiredNamesSayWhereTheRowsGo() throws {
-        let text = """
-        [[cast.rule]]
-        pattern = "DR"
-
-        [[cast.cursor.rule]]
-        pattern = "L"
-        focused-fallback = true
-        action-type = "ax"
-        action-verb = "minimize"
-
-        [[tome.item]]
-        name = "Old"
-        """
-        let errors = try WandConfig.validate(text)
-        XCTAssertEqual(errors.map(\.rule), [
-            .rejectedKey(key: "rule"), .rejectedKey(key: "focused-fallback"),
-            .rejectedKey(key: "item"),
-        ])
-        for (error, target) in zip(errors, [
-            "[[cast.cursor.rule]]", "[[cast.focused.rule]]", "[[tome.cursor.item]]",
-        ]) {
-            XCTAssertTrue(error.message.contains(target), error.message)
+    /// Values that do not fit together are said too, and the file stays valid.
+    func testAValueWithoutEffectLeavesTheFileValid() {
+        for (lines, start) in [
+            ("[tome]\nenabled = true\nbutton = \"right\"",
+             "[tome] has the button and the modifiers of [cast] (\"right\" + [])"),
+            ("[tome.animation]\nopen = \"pop\"\n[tome.decoration.border]\neffect = \"neon\"",
+             "[tome.animation].open = \"pop\", [tome.decoration.border].effect = \"neon\" "
+                + "has no effect while [tome].enabled = false"),
+            ("[tome]\nlayout = \"toolbar\"\n[[tome.cursor.item]]\nname = \"Zoom\"\n"
+                + "header = \"Window\"\nseparator-before = true\n"
+                + "action-type = \"ax\"\naction-verb = \"zoom\"",
+             "tome.cursor.item \"Zoom\" — `header`, `separator-before` only shows"),
+        ] {
+            let loaded = WandConfig.load(text: "[failsafe]\n" + lines)
+            XCTAssertEqual(loaded.messages.count, 1, "\(loaded.messages)")
+            XCTAssertTrue(loaded.messages.first?.hasPrefix(start) ?? false, "\(loaded.messages)")
+            XCTAssertTrue(loaded.isValid, lines)
         }
-        let config = try WandConfig.parse(text)
-        XCTAssertEqual(config.rules.count, 0)
-        XCTAssertEqual(config.tome.items.count, 0)
     }
 
-    /// `validate` and the decode read a name the same way: case and
-    /// surrounding spaces do not matter to either.
-    func testNamesMatchInValidateAndDecodeAlike() throws {
+    /// Case and surrounding spaces do not matter in a name.
+    func testNamesMatchWhateverTheirCase() throws {
         let text = """
+        [failsafe]
+
         [cast]
         button = " Right "
         modifiers = ["CMD "]
@@ -101,7 +94,7 @@ final class ConfigValidateTests: XCTestCase {
         action-type = "AX"
         action-verb = " Zoom "
         """
-        XCTAssertEqual(try WandConfig.validate(text), [])
+        XCTAssertEqual(WandConfig.load(text: text).messages, [])
         let config = try WandConfig.parse(text)
         XCTAssertEqual(config.trigger, Trigger(button: .right, modifiers: [.cmd]))
         XCTAssertEqual(config.intensity, .bold)
@@ -109,77 +102,16 @@ final class ConfigValidateTests: XCTestCase {
         XCTAssertEqual(config.rules.map(\.action), [.ax("zoom")])
     }
 
-    func testChompTableIsAnUnknownTable() throws {
-        // Compared with a made-up table, so a warning written for this
-        // name alone fails here.
-        func warnings(_ table: String) throws -> [String] {
-            try ConfigWarnings.collect {
-                let text = "[cast]\ntheme = \"chomp\"\n[cast.\(table)]\nsize = \"l\"\n"
-                _ = try WandConfig.parse(text)
-                WandConfig.warnSchemaViolations(text)
-            }.warnings
-        }
-        let chomp = try warnings("chomp")
-        XCTAssertFalse(chomp.isEmpty)
-        XCTAssertEqual(chomp, try warnings("bogus").map {
-            $0.replacingOccurrences(of: "bogus", with: "chomp")
-        })
-    }
-
-    func testWrongTypeIsReported() throws {
-        // `[cast.overlay] enabled` is a boolean; a string is a type mismatch.
-        let errors = try WandConfig.validate("""
-        [cast.overlay]
-        enabled = "yes"
-        """)
-        XCTAssertTrue(errors.contains {
-            if case .typeMismatch(let k, _) = $0.rule { return k == "enabled" }
-            return false
-        }, "type mismatch should be reported; got \(errors.map(\.rule))")
-    }
-
-    /// A genuine TOML syntax error throws (distinct from a schema violation),
-    /// and the load refuses the same file whole: nothing above the bad line
-    /// is used.
-    func testUnparseableSourceThrows() {
+    /// A file that is not TOML is refused whole: nothing above the bad line is
+    /// used.
+    func testAFileThatIsNotTOMLIsRefused() {
         let text = "[failsafe]\n[cast]\nbutton = \"left\"\n[cast.overlay\nbad"
-        XCTAssertThrowsError(try WandConfig.validate(text))
-        XCTAssertThrowsError(try WandConfig.parse(text))
-        XCTAssertThrowsError(try WandConfig.parseItems(text))
-    }
-
-    // A1: the daemon LOAD path warns on a schema violation (no reject).
-
-    func testLoadPathWarnsOnSchemaViolation() throws {
-        // `bogus-key` is an unknown key the lenient load()/parse() silently
-        // drops; the load-path validate must surface it as a WARNING.
-        let (count, warnings) = ConfigWarnings.collect {
-            WandConfig.warnSchemaViolations("""
-            [cast.overlay]
-            enabled = true
-            bogus-key = 1
-            """)
-        }
-        XCTAssertGreaterThanOrEqual(count, 1,
-            "a schema violation on the load path must produce a warning")
-        XCTAssertEqual(warnings.count, count,
-            "each violation must be one config warning (the daemon warning channel)")
-        XCTAssertTrue(warnings.contains { $0.contains("bogus-key") }, "\(warnings)")
-    }
-
-    func testLoadPathIsSilentOnCleanConfig() throws {
-        let (count, warnings) = ConfigWarnings.collect {
-            WandConfig.warnSchemaViolations("""
-            [cast.overlay]
-            enabled = true
-            """)
-        }
-        XCTAssertEqual(count, 0)
-        XCTAssertEqual(warnings, [])
-    }
-
-    func testLoadPathDoesNotRejectUnparseableSource() {
-        // `load()` has refused such a file already; this helper only reports.
-        XCTAssertEqual(WandConfig.warnSchemaViolations("[cast.overlay\nbad"), 0)
+        let config = WandConfig.load(text: text)
+        XCTAssertNil(config.config)
+        XCTAssertFalse(config.isValid)
+        XCTAssertEqual(config.messages.count, 1)
+        let items = WandConfig.loadItems(text: text)
+        XCTAssertNil(items.file)
+        XCTAssertEqual(items.messages.count, 1)
     }
 }

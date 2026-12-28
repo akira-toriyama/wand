@@ -32,14 +32,11 @@ final class TomeTests: XCTestCase {
     }
 
     func testSpecDefaultIsDisabledMiddleClickList() {
-        let spec = TomeSpec.default
+        let spec = TomeSpec()
         XCTAssertFalse(spec.enabled)
         XCTAssertEqual(spec.trigger, Trigger(button: .middle, modifiers: []))
         XCTAssertEqual(spec.layout, .list)
         XCTAssertEqual(spec.items, [])
-        XCTAssertEqual(spec.row, .default)
-        XCTAssertEqual(spec.animation, .default)
-        XCTAssertEqual(spec.decoration, .default)
         XCTAssertEqual(spec.theme, wandDefaultThemeName)
     }
 
@@ -123,24 +120,23 @@ final class TomeTests: XCTestCase {
     }
 
     func testItemsFileLayoutDefaultsToListOnMissingOrUnknown() throws {
-        let missing = try WandConfig.parseItems("""
-        [[tome.cursor.item]]
-        name = "A"
-        action-type = "key"
-        action-keys = "cmd+a"
-        """)
-        XCTAssertEqual(missing.layout, .list)
-        let unknown = try WandConfig.parseItems("""
-        [tome]
-        layout = "carousel"
-        """)
-        XCTAssertEqual(unknown.layout, .list)
-        XCTAssertEqual(unknown.items, [])
-        let toolbar = try WandConfig.parseItems("""
-        [tome]
-        layout = "labeled-toolbar"
-        """)
-        XCTAssertEqual(toolbar.layout, .labeledToolbar)
+        let row = "[[tome.cursor.item]]\nname = \"A\"\naction-type = \"ax\"\naction-verb = \"zoom\"\n"
+        for (header, layout) in [
+            ("", TomeLayout.list),
+            ("[tome]\nlayout = \"carousel\"\n", .list),
+            ("[tome]\nlayout = \"labeled-toolbar\"\n", .labeledToolbar),
+        ] {
+            XCTAssertEqual(try WandConfig.parseItems(header + row).layout, layout)
+        }
+    }
+
+    /// No menu opens on such a file, and the first message says why.
+    func testAnItemsFileWithoutAnItemIsNone() {
+        let loaded = WandConfig.loadItems(text: "[[tome.cursor.item]]\nname = \"A\"\n")
+        XCTAssertNil(loaded.file)
+        XCTAssertEqual(loaded.messages.count, 2)
+        XCTAssertTrue(loaded.messages.first?.hasPrefix("no `[[tome.cursor.item]]` row") ?? false,
+                      "\(loaded.messages)")
     }
 
     // MARK: row parse — drop rules

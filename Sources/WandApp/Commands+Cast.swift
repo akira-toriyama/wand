@@ -28,8 +28,8 @@ extension WandApp {
                          "wand: `wand cast --test` PATTERN '\(pattern)': \(issue). "
                          + "See `wand cast --help`.")
         }
-        let cfg: WandConfig
-        do { cfg = try WandConfig.load() } catch { return .fail(1, unparseableMessage(error)) }
+        let loaded = WandConfig.load()
+        guard let cfg = loaded.config else { return .fail(1, stderrLines(loaded.messages)) }
         if let bid = bundleID {
             if Matcher.isExcluded(bundleID: bid, by: cfg.excludeApps) {
                 return .ok("\(pattern) on \(bid) → app excluded, nothing fires")
@@ -89,8 +89,8 @@ extension WandApp {
         }
         if let refused = recordRefusal(liveness) { return refused }
 
-        let cfg: WandConfig
-        do { cfg = try WandConfig.load() } catch { return .fail(1, unparseableMessage(error)) }
+        let loaded = WandConfig.load()
+        guard let cfg = loaded.config else { return .fail(1, stderrLines(loaded.messages)) }
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
         AXTarget.ensureTrusted()

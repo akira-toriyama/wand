@@ -3,7 +3,7 @@ import Effects
 import Palette
 import XCTest
 @testable import WandAdapterMacOS
-import WandCore
+@testable import WandCore
 
 /// What the overlay shows from a config and a stroke: `CastScene`, without a
 /// window.
@@ -14,7 +14,7 @@ final class CastSceneTests: XCTestCase {
 
     private func look(theme: String = "system", blur: Bool = true, trail: String = "",
                       cards: String = "", noMatch: String = "") throws -> CastLook {
-        CastLook(try WandConfig.parse("""
+        let loaded = WandConfig.file().load(text: """
             [failsafe]
             [cast]
             theme = "\(theme)"
@@ -26,7 +26,8 @@ final class CastSceneTests: XCTestCase {
             \(cards)
             [cast.overlay.no-match]
             \(noMatch)
-            """))
+            """)
+        return CastLook(try XCTUnwrap(LoadedConfig(loaded).config))
     }
 
     /// One rule fires here, one is a single arrow away and one is two away.

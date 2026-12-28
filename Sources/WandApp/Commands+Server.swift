@@ -34,7 +34,11 @@ extension WandApp {
         // so this write never triggers a reload. Best-effort: a failure is
         // non-fatal (never blocks start), so the daemon is unaffected if
         // ~/.config/wand isn't writable.
-        WandConfig.installSchema()
+        do {
+            try WandConfig.file().installSchema()
+        } catch {
+            log.line("config: cannot write the schema for the editor — \(error)")
+        }
 
         // Hot reload (sill FileWatch), armed BEFORE the first load: its
         // baseline is config.toml as it is now, so a save that lands
@@ -53,25 +57,12 @@ extension WandApp {
             onChange: { reloadTarget?.reload(cause: "file-change") })
         watcher.start()
 
-        // A file that is not TOML shows no `[failsafe]` block, so the daemon
-        // does not start on it either: running on the defaults would be the
-        // silent safety net that config.toml's `[failsafe]` comment rules out.
-        let cfg: WandConfig
-        do {
-            cfg = try WandConfig.load()
-        } catch {
-            refuseToStart("config.toml is not parseable (\(error))", unparseableMessage(error))
-        }
-        // A1: run the strict schema validate on the daemon load path too and
-        // surface violations as WARNINGS (does NOT reject — load() already
-        // clamped/dropped; this only makes the mismatches visible in the log,
-        // matching facet/perch).
-        WandConfig.warnSchemaViolations(
-            (try? String(contentsOfFile: WandConfig.path, encoding: .utf8)) ?? "")
-        // `[failsafe]` is mandatory (CLAUDE.md "Safety invariants"): the
-        // daemon refuses with the words `config --validate` fails with.
-        guard cfg.failsafeBlockPresent else {
-            refuseToStart("[failsafe] block missing", failsafeMissingMessage)
+        let loaded = WandConfig.load()
+        loaded.messages.forEach { log.line("config: \($0)") }
+        guard let cfg = loaded.config else {
+            FileHandle.standardError.write(Data((stderrLines(loaded.messages) + "\n").utf8))
+            log.line("startup: no config to run on — refusing to start")
+            exit(1)
         }
 
         let app = NSApplication.shared
@@ -262,13 +253,5 @@ extension WandApp {
             }
             FireEffects.burst(at: point, color: color, intensity: cfg.intensity)
         }
-    }
-
-    /// The config does not let the daemon run. `reason` goes to the log,
-    /// `message` to whoever started it.
-    private static func refuseToStart(_ reason: String, _ message: String) -> Never {
-        FileHandle.standardError.write(Data((message + "\n").utf8))
-        log.line("startup: \(reason) — refusing to start")
-        exit(1)
     }
 }

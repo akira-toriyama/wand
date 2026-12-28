@@ -13,8 +13,4 @@ import LogKit
 /// — and a daemon has exactly one process to log for. It lives in WandCore
 /// so the Adapter and App modules reach it without crossing the layer
 /// rules.
-///
-/// wand's one extension rides on top of it: the config warnings that
-/// `config --validate` and `tome --validate` print and count
-/// ([ConfigWarnings]).
 public let log = Log(app: "wand")

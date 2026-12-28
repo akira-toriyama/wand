@@ -11,10 +11,21 @@
     - cancelReversals: 2
     - cancelWindowMs: 500
   - excludeApps: 0 elements
-  ▿ rules: 1 element
+  ▿ rules: 2 elements
     ▿ WandCore.Rule
       - name: "DL"
       - pattern: "DL"
+      ▿ apps: 1 element
+        - "*"
+      - icon: ""
+      - filterTitle: ""
+      - filterShell: ""
+      - context: WandCore.RuleContext.cursor
+      ▿ action: WandCore.Action.key
+        - key: "cmd+w"
+    ▿ WandCore.Rule
+      - name: "focused-fallback"
+      - pattern: "U"
       ▿ apps: 1 element
         - "*"
       - icon: ""
@@ -100,4 +111,3 @@
   ▿ failsafe: WandCore.FailsafeConfig
     - mouseHoldTimeoutSec: 30
     - emergencyReleaseKey: "esc"
-  - failsafeBlockPresent: true

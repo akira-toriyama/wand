@@ -68,4 +68,3 @@
   ▿ failsafe: WandCore.FailsafeConfig
     - mouseHoldTimeoutSec: 30
     - emergencyReleaseKey: "esc"
-  - failsafeBlockPresent: true
