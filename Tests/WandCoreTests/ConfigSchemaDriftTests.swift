@@ -17,8 +17,8 @@ final class ConfigSchemaDriftTests: XCTestCase {
         let url = repoRoot.appendingPathComponent("config.schema.json")
         let committed = try String(contentsOf: url, encoding: .utf8)
         XCTAssertEqual(
-            committed, WandConfig.jsonSchema,
+            committed, WandConfig.configSpec.jsonSchema(),
             "config.schema.json is stale — run "
-                + "`wand --emit-schema > config.schema.json` and commit.")
+                + "`wand config --emit-schema > config.schema.json` and commit.")
     }
 }

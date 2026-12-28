@@ -30,18 +30,8 @@ extension WandApp {
         // Absolute, so the daemon — which may run from a different working
         // dir — can find the file.
         let absPath = absolutePath(inv.value("--items") ?? "")
-        guard let text = try? String(contentsOfFile: absPath, encoding: .utf8) else {
-            return .fail(1, "wand: tome --open: could not read items file \(absPath)")
-        }
-        let parsed: TomeItemsFile, warnings: [String]
-        do {
-            (parsed, warnings) = try ConfigWarnings.collect { try WandConfig.parseItems(text) }
-        } catch {
-            return .fail(1, unparseableItemsMessage(verb: "--open", path: absPath, error))
-        }
-        guard !parsed.items.isEmpty else {
-            return .fail(1, noItemsMessage(verb: "--open", path: absPath, warnings: warnings))
-        }
+        let loaded = LoadedItems(path: absPath)
+        guard loaded.file != nil else { return .fail(1, stderrLines(loaded.messages)) }
         // --title: caller-supplied window title to override the daemon's
         // AX fetch. Used by an upstream trigger that already knows the
         // source window at fire time and wants it surfaced verbatim —
@@ -78,21 +68,5 @@ extension WandApp {
         return expanded.hasPrefix("/")
             ? expanded
             : FileManager.default.currentDirectoryPath + "/" + expanded
-    }
-
-    static func unparseableItemsMessage(
-        verb: String, path: String, _ error: any Error
-    ) -> String {
-        "wand: tome \(verb): items file \(path): not parseable — \(error)"
-    }
-
-    /// The failure of an items file that yields no row, with the warnings
-    /// that dropped them — `tome --open` and `tome --validate` refuse the
-    /// same file with the same words.
-    static func noItemsMessage(verb: String, path: String, warnings: [String]) -> String {
-        var lines = ["wand: tome \(verb): items file \(path) yields 0 items (no "
-                     + "`[[tome.cursor.item]]` rows, or every row was dropped)"]
-        lines += warnings.map { "wand: \($0)" }
-        return lines.joined(separator: "\n")
     }
 }

@@ -1,0 +1,70 @@
+▿ WandCore.WandConfig
+  ▿ trigger: WandCore.Trigger
+    - button: WandCore.Trigger.Button.right
+    - modifiers: 0 members
+  - intensity: Palette.EffectIntensity.normal
+  - theme: "system"
+  ▿ recognition: Gesture.GestureRecognitionSpec
+    - minStrokePx: 200
+    - maxSegmentMs: 60000
+    - cancelReversals: 20
+    - cancelWindowMs: 5000
+  - excludeApps: 0 elements
+  - rules: 0 elements
+  ▿ overlay: WandCore.CastOverlaySpec
+    - enabled: true
+    - blurEnabled: true
+    - colorCycleMs: 10000
+    ▿ trail: WandCore.CastOverlayTrailSpec
+      - color: "accent"
+      - colorNoMatch: "#ef4444"
+      - colorOutline: ""
+      - width: 40
+      - style: WandCore.TrailStyle.normal
+      - finalHoldMs: 2000
+      - straightenOnTurn: false
+    ▿ badge: WandCore.CastOverlayBadgeSpec
+      - enabled: true
+      - size: 96
+      - animEnabled: true
+    ▿ cards: WandCore.CastOverlayCardsSpec
+      - fire: Palette.ExitEffect.off
+      - cancel: Palette.ExitEffect.off
+      - armed: WandCore.ArmedEffect.off
+      - linePets: 0 elements
+      - fontSize: 32
+      - firesAppIcon: true
+    ▿ noMatch: WandCore.CastOverlayNoMatchSpec
+      - kind: WandCore.NoMatchBanner.off
+  ▿ fire: WandCore.CastFireSpec
+    ▿ burst: WandCore.CastFireBurstSpec
+      - kind: WandCore.TrailEndKind.off
+      - color: ""
+    ▿ decal: WandCore.CastFireDecalSpec
+      - kind: WandCore.DecalKind.off
+      - durationMs: 10000
+      - size: 500
+  ▿ tome: WandCore.TomeSpec
+    - enabled: false
+    ▿ trigger: WandCore.Trigger
+      - button: WandCore.Trigger.Button.middle
+      - modifiers: 0 members
+    - layout: WandCore.TomeLayout.list
+    - items: 0 elements
+    ▿ row: WandCore.TomeRowSpec
+      - shortcutBadge: true
+      - iconChip: true
+      - fontSize: 32
+    ▿ animation: WandCore.TomeAnimationSpec
+      - open: WandCore.TomeOpenAnim.off
+      - close: WandCore.TomeCloseAnim.off
+    ▿ decoration: WandCore.TomeDecorationSpec
+      - border: WandCore.TomeBorder.off
+      - cycleMs: 10000
+      - borderWidth: 10
+      - shadow: false
+      - linePets: 0 elements
+    - theme: "system"
+  ▿ failsafe: WandCore.FailsafeConfig
+    - mouseHoldTimeoutSec: 300
+    - emergencyReleaseKey: "esc"

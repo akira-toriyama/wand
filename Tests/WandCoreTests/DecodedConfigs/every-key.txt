@@ -1,0 +1,182 @@
+▿ WandCore.WandConfig
+  ▿ trigger: WandCore.Trigger
+    - button: WandCore.Trigger.Button.side1
+    ▿ modifiers: 1 member
+      - WandCore.Modifier.cmd
+  - intensity: Palette.EffectIntensity.wild
+  - theme: "dracula"
+  ▿ recognition: Gesture.GestureRecognitionSpec
+    - minStrokePx: 24
+    - maxSegmentMs: 1500
+    - cancelReversals: 4
+    - cancelWindowMs: 800
+  ▿ excludeApps: 2 elements
+    - "com.apple.dt.Xcode"
+    - "com.example.*"
+  ▿ rules: 3 elements
+    ▿ WandCore.Rule
+      - name: "close tab"
+      - pattern: "DR"
+      ▿ apps: 2 elements
+        - "*chrome*"
+        - "!com.example.app"
+      - icon: "SF:xmark.square"
+      - filterTitle: "*Docs*"
+      - filterShell: "true"
+      - context: WandCore.RuleContext.cursor
+      ▿ action: WandCore.Action.key
+        - key: "cmd+w"
+    ▿ WandCore.Rule
+      - name: "L"
+      - pattern: "L"
+      ▿ apps: 1 element
+        - "*"
+      - icon: ""
+      - filterTitle: ""
+      - filterShell: ""
+      - context: WandCore.RuleContext.cursor
+      ▿ action: WandCore.Action.ax
+        - ax: "minimize"
+    ▿ WandCore.Rule
+      - name: "search"
+      - pattern: "U"
+      ▿ apps: 1 element
+        - "com.apple.finder"
+      - icon: ""
+      - filterTitle: ""
+      - filterShell: ""
+      - context: WandCore.RuleContext.focused
+      ▿ action: WandCore.Action.url
+        - url: "https://example.com"
+  ▿ overlay: WandCore.CastOverlaySpec
+    - enabled: false
+    - blurEnabled: false
+    - colorCycleMs: 3000
+    ▿ trail: WandCore.CastOverlayTrailSpec
+      - color: "#ff0000"
+      - colorNoMatch: "orange"
+      - colorOutline: "#282A36"
+      - width: 8
+      - style: WandCore.TrailStyle.rainbowRoad
+      - finalHoldMs: 0
+      - straightenOnTurn: true
+    ▿ badge: WandCore.CastOverlayBadgeSpec
+      - enabled: false
+      - size: 64
+      - animEnabled: false
+    ▿ cards: WandCore.CastOverlayCardsSpec
+      - fire: Palette.ExitEffect.fireworks
+      - cancel: Palette.ExitEffect.fade
+      - armed: WandCore.ArmedEffect.marching
+      ▿ linePets: 2 elements
+        - Palette.LinePet.ghost
+        - Palette.LinePet.chomp
+      - fontSize: 18
+      - firesAppIcon: false
+    ▿ noMatch: WandCore.CastOverlayNoMatchSpec
+      - kind: WandCore.NoMatchBanner.gameOver
+  ▿ fire: WandCore.CastFireSpec
+    ▿ burst: WandCore.CastFireBurstSpec
+      - kind: WandCore.TrailEndKind.burst
+      - color: "trail"
+    ▿ decal: WandCore.CastFireDecalSpec
+      - kind: WandCore.DecalKind.inkSplatter
+      - durationMs: 5000
+      - size: 120
+  ▿ tome: WandCore.TomeSpec
+    - enabled: true
+    ▿ trigger: WandCore.Trigger
+      - button: WandCore.Trigger.Button.side2
+      ▿ modifiers: 1 member
+        - WandCore.Modifier.ctrl
+    - layout: WandCore.TomeLayout.toolbar
+    ▿ items: 3 elements
+      ▿ WandCore.TomeItem
+        - name: "New tab"
+        ▿ group: 2 elements
+          - "Browser"
+          - "Tabs"
+        - separatorBefore: true
+        ▿ apps: 1 element
+          - "*safari*"
+        - header: "Tabs"
+        - icon: "SF:plus"
+        - subtitle: "in this window"
+        - tint: "red"
+        ▿ tintColors: 2 elements
+          - "red"
+          - "#00ff00"
+        - iconAnim: "bounce"
+        - filterTitle: "*"
+        - filterShell: "true"
+        - state: "on"
+        - dynamic: ""
+        - template: nil
+        ▿ action: WandCore.Action.shell
+          - shell: "open -a Safari"
+      ▿ WandCore.TomeItem
+        - name: "Branches"
+        - group: 0 elements
+        - separatorBefore: false
+        ▿ apps: 1 element
+          - "*"
+        - header: ""
+        - icon: ""
+        - subtitle: ""
+        - tint: ""
+        - tintColors: 0 elements
+        - iconAnim: ""
+        - filterTitle: ""
+        - filterShell: ""
+        - state: ""
+        - dynamic: "git branch"
+        ▿ template: Optional(WandCore.TomeTemplate(kind: WandCore.TomeTemplate.Kind.shell, payload: "git switch {line}", name: "to {line}", icon: "SF:arrow.branch"))
+          ▿ some: WandCore.TomeTemplate
+            - kind: WandCore.TomeTemplate.Kind.shell
+            - payload: "git switch {line}"
+            - name: "to {line}"
+            - icon: "SF:arrow.branch"
+        ▿ action: WandCore.Action.shell
+          - shell: ""
+      ▿ WandCore.TomeItem
+        - name: "Windows"
+        - group: 0 elements
+        - separatorBefore: false
+        ▿ apps: 1 element
+          - "*"
+        - header: ""
+        - icon: ""
+        - subtitle: ""
+        - tint: ""
+        - tintColors: 0 elements
+        - iconAnim: ""
+        - filterTitle: ""
+        - filterShell: ""
+        - state: ""
+        - dynamic: "echo close"
+        ▿ template: Optional(WandCore.TomeTemplate(kind: WandCore.TomeTemplate.Kind.ax, payload: "{line}", name: "{line}", icon: ""))
+          ▿ some: WandCore.TomeTemplate
+            - kind: WandCore.TomeTemplate.Kind.ax
+            - payload: "{line}"
+            - name: "{line}"
+            - icon: ""
+        ▿ action: WandCore.Action.shell
+          - shell: ""
+    ▿ row: WandCore.TomeRowSpec
+      - shortcutBadge: false
+      - iconChip: false
+      - fontSize: 20
+    ▿ animation: WandCore.TomeAnimationSpec
+      - open: WandCore.TomeOpenAnim.pop
+      - close: WandCore.TomeCloseAnim.fade
+    ▿ decoration: WandCore.TomeDecorationSpec
+      - border: WandCore.TomeBorder.rainbow
+      - cycleMs: 6000
+      - borderWidth: 4
+      - shadow: true
+      ▿ linePets: 1 element
+        - Palette.LinePet.chomp
+    - theme: "splatoon"
+  ▿ failsafe: WandCore.FailsafeConfig
+    - mouseHoldTimeoutSec: 45
+    - emergencyReleaseKey: "esc"

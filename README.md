@@ -247,13 +247,12 @@ wand is **config.toml-driven** — there is no settings GUI by
 design. The `curl` line above drops the template at
 `~/.config/wand/config.toml`. Out-of-range / unknown values clamp
 to defaults — a typo in a key or a value can never break the daemon.
-A file that is not valid TOML is refused whole: a running daemon keeps
-the config it has, and `wand daemon --show` says why; wand does not
-start on such a file. Validate explicitly with `wand config --validate`.
+A file that is not valid TOML, or that has no `[failsafe]` block, is
+refused whole: a running daemon keeps the config it has, and `wand daemon
+--show` says why; wand does not start on such a file. `wand config
+--validate` lists every mistake with its line, and exits `1` when there is one.
 
-> **`[failsafe]` is mandatory** — the daemon and `wand config
-> --validate` both refuse to run without it. The bundled template
-> ships it; the block comment in [`config.toml`](config.toml)
+> **`[failsafe]` is mandatory.** The bundled template ships it; the block comment in [`config.toml`](config.toml)
 > explains the knobs and why this block cannot default silently.
 
 A rule looks like this:
@@ -277,7 +276,7 @@ Pattern alphabet is `L U R D` (left / up / right / down) —
 **no consecutive duplicates**, because the recogniser coalesces
 same-direction motion into one segment (`LLLL…` is `L`, not `LL`).
 A rule whose pattern repeats a direction (`DRR`, `LL`, …) is
-unreachable; `wand config --validate` drops it loudly. Scroll-axis
+unreachable: wand drops it, and `wand config --validate` says so. Scroll-axis
 directions are not recognised yet. Action types are `key` (a
 keystroke), `ax` (`close` / `minimize` / `zoom` / `raise`), and
 `shell` (any command), `url` (`https://`, `slack://`, `file://`,
@@ -446,7 +445,7 @@ the cursor was likely on the menu bar / Dock / desktop.
 
 **A rule with `pattern = "DRR"` or similar repeats never fires.** By
 design — the recogniser coalesces same-direction motion, so `DRR`
-is unreachable. `wand config --validate` drops the rule loudly. Use
+is unreachable: wand drops the rule, and `wand config --validate` says so. Use
 distinct directions per segment (`DR` plus a follow-on like `DRU`).
 
 ## License

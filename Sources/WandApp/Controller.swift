@@ -72,10 +72,7 @@ public final class Controller: @unchecked Sendable {
     /// Last reload timestamp + cause, surfaced via `daemon --show`.
     private var lastReload: (when: Date, cause: String) =
         (Date(), "initial-load")
-    /// Frozen at init so we can diff later edits against startup. A
-    /// `[cast]` trigger change or `overlay.enabled = false → true` only
-    /// takes effect on restart; `daemon --show` flags the divergence so
-    /// users notice without needing to scan the log.
+    /// What `pendingRestart` compares later edits with.
     private let startupConfig: WandConfig
     /// Fires after `reload()` swaps the in-memory config, with the new
     /// snapshot. Used by the overlay wiring to hot-apply `[cast.overlay]`
@@ -289,22 +286,10 @@ public final class Controller: @unchecked Sendable {
                         selection: String?,
                         title: String? = nil) {
         let cfg = config
-        guard let text = try? String(contentsOfFile: itemsPath, encoding: .utf8) else {
-            log.line("controller: tome --open: items file unreadable "
-                     + "at \(itemsPath) — request dropped")
-            return
-        }
-        let parsed: TomeItemsFile
-        do {
-            parsed = try WandConfig.parseItems(text)
-        } catch {
-            log.line("controller: tome --open: items file at \(itemsPath) is not "
-                     + "parseable (\(error)) — request dropped")
-            return
-        }
-        guard !parsed.items.isEmpty else {
-            log.line("controller: tome --open: items file at \(itemsPath) "
-                     + "yielded 0 items — request dropped")
+        let loaded = LoadedItems(path: itemsPath)
+        loaded.messages.forEach { log.line("controller: tome --open: \($0)") }
+        guard let parsed = loaded.file else {
+            log.line("controller: tome --open: \(itemsPath) gives no item — request dropped")
             return
         }
         guard let app = NSWorkspace.shared.frontmostApplication,
@@ -399,58 +384,26 @@ public final class Controller: @unchecked Sendable {
     }
 
 
-    /// Re-read `~/.config/wand/config.toml` and swap the in-memory
-    /// config. Rules, excludes, every `[cast.recognition]` timing knob, and
-    /// (mostly) the full `[cast.overlay]` block apply live. Two transitions
-    /// require a full daemon restart, since the underlying object was
-    /// never created at startup (or is baked into `tapCreate`'s mask):
-    ///   - `[cast]` trigger keys (button / modifiers)
-    ///   - `[cast.overlay].enabled = false → true` when the window was
-    ///     never instantiated
-    /// Both are flagged here and surfaced in `daemon --show` as
-    /// `pending-restart`.
+    /// Re-read `~/.config/wand/config.toml` and swap the in-memory config.
+    /// What `pendingRestart` names stays as it was at the start.
     ///
-    /// A file that is not TOML (a half-typed save) changes nothing: the
-    /// running config stays, and `daemon --show` says why.
+    /// A file the daemon would not start on (a half-typed save, no
+    /// `[failsafe]` block) changes nothing: the running config stays, and
+    /// `daemon --show` says why.
     public func reload(cause: String = "manual") {
-        let new: WandConfig
-        do {
-            new = try WandConfig.load()
-        } catch {
-            log.line("controller: reload (\(cause)) refused — config.toml is not "
-                     + "parseable (\(error)); keeping the running config")
-            lastReload = (Date(), "\(cause), refused: config.toml is not parseable, \(error)")
+        let loaded = WandConfig.load()
+        loaded.messages.forEach { log.line("config: \($0)") }
+        guard let new = loaded.config else {
+            log.line("controller: reload (\(cause)) refused — keeping the running config")
+            lastReload = (Date(), "\(cause), refused: \(loaded.messages[0])")
             writeStatus()
             return
         }
-        // A1: warn on schema violations at hot-reload too, matching the daemon
-        // startup path (runServer) — an edit that introduces a typo'd key or
-        // out-of-range value while the daemon runs is otherwise silent until
-        // restart. Warn only; load() above already clamped/dropped, so `new`
-        // stays a usable config (never reject/throw/exit on reload).
-        WandConfig.warnSchemaViolations(
-            (try? String(contentsOfFile: WandConfig.path, encoding: .utf8)) ?? "")
         let oldRules = config.rules.count, newRules = new.rules.count
-        if new.trigger != config.trigger {
-            log.line("controller: reload — [trigger] changed; full restart "
-                     + "required to apply (the event mask is baked into the "
-                     + "running tap at startup)")
-        }
-        if new.overlay.enabled && !startupConfig.overlay.enabled {
-            log.line("controller: reload — [overlay].enabled was false at "
-                     + "startup so no overlay window exists; flipping to "
-                     + "true now needs a full daemon restart")
-        }
-        if new.tome.enabled != startupConfig.tome.enabled {
-            log.line("controller: reload — [tome].enabled toggled "
-                     + "(\(startupConfig.tome.enabled) → "
-                     + "\(new.tome.enabled)); the tap is installed at "
-                     + "startup, restart required to apply")
-        }
-        if new.tome.trigger != startupConfig.tome.trigger {
-            log.line("controller: reload — [tome].trigger changed; "
-                     + "the event mask is baked into the running tap, "
-                     + "restart required to apply")
+        let pending = Self.pendingRestart(from: startupConfig, to: new)
+        if !pending.isEmpty {
+            log.line("controller: reload — restart wand to apply "
+                     + pending.joined(separator: ", "))
         }
         // Session DnD sort override dies with the config that bred it
         // — after a reload the config's document order is the truth
@@ -476,6 +429,30 @@ public final class Controller: @unchecked Sendable {
         writeStatus()
     }
 
+    /// The changes that only a restart applies.
+    static func pendingRestart(from startup: WandConfig, to config: WandConfig) -> [String] {
+        var pending: [String] = []
+        // The button and the modifiers are in the event mask of the running tap.
+        if config.trigger != startup.trigger {
+            pending.append("[cast] button/modifiers")
+        }
+        // Off at the start, there is no overlay to turn on.
+        if config.overlay.enabled && !startup.overlay.enabled {
+            pending.append("[cast.overlay].enabled = false→true")
+        }
+        if config.tome.enabled != startup.tome.enabled {
+            pending.append("[tome].enabled \(startup.tome.enabled)→\(config.tome.enabled)")
+        }
+        if config.tome.trigger != startup.tome.trigger {
+            pending.append("[tome] button/modifiers")
+        }
+        // Not swapped live: a button may be held down, and the running monitor
+        // is what lets go of it.
+        if config.failsafe != startup.failsafe {
+            pending.append("[failsafe]")
+        }
+        return pending
+    }
 
     private func writeStatus() {
         let fmt = ISO8601DateFormatter()
@@ -484,24 +461,7 @@ public final class Controller: @unchecked Sendable {
             : recentGestures.enumerated()
                 .map { "  \($0.offset + 1). \($0.element)" }
                 .joined(separator: "\n")
-        // Restart-required diff against startup. Two cases:
-        // - the `[cast]` trigger keys are baked into `tapCreate`'s event mask
-        // - overlay.enabled = false → true: the window was never
-        //   created at startup, so applyConfig has nothing to show
-        var pending: [String] = []
-        if config.trigger != startupConfig.trigger {
-            pending.append("[cast] button/modifiers")
-        }
-        if config.overlay.enabled && !startupConfig.overlay.enabled {
-            pending.append("[cast.overlay].enabled = false→true")
-        }
-        if config.tome.enabled != startupConfig.tome.enabled {
-            pending.append("[tome].enabled "
-                + "\(startupConfig.tome.enabled)→\(config.tome.enabled)")
-        }
-        if config.tome.trigger != startupConfig.tome.trigger {
-            pending.append("[tome] button/modifiers")
-        }
+        let pending = Self.pendingRestart(from: startupConfig, to: config)
         let pendingLine = pending.isEmpty
             ? ""
             : "\npending-restart: \(pending.joined(separator: ", "))"

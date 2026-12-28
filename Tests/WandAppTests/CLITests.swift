@@ -205,38 +205,56 @@ final class CLITests: XCTestCase {
     /// Written byte for byte: `config.schema.json` is this output.
     func testEmitSchemaIsTheSchemaVerbatim() {
         XCTAssertEqual(run(["config", "--emit-schema"]),
-                       CLIKit.Outcome(exitCode: 0, stdout: WandConfig.jsonSchema))
+                       CLIKit.Outcome(exitCode: 0, stdout: WandConfig.configSpec.jsonSchema()))
     }
 
-    /// `config --validate` on a file of its own: only a clean one exits 0.
+    /// `config --validate` on a file of its own: it exits 0 only when wand uses
+    /// every value in the file. `--doctor` decides the same.
     func testConfigValidateExitCodes() throws {
-        func validate(_ text: String) throws -> CLIKit.Outcome {
-            WandApp.outcome(of: WandApp.checkConfig(at: try tomlFile(text)))
+        func validate(_ text: String, _ path: String? = nil) throws -> CLIKit.Outcome {
+            let path = try path ?? tomlFile(text)
+            let loaded = WandConfig.load(from: path)
+            let outcome = WandApp.validation(of: loaded)
+            XCTAssertEqual(WandApp.configCheck(loaded, path: path).status,
+                           outcome.exitCode == 0 ? .pass : .fail)
+            return outcome
         }
         let good = try validate("[failsafe]\n")
         XCTAssertEqual(good.exitCode, 0, good.stderr)
-        XCTAssertTrue(good.stderr.hasPrefix("wand: loaded 0 rule(s)"), good.stderr)
+        XCTAssertEqual(good.stderr, "wand: loaded 0 rule(s), trigger=right, minStrokePx=16 "
+            + "— 0 warning(s)\n")
+
+        // Set, and without effect.
+        let noted = try validate("[failsafe]\n[tome.animation]\nopen = \"pop\"\n")
+        XCTAssertEqual(noted.exitCode, 0, noted.stderr)
+        XCTAssertTrue(noted.stderr.hasSuffix(" — 1 warning(s)\n"), noted.stderr)
 
         // A mistyped table: every key under it does nothing.
-        XCTAssertEqual(try validate("[failsafe]\n[tomee]\nenabled = true\n"), .fail(
-            1, "wand: tomee: unknown table 'tomee'\nwand: 1 validation error(s)"))
+        let mistyped = try validate("[failsafe]\n[tomee]\nenabled = true\n")
+        XCTAssertEqual(mistyped.exitCode, 1)
+        XCTAssertTrue(mistyped.stderr.hasPrefix("wand: tomee ("), mistyped.stderr)
+        XCTAssertTrue(mistyped.stderr.hasSuffix(":2:1): unknown table 'tomee'\nwand: 1 problem(s)\n"),
+                      mistyped.stderr)
 
         let broken = try validate("[failsafe]\n[cast\nbutton = \"left\"\n")
         XCTAssertEqual(broken.exitCode, 1)
-        XCTAssertTrue(broken.stderr.hasPrefix("wand: config.toml: not parseable — line 2: "),
-                      broken.stderr)
+        XCTAssertTrue(broken.stderr.hasPrefix("wand: not valid TOML ("), broken.stderr)
 
-        XCTAssertEqual(try validate("[cast]\nbutton = \"right\"\n"),
-                       .fail(1, WandApp.failsafeMissingMessage))
+        let bare = try validate("[cast]\nbutton = \"right\"\n")
+        XCTAssertEqual(bare.exitCode, 1)
+        XCTAssertTrue(bare.stderr.contains("has no [failsafe] block"), bare.stderr)
 
         // Saved as Shift_JIS: refused, not taken for a missing file.
         let path = try tomlFile("")
         try Data([0x93, 0xFA]).write(to: URL(fileURLWithPath: path))
-        XCTAssertEqual(WandApp.outcome(of: WandApp.checkConfig(at: path)).exitCode, 1)
+        XCTAssertEqual(try validate("", path).exitCode, 1)
     }
 
     func testTomeValidate() throws {
         let good = try tomlFile("""
+            [tome]
+            theme = "neon"
+
             [[tome.cursor.item]]
             name = "Alpha"
             action-type = "shell"
@@ -246,78 +264,55 @@ final class CLITests: XCTestCase {
             name = "no action"
             """)
         let outcome = try XCTUnwrap(run(["tome", "--validate", "--items", good]))
+        // What an items file does not use is a warning, not a refusal.
         XCTAssertEqual(outcome.exitCode, 0, outcome.stderr)
         let lines = outcome.stderr.split(separator: "\n").map(String.init)
-        XCTAssertEqual(lines.count, 2, outcome.stderr)
-        XCTAssertTrue(lines[0].hasPrefix("wand: dropped tome.cursor.item[1]: \"no action\" — "),
-                      lines[0])
-        XCTAssertEqual(lines[1], "wand: items file \(good) — 1 item(s), layout=list — 1 warning(s)")
-
-        // A file `tome --open` would refuse fails here too, with the
-        // warnings that emptied it.
-        let empty = try tomlFile("""
-            [[tome.cursor.item]]
-            name = "no action"
-            """)
-        let refused = try XCTUnwrap(run(["tome", "--validate", "--items", empty]))
-        XCTAssertEqual(refused.exitCode, 1)
-        XCTAssertTrue(refused.stderr.hasPrefix("wand: tome --validate: items file \(empty) yields 0 items"),
-                      refused.stderr)
-        XCTAssertTrue(refused.stderr.contains("\nwand: dropped tome.cursor.item[0]: \"no action\" — "),
-                      refused.stderr)
-
-        // What an items file does not read is a warning, not a refusal.
-        let extra = try tomlFile("""
-            [tome]
-            layout = "carousel"
-            theme = "neon"
-
-            [[tome.item]]
-            name = "Old"
-
-            [[tome.cursor.item]]
-            name = "Alpha"
-            action-type = "shell"
-            action-cmd = "echo alpha"
-            """)
-        let noted = try XCTUnwrap(run(["tome", "--validate", "--items", extra]))
-        XCTAssertEqual(noted.exitCode, 0, noted.stderr)
-        XCTAssertEqual(noted.stderr, """
-            wand: tome.theme: unknown key 'theme'
-            wand: tome.layout: 'carousel' not in [list, toolbar, labeled-toolbar]
-            wand: tome.item: is gone. Rename each row to `[[tome.cursor.item]]`.
-            wand: items file \(extra) — 1 item(s), layout=list — 3 warning(s)
-
-            """)
-
-        let broken = try tomlFile("[[tome.cursor.item]\nname = \"Alpha\"\n")
-        for argv in [["tome", "--validate", "--items", broken],
-                     ["tome", "--open", "--items", broken, "--at", "10", "-20"]] {
-            let outcome = try XCTUnwrap(run(argv))
-            XCTAssertEqual(outcome.exitCode, 1)
-            XCTAssertTrue(outcome.stderr.hasPrefix(
-                "wand: tome \(argv[1]): items file \(broken): not parseable — line 1: "),
-                outcome.stderr)
-        }
-
-        XCTAssertEqual(run(["tome", "--validate", "--items", "/nonexistent/items.toml"]),
-                       CLIKit.Outcome(exitCode: 1, stderr:
-                           "wand: tome --validate: could not read items file /nonexistent/items.toml\n"))
+        XCTAssertEqual(lines.count, 3, outcome.stderr)
+        XCTAssertTrue(lines[0].hasSuffix(":2:1): unknown key 'theme'"), lines[0])
+        XCTAssertTrue(lines[1].contains(":9:1): \"no action\" is dropped: "), lines[1])
+        XCTAssertEqual(lines[2], "wand: items file \(good) — 1 item(s), layout=list — 2 warning(s)")
     }
 
-    /// `tome --open` refuses a bad items file at the client (exit 1), before
-    /// it looks for a daemon — so these never post anything.
-    func testTomeOpenRefusesABadItemsFileBeforeTheDaemon() throws {
-        let unreadable = run(["tome", "--open", "--items", "/nonexistent/items.toml",
-                              "--at", "10", "-20"])
-        XCTAssertEqual(unreadable, CLIKit.Outcome(exitCode: 1, stderr:
-            "wand: tome --open: could not read items file /nonexistent/items.toml\n"))
+    /// A bad items file is refused by both verbs (exit 1), and by `--open`
+    /// before it looks for a daemon — so these never post anything.
+    func testABadItemsFileIsRefusedBeforeTheDaemon() throws {
+        let empty = try tomlFile("[[tome.cursor.item]]\nname = \"no action\"\n")
+        let broken = try tomlFile("[[tome.cursor.item]\nname = \"Alpha\"\n")
+        for (path, start) in [
+            ("/nonexistent/items.toml", "wand: no file at /nonexistent/items.toml\n"),
+            (empty, "wand: no `[[tome.cursor.item]]` row that can be used in \(empty)\n"),
+            (broken, "wand: not valid TOML ("),
+        ] {
+            let refused = run(["tome", "--validate", "--items", path])
+            XCTAssertEqual(refused?.exitCode, 1, path)
+            XCTAssertTrue(refused?.stderr.hasPrefix(start) ?? false, refused?.stderr ?? "nil")
+            XCTAssertEqual(run(["tome", "--open", "--items", path, "--at", "10", "-20"]), refused)
+        }
+    }
 
-        let empty = try tomlFile("[tome]\nlayout = \"list\"\n")
-        let refused = try XCTUnwrap(run(["tome", "--open", "--items", empty, "--at", "10", "-20"]))
-        XCTAssertEqual(refused.exitCode, 1)
-        XCTAssertTrue(refused.stderr.hasPrefix("wand: tome --open: items file \(empty) yields 0 items"),
-                      refused.stderr)
+    // MARK: - reload
+
+    /// `daemon --show` names what a reload cannot apply.
+    func testPendingRestartNamesTheChangedBlock() {
+        let startup = WandConfig.load(from: "/nonexistent/config.toml").config!
+        for (change, name): ((inout WandConfig) -> Void, String?) in [
+            ({ _ in }, nil),
+            ({ $0.trigger.modifiers = [.cmd] }, "[cast] button/modifiers"),
+            ({ $0.tome.enabled = true }, "[tome].enabled false→true"),
+            ({ $0.tome.trigger.button = .side1 }, "[tome] button/modifiers"),
+            ({ $0.failsafe.mouseHoldTimeoutSec = 60 }, "[failsafe]"),
+            ({ $0.failsafe.emergencyReleaseKey = "f13" }, "[failsafe]"),
+        ] {
+            var config = startup
+            change(&config)
+            XCTAssertEqual(Controller.pendingRestart(from: startup, to: config),
+                           name.map { [$0] } ?? [])
+        }
+        var off = startup
+        off.overlay.enabled = false
+        XCTAssertEqual(Controller.pendingRestart(from: off, to: startup),
+                       ["[cast.overlay].enabled = false→true"])
+        XCTAssertEqual(Controller.pendingRestart(from: startup, to: off), [])
     }
 
     // MARK: - the link to the daemon (sill DaemonKit)

@@ -1,0 +1,136 @@
+# Values of another type, names wand does not know, and rows it cannot use.
+[exclude]
+apps = "com.apple.dt.Xcode"
+
+[failsafe]
+mouse-hold-timeout-seconds = "30"
+emergency-release-key = 53
+
+[cast]
+button = "left"
+modifiers = ["hyper", "shift"]
+intensity = "loud"
+theme = "nord"
+
+[cast.recognition]
+min-stroke-px = 12.5
+max-segment-ms = "1500"
+cancel-reversals = true
+cancel-window-ms = [500]
+
+[cast.overlay]
+enabled = "yes"
+blur-enabled = 1
+color-cycle-ms = 2000.5
+colour = "red"
+
+[cast.overlay.trail]
+color = 5
+color-no-match = true
+color-outline = ["red"]
+width = "8"
+style = "wavy"
+final-hold-ms = "0"
+straighten-on-turn = "true"
+
+[cast.overlay.badge]
+enabled = "no"
+size = "big"
+anim-enabled = 0
+
+[cast.overlay.cards]
+fire = "boom"
+cancel = 1
+armed = ""
+line-pets = ["ghost", "dog"]
+font-size = 13.5
+fires-app-icon = "true"
+
+[cast.overlay.no-match]
+kind = "insert-coin"
+
+[cast.fire.burst]
+kind = true
+color = 7
+
+[cast.fire.decal]
+kind = "ink"
+duration-ms = "long"
+size = "60"
+
+[tome]
+enabled = "true"
+button = 3
+modifiers = "ctrl"
+layout = "carousel"
+theme = 1
+
+[tome.row]
+shortcut-badge = "false"
+icon-chip = 0
+font-size = "20"
+
+[tome.animation]
+open = "zoom"
+close = false
+
+[tome.decoration]
+shadow = "true"
+line-pets = "ghost"
+
+[tome.decoration.border]
+effect = "glow"
+color-cycle-ms = "6000"
+width = 1.5
+
+[tomee]
+enabled = true
+
+[[cast.cursor.rule]]
+name = 5
+pattern = "DL"
+apps = "com.apple.finder"
+icon = 1
+action-type = "key"
+action-keys = "cmd+w"
+
+[[cast.cursor.rule]]
+name = "twice the same direction"
+pattern = "DD"
+action-type = "key"
+action-keys = "cmd+w"
+
+[[cast.cursor.rule]]
+name = "no such verb"
+pattern = "D"
+action-type = "ax"
+action-verb = "clsoe"
+
+[[cast.cursor.rule]]
+name = "focused-fallback"
+pattern = "U"
+focused-fallback = true
+action-type = "key"
+action-keys = "cmd+w"
+
+[[tome.cursor.item]]
+action-type = "key"
+action-keys = "cmd+t"
+
+[[tome.cursor.item]]
+name = ""
+action-type = "key"
+action-keys = "cmd+t"
+
+[[tome.cursor.item]]
+name = "no template"
+dynamic = "ls"
+
+[[tome.cursor.item]]
+name = "wrong types"
+group = "Tabs"
+separator-before = "yes"
+tint-colors = "red"
+state = 1
+action-type = "key"
+action-keys = "cmd+t"

@@ -15,8 +15,7 @@ AX target、external trigger、excludes、… である。用語の追加と改�
 
 CLI の verb と TOML の table 名も、同じように足並みを揃える。文章と help には、今使われている形
 （`wand <domain> --<verb>`、`[[cast.cursor.rule]]` / `[[cast.focused.rule]]` / `[[tome.cursor.item]]`）を使う。
-廃止した flag 式の CLI と、廃止した `[[cast.rule]]` / `[[tome.item]]` の header を書いてよいのは、parser が移行の
-警告を出す経路だけ。正式な例としては決して書かない。
+廃止した flag 式の CLI と、廃止した `[[cast.rule]]` / `[[tome.item]]` の header は、決して書かない。
 
 ## これは何か
 
@@ -181,8 +180,8 @@ wand の存在理由に反する:
 - 右クリックを離せない（stroke の途中で固まる）
 - DnD を離せない（合成した mouseUp が失われる、または tap がドラッグの流れを掴んだままになる）
 
-**`[failsafe]` は必須の設定 block である。** block が無ければ wand は起動を拒み、`wand config --validate` はそれを致命的な
-問題として示す。TOML として読めないファイルでは block を確かめられないので、そのときも起動を拒む。既定値にクランプする
+**`[failsafe]` は必須の設定 block である。** block が無いファイルでは、wand は起動せず、reload もせず、
+`wand config --validate` は失敗する。TOML として読めないファイルも同じ（下の「設定」）。既定値にクランプする
 規則を意図して逆にしているのは、ここだけ。理由は
 [config.toml](config.toml) の `[failsafe]` の block のコメントの 1 か所にだけ書く。そこに置いたままにし、README とこの
 ファイルは、それを指すだけにする。
@@ -221,9 +220,14 @@ down を飲み込んだので、system は押されたことを知らず、合�
 - **設定の GUI は無い**。設計としてそうしている。NSPanel による環境設定を足す提案をしない。ユーザーは、すべての選択肢を
   すでに 1 つの TOML ファイルで見られる。メモリ: facet の `config-default-behavior` のパターン。
 - **TOML の key は、範囲外の値や未知の値を、どれも拒否せずに既定値にクランプする**。typo が cast の認識を壊すことは決して
-  ない。typo のある rule は、警告を出して落ち、残りは読み込まれる。明示的に検証する手段は `wand config --validate` である。
-- **TOML として読めないファイルは、全体を拒む。** `WandConfig.load()` と `parse` が throw する。動いている daemon は前の
-  設定を使い続け、log と `daemon --show` の `last-reload` に理由を出す。壊れた行だけを飛ばして残りを読むことはしない。
+  ない。typo のある rule は、理由を言って落ち、残りは読み込まれる。明示的に検証する手段は `wand config --validate` で、
+  使われない値が 1 つでもあれば exit 1 になる。
+- **TOML として読めないファイルと、`[failsafe]` の block が無いファイルは、全体を拒む。** `WandConfig.load()` の
+  `config` が nil になる。daemon は起動せず、動いている daemon は前の設定を使い続け、log と `daemon --show` の
+  `last-reload` に理由を出す。壊れた行だけを飛ばして残りを読むことはしない。
+- **reload で効かない設定は、`Controller.pendingRestart` に足す。** log と `daemon --show` の `pending-restart` の両方が
+  そこから出る。`[failsafe]` もその 1 つである。ボタンが押されている間に、それを離す役の `FailsafeMonitor` を
+  入れ替えないため。
 - **機能を足したり形を変えたりするときは、schema の破壊的変更をしてよい。** wand は config.toml で動き、テンプレートの
   `curl` の行を実行した人のほかにユーザーはいない。廃止した key の形を、shim や移行の警告で残さない。その場で改名し、
   古い形を捨て、同梱の `config.toml` を同じ PR で更新する。
@@ -242,15 +246,20 @@ down を飲み込んだので、system は押されたことを知らず、合�
 
 ### TOML の parser と action の語彙
 
-- **TOML の parse は、swift-toml-edit の `Toml` module に任せる**（family で唯一の TOML の実装）。wand は
-  [Sources/WandCore/Config.swift](Sources/WandCore/Config.swift) の `Toml.parse` を通して設定を読む。parser を二度と
+- **config.toml を読むのは sill の `ConfigFile`**（中は swift-toml-edit）。wand は
+  [Sources/WandCore/Config.swift](Sources/WandCore/Config.swift) の `WandConfig.load()` で呼ぶ。parser を二度と
   手書きしない。dotted-key 式の action の書き方（`action-type` + `action-keys` / `action-verb` / `action-cmd` /
   `action-url`）は慣習であって、parser の制限ではない。
 - **table と key の宣言は `WandConfig.configSpec` の 1 つだけ**（sill の `ConfigSchema.Spec`。書き方は sill の
   [`docs/config-schema.md`](https://github.com/akira-toriyama/sill/blob/main/docs/config-schema.md)）。decode、
-  `config --validate`、`config --emit-schema` は、どれもそこから出る。`[[cast.cursor.rule]]` / `[[cast.focused.rule]]` /
-  `[[tome.cursor.item]]` の行も `.rows` で宣言し、宣言だけでは言えない判断（action の組み合わせ、認識器が作れない
-  pattern）は `finish` に置く。行を落とすときは、`finish` が `Entry.report` で理由を言う。
+  `config --validate`、`config --emit-schema` は、どれもそこから出る。key は model の property に直接入る。既定値は
+  model に 1 度だけ書き、宣言の `default:` はそれを引く。
+  - `[[cast.cursor.rule]]` / `[[cast.focused.rule]]` / `[[tome.cursor.item]]` の行も `.rows` で宣言し、宣言だけでは
+    言えない判断（action の組み合わせ）は `finish` に置く。行を落とすときは、`Entry.drop` で理由を言う。
+  - 2 つ以上の key にまたがる判断（theme から継ぐ色、cast と tome の trigger の衝突、効かない設定）は、decode の後の
+    `LoadedConfig` に置く。
+  - decode の結果は、`Tests/WandCoreTests/DecodedConfigs/` の見本の横に文字で置いてある。変えたつもりの無い差が
+    そこに出たら、誤りである。
 - **action の語彙**: `key`（`raise` の後のキー入力）、`ax`（`Action.axVerbs` の verb。フォーカスを切り替えない）、
   `shell`（環境変数が target を運ぶ）、`url`（`NSWorkspace.shared.open`。`https://`、`file://` と、インストール済みの
   アプリが公開する任意の独自 scheme を扱う）。新しい variant を足すときに要るもの:
@@ -274,7 +283,7 @@ down を飲み込んだので、system は押されたことを知らず、合�
   **`NSEvent.mouseLocation` に切り替えて「単純化」しない**。tap がドラッグのイベントを飲み込むと、AppKit はそれを処理
   しない。そのため `NSEvent.mouseLocation` の元になるカーソルの cache は button-down の位置で固まり、どの sample も同じ
   座標を返す。M2 の初回の実行で学んだ（samples=600, max|dx|=0）。
-- **config.toml の `[cast.recognition].min-stroke-px` で調整できる**。`WandConfig.parse` が 4..200 にクランプする。
+- **config.toml の `[cast.recognition].min-stroke-px` で調整できる**。4..200 にクランプする。
 
 ### log
 
@@ -284,10 +293,8 @@ down を飲み込んだので、system は押されたことを知らず、合�
   （有無が合図になる。run.sh はこれを設定し、brew や直接の起動では設定されず、静かなままになる。`--debug` という flag は
   無い）。`WAND_DEBUG` があると、両方の level が stderr にも写るので、foreground で動かすユーザーはイベントをその場で
   見られる。2 つ目の logger や stderr への写しを、ここに書かない。足りない能力は、sill の LogKit に足す。
-- **設定の警告は `ConfigWarnings.warn` を通し**（[Sources/WandCore/ConfigWarnings.swift](Sources/WandCore/ConfigWarnings.swift)）、
-  決して `log.line` を直接呼ばない。警告はそれぞれ `config: …` という log の行になり、`ConfigWarnings.collect { … }` は、
-  それらを呼び出し元にも返す。`config --validate` / `tome --validate` が、クランプ・脱落・typo をすべて stderr に出し、
-  要約のために数えられるのは、この仕組みによる。
+- **設定について言うことは `LoadedConfig.messages` に入れ**、決して `log.line` を直接呼ばない。daemon はそれを
+  `config: …` という log の行にし、`config --validate` は stderr に出す。items ファイルの `LoadedItems.messages` も同じ。
 - EventTap と dispatch の hot path では、**`log.debug` を惜しまず使う**。無効のときのコストは bool の判定 1 回である
   （メッセージは組み立てられない）。sample ごとの log は書かない（mouse-moved は、判定があっても頻度が高すぎる）。
 
@@ -319,8 +326,8 @@ wand は **headless** である（`LSUIElement`、Dock のアイコンもウィ�
    **action は起動しない** ので、捕捉と認識の半分を副作用なしで確かめられる。（daemon がすでに動いていれば拒否する。
    両者が tap を奪い合うため。）
 6. `wand config --validate` で **設定を確かめる**（exit 0 と、rule の数と警告の数。config.toml が parse できない、schema に
-   反する、`[failsafe]` の block が無い、のどれかなら 1）。parser の警告（クランプ / 脱落 / typo）は、どれも
-   `/tmp/wand.log` に加えて stderr にも `wand: …` の行として出るので、ユーザーは log を tail しなくても見られる。
+   反する、`[failsafe]` の block が無い、のどれかなら 1）。クランプ / 脱落 / typo は、どれも stderr の `wand: …` の行に、
+   行と桁の番号を付けて出る。daemon は同じことを `/tmp/wand.log` に書く。
 
 **最初に疑うべき、既知の外部の干渉:** 仮想 HID の remapper（Karabiner-Elements、Logitech Options、一部の KVM）は、ボタンを
 押したままの動きを `.rightMouseDragged` ではなく `.mouseMoved` として届けたり、ドラッグを丸ごと飲み込んだりすることがある。
@@ -439,7 +446,7 @@ commit の慣習の参考資料は、fleet の [CONTRIBUTING.md](https://github.
   `Gesture`（stroke の認識） / `Glob`（bundle id と title の `*` / `?` の照合） /
   `ScreenCoords`（CG と AppKit の座標の変換）。
 - **[swift-toml-edit](https://github.com/akira-toriyama/swift-toml-edit)** — family で唯一の TOML の実装（`Toml` module。
-  toml_edit の Swift への移植）。wand は config.toml の parse に使う。
+  toml_edit の Swift への移植）。wand は直接は使わず、sill の `ConfigFile` が config.toml を読むのに使う。
 
 **自分だけで完結させない — 共有の候補は、PR として sill に出す**: アプリ側で実装する前に、「これは 2 つ以上のアプリで重複する
 ことになるか」と問う。なるなら、sill への PR を検討する（一般化のしすぎもしない。負債ゼロは、すべてを共有することでは

@@ -255,7 +255,7 @@ date it was last checked against the code.
 
 - [TOML 1.0.0 spec](https://toml.io/en/v1.0.0)
   *(reviewed 2026-05-23)* — wand consumes full TOML 1.0 via
-  swift-toml-edit's `Toml` module, so the whole spec is available.
+  sill's `ConfigFile` (swift-toml-edit), so the whole spec is available.
   The dotted-key action style on the rule / item rows is a
   convention, not a parser limitation.
 

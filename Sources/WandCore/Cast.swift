@@ -53,9 +53,9 @@ public struct CastThemePalette: Sendable, Equatable {
 public struct CastOverlayTrailSpec: Sendable, Equatable {
     /// While the in-progress shape matches a rule (or is too short to
     /// match anything yet).
-    public let color: String
+    public var color = ""
     /// While the in-progress shape can no longer reach any rule.
-    public let colorNoMatch: String
+    public var colorNoMatch = ""
     /// Outline / underlay colour drawn behind / around the trail
     /// so the main `color` reads against backgrounds that would
     /// otherwise swallow it (e.g. `color = "black"` on a dark
@@ -65,15 +65,15 @@ public struct CastOverlayTrailSpec: Sendable, Equatable {
     /// style-specific — bezier styles get a wider underlay stroke,
     /// pixel / rainbow-road get a 1pt frame inset into each cell,
     /// ascii gets a solid backing block behind each glyph.
-    public let colorOutline: String
+    public var colorOutline = ""
     /// Stroke width in points. Clamped 1..40.
-    public let width: Int
+    public var width = 3
     /// Named line-shape preset. Shape only — colour always comes from
     /// `color` / `colorNoMatch`.
-    public let style: TrailStyle
+    public var style = TrailStyle.normal
     /// How long (ms) the trail lingers after a gesture fires.
     /// Clamped 0..2000; `0` = instant clear.
-    public let finalHoldMs: Int
+    public var finalHoldMs = 400
     /// When `true`: each time a turn is detected (e.g. `D` → `L`
     /// in `DLD`), the just-completed segment snaps onto its axis
     /// so it renders as an orthogonal straight line — the trail
@@ -82,45 +82,21 @@ public struct CastOverlayTrailSpec: Sendable, Equatable {
     /// freehand polyline through the actual mouse samples — the
     /// trail looks like a hand-drawn sketch. Recognition is
     /// unaffected either way; this is a render-only knob.
-    public let straightenOnTurn: Bool
+    public var straightenOnTurn = false
 
-    public init(color: String = "#3b82f6",
-                colorNoMatch: String = "#ef4444",
-                colorOutline: String = "",
-                width: Int = 3,
-                style: TrailStyle = .normal,
-                finalHoldMs: Int = 400,
-                straightenOnTurn: Bool = false) {
-        self.color = color
-        self.colorNoMatch = colorNoMatch
-        self.colorOutline = colorOutline
-        self.width = width
-        self.style = style
-        self.finalHoldMs = finalHoldMs
-        self.straightenOnTurn = straightenOnTurn
-    }
-
-    public static let `default` = CastOverlayTrailSpec()
+    public init() {}
 }
 
 /// `[cast.overlay.badge]` — origin badge that shows the target app's
 /// icon at the gesture's start point.
 public struct CastOverlayBadgeSpec: Sendable, Equatable {
-    public let enabled: Bool
+    public var enabled = true
     /// Badge size in points. Clamped 32..96.
-    public let size: Int
+    public var size = 56
     /// Tiny scale-in pop when the badge first appears.
-    public let animEnabled: Bool
+    public var animEnabled = true
 
-    public init(enabled: Bool = true,
-                size: Int = 56,
-                animEnabled: Bool = true) {
-        self.enabled = enabled
-        self.size = size
-        self.animEnabled = animEnabled
-    }
-
-    public static let `default` = CastOverlayBadgeSpec()
+    public init() {}
 }
 
 /// `[cast.overlay.cards]` — assist-card exit animations. These animate
@@ -128,14 +104,14 @@ public struct CastOverlayBadgeSpec: Sendable, Equatable {
 /// = true`. Default `.off` (cards just vanish).
 public struct CastOverlayCardsSpec: Sendable, Equatable {
     /// Animation when the firing card actually fires at button-up.
-    public let fire: ExitEffect
+    public var fire = ExitEffect.off
     /// Animation when a card becomes unreachable mid-gesture.
-    public let cancel: ExitEffect
+    public var cancel = ExitEffect.off
     /// Live decoration on the currently-armed firing card while the
     /// stroke is still in progress. Distinct from `fire` (one-shot
     /// at button-up) — `armed` is a continuous, looping cue layered
     /// on top of the firing card's match-colour fill.
-    public let armed: ArmedEffect
+    public var armed = ArmedEffect.off
     /// Line-pets walking the firing card's rounded outline.
     /// Empty `[]` (default) draws nothing. Theme-agnostic — each
     /// pet's silhouette is its own colour signature, so they
@@ -144,12 +120,12 @@ public struct CastOverlayCardsSpec: Sendable, Equatable {
     /// order (first leads, the rest trail at a fixed gap). Mirrors
     /// `[tome.decoration].line-pets` on the menu side so the two
     /// surfaces share a vocabulary.
-    public let linePets: [LinePet]
+    public var linePets: [LinePet] = []
     /// Card-text base font size in points. The arrow column rides at
     /// `fontSize + 1` so the directional glyphs stay a hair taller
     /// than the rule name. The card's padding is fixed in pt, so a
     /// larger font expands the card naturally. Clamped 8..32.
-    public let fontSize: Int
+    public var fontSize = 13
     /// Prepend the target-app icon to the firing card's row(s) —
     /// reads as "this rule will fire against THIS app on release",
     /// the same confirmation the origin badge gives but on the
@@ -158,23 +134,9 @@ public struct CastOverlayCardsSpec: Sendable, Equatable {
     /// layout. When the cursor sits on a surface with no resolvable
     /// AX target (Desktop / menu bar) the column collapses so the
     /// firing row stays flush against the rule icon / name.
-    public let firesAppIcon: Bool
+    public var firesAppIcon = true
 
-    public init(fire: ExitEffect = .off,
-                cancel: ExitEffect = .off,
-                armed: ArmedEffect = .off,
-                linePets: [LinePet] = [],
-                fontSize: Int = 13,
-                firesAppIcon: Bool = true) {
-        self.fire = fire
-        self.cancel = cancel
-        self.armed = armed
-        self.linePets = linePets
-        self.fontSize = fontSize
-        self.firesAppIcon = firesAppIcon
-    }
-
-    public static let `default` = CastOverlayCardsSpec()
+    public init() {}
 }
 
 /// `[cast.overlay.no-match]` — banner shown at the cursor while the
@@ -182,13 +144,9 @@ public struct CastOverlayCardsSpec: Sendable, Equatable {
 /// `kind = .off`. Decoupled from `[cast].theme` so the GAME OVER cue
 /// can pair with any theme.
 public struct CastOverlayNoMatchSpec: Sendable, Equatable {
-    public let kind: NoMatchBanner
+    public var kind = NoMatchBanner.off
 
-    public init(kind: NoMatchBanner = .off) {
-        self.kind = kind
-    }
-
-    public static let `default` = CastOverlayNoMatchSpec()
+    public init() {}
 }
 
 /// `[cast.overlay]` — the whole HUD (trail + badge + cards) plus
@@ -196,10 +154,10 @@ public struct CastOverlayNoMatchSpec: Sendable, Equatable {
 /// being created at all (the daemon must restart to flip back on —
 /// surfaced as pending-restart in `daemon --show`).
 public struct CastOverlaySpec: Sendable, Equatable {
-    public let enabled: Bool
+    public var enabled = true
     /// Frosted blur (`NSVisualEffectView`) under the HUD cards +
     /// badge. `false` falls back to a solid dark fill.
-    public let blurEnabled: Bool
+    public var blurEnabled = true
     /// Cycle period in milliseconds for the dynamic colour modes
     /// (`rainbow` / `neon`). Smaller = faster strobe; larger =
     /// slower drift. Clamped 100..10000. Shared by trail + cards
@@ -209,71 +167,42 @@ public struct CastOverlaySpec: Sendable, Equatable {
     /// overlay scope (not under `trail`) because of that cross-
     /// surface scope. Ignored by static and `splatoon` modes (the
     /// latter is per-stroke fixed).
-    public let colorCycleMs: Int
-    public let trail: CastOverlayTrailSpec
-    public let badge: CastOverlayBadgeSpec
-    public let cards: CastOverlayCardsSpec
-    public let noMatch: CastOverlayNoMatchSpec
+    public var colorCycleMs = 2000
+    public var trail = CastOverlayTrailSpec()
+    public var badge = CastOverlayBadgeSpec()
+    public var cards = CastOverlayCardsSpec()
+    public var noMatch = CastOverlayNoMatchSpec()
 
-    public init(enabled: Bool = true,
-                blurEnabled: Bool = true,
-                colorCycleMs: Int = 2000,
-                trail: CastOverlayTrailSpec = .default,
-                badge: CastOverlayBadgeSpec = .default,
-                cards: CastOverlayCardsSpec = .default,
-                noMatch: CastOverlayNoMatchSpec = .default) {
-        self.enabled = enabled
-        self.blurEnabled = blurEnabled
-        self.colorCycleMs = colorCycleMs
-        self.trail = trail
-        self.badge = badge
-        self.cards = cards
-        self.noMatch = noMatch
-    }
-
-    public static let `default` = CastOverlaySpec()
+    public init() {}
 }
 
 /// `[cast.fire.burst]` — omnidirectional particle explosion at the
 /// cursor when a rule fires. Lives in its own click-through window so
 /// the burst fires even when `[cast.overlay].enabled = false`.
 public struct CastFireBurstSpec: Sendable, Equatable {
-    public let kind: TrailEndKind
+    public var kind = TrailEndKind.off
     /// Burst particle colour:
     ///   `""` / `"trail"`  — inherit `[cast.overlay.trail].color`.
     ///   `"splatoon"`     — pick a random hue from the Splatoon ink
     ///                       palette at each fire (Turf War feel).
     ///   `<hex / name>`   — any value `trail.color` accepts.
-    public let color: String
+    public var color = ""
 
-    public init(kind: TrailEndKind = .off, color: String = "") {
-        self.kind = kind
-        self.color = color
-    }
-
-    public static let `default` = CastFireBurstSpec()
+    public init() {}
 }
 
 /// `[cast.fire.decal]` — post-fire ink decal at the cursor.
 /// Independent of overlay; sits above every app in its own click-
 /// through window.
 public struct CastFireDecalSpec: Sendable, Equatable {
-    public let kind: DecalKind
+    public var kind = DecalKind.off
     /// How long the decal stays visible. Clamped 0..10000;
     /// `0` collapses to `.off` regardless of `kind`.
-    public let durationMs: Int
+    public var durationMs = 3000
     /// Decal footprint in points. Clamped 10..500.
-    public let size: Int
+    public var size = 60
 
-    public init(kind: DecalKind = .off,
-                durationMs: Int = 3000,
-                size: Int = 60) {
-        self.kind = kind
-        self.durationMs = durationMs
-        self.size = size
-    }
-
-    public static let `default` = CastFireDecalSpec()
+    public init() {}
 }
 
 /// `[cast.fire]` — fire-moment cursor-anchored effects. Both
@@ -281,14 +210,8 @@ public struct CastFireDecalSpec: Sendable, Equatable {
 /// triggered from `Controller.onGestureFire` regardless of the
 /// overlay's enabled state.
 public struct CastFireSpec: Sendable, Equatable {
-    public let burst: CastFireBurstSpec
-    public let decal: CastFireDecalSpec
+    public var burst = CastFireBurstSpec()
+    public var decal = CastFireDecalSpec()
 
-    public init(burst: CastFireBurstSpec = .default,
-                decal: CastFireDecalSpec = .default) {
-        self.burst = burst
-        self.decal = decal
-    }
-
-    public static let `default` = CastFireSpec()
+    public init() {}
 }

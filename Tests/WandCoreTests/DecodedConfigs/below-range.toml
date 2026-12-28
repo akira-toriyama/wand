@@ -1,0 +1,48 @@
+# Every number under the least it can be, and lists with nothing in them.
+[failsafe]
+mouse-hold-timeout-seconds = 1
+emergency-release-key = ""
+
+[cast]
+modifiers = []
+theme = ""
+
+[cast.recognition]
+min-stroke-px = 1
+max-segment-ms = 50
+cancel-reversals = -1
+cancel-window-ms = 50
+
+[cast.overlay]
+color-cycle-ms = 1
+
+[cast.overlay.trail]
+width = 0
+final-hold-ms = -1
+
+[cast.overlay.badge]
+size = 1
+
+[cast.overlay.cards]
+line-pets = []
+font-size = 1
+
+[cast.fire.decal]
+duration-ms = -1
+size = 1
+
+[tome]
+theme = ""
+
+[tome.row]
+font-size = 1
+
+[tome.decoration.border]
+color-cycle-ms = 1
+width = 0
+
+[[cast.cursor.rule]]
+pattern = "R"
+apps = []
+action-type = "key"
+action-keys = "cmd+r"

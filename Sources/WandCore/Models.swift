@@ -5,8 +5,8 @@ public struct Trigger: Sendable, Equatable {
     public enum Button: String, Sendable, CaseIterable {
         case right, middle, side1, side2
     }
-    public let button: Button
-    public let modifiers: Set<Modifier>
+    public var button: Button
+    public var modifiers: Set<Modifier>
     public init(button: Button, modifiers: Set<Modifier> = []) {
         self.button = button
         self.modifiers = modifiers

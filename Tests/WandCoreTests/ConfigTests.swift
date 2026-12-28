@@ -38,14 +38,6 @@ final class ConfigTests: XCTestCase {
             "[cast.recognition]\nmax-segment-ms = 999999").recognition.maxSegmentMs, 60000)
     }
 
-    func testMaxStrokeMsRemovedInV2() throws {
-        // `max-stroke-ms` was removed in v2.0. A stale config that
-        // still uses it gets the default (0 = no timeout) and a
-        // log line — it must NOT silently map to maxSegmentMs.
-        XCTAssertEqual(try WandConfig.parse(
-            "[cast.recognition]\nmax-stroke-ms = 1500").recognition.maxSegmentMs, 0)
-    }
-
     func testCancelReversals() throws {
         XCTAssertEqual(try WandConfig.parse("").recognition.cancelReversals, 2)
         XCTAssertEqual(try WandConfig.parse(
@@ -325,94 +317,5 @@ final class ConfigTests: XCTestCase {
         XCTAssertEqual(cfg.rules[0].context, .cursor)
         XCTAssertEqual(cfg.rules[1].pattern, "R")
         XCTAssertEqual(cfg.rules[1].context, .focused)
-    }
-
-    func testLegacyCastRuleHeaderDrops() throws {
-        // `[[cast.rule]]` is the pre-v8 header and is no longer
-        // accepted — every row is dropped with a warning so the user
-        // notices the breaking rename rather than silently losing the
-        // rule at recognition time.
-        let toml = """
-        [[cast.rule]]
-        pattern = "DR"
-        action-type = "key"
-        action-keys = "cmd+w"
-
-        [[cast.cursor.rule]]
-        pattern = "L"
-        action-type = "ax"
-        action-verb = "minimize"
-        """
-        let cfg = try WandConfig.parse(toml)
-        XCTAssertEqual(cfg.rules.count, 1)
-        XCTAssertEqual(cfg.rules[0].pattern, "L")
-        XCTAssertEqual(cfg.rules[0].context, .cursor)
-    }
-
-    func testFocusedFallbackFlagDropsRow() throws {
-        // The `focused-fallback = true` boolean is removed — activation
-        // context is now a namespace concern. A row that still carries
-        // the flag drops loudly so the user moves it to
-        // `[[cast.focused.rule]]` instead of silently dispatching as a
-        // cursor rule.
-        let toml = """
-        [[cast.cursor.rule]]
-        pattern = "DR"
-        focused-fallback = true
-        action-type = "key"
-        action-keys = "cmd+w"
-
-        [[cast.cursor.rule]]
-        pattern = "L"
-        action-type = "ax"
-        action-verb = "minimize"
-        """
-        let cfg = try WandConfig.parse(toml)
-        XCTAssertEqual(cfg.rules.count, 1)
-        XCTAssertEqual(cfg.rules[0].pattern, "L")
-    }
-
-    func testLegacyTomeItemHeaderDrops() throws {
-        // `[[tome.item]]` is the pre-v8 header and is no longer
-        // accepted. Same drop-with-warning policy as `[[cast.rule]]`.
-        let toml = """
-        [tome]
-        enabled = true
-
-        [[tome.item]]
-        name = "Old"
-        action-type = "key"
-        action-keys = "cmd+t"
-
-        [[tome.cursor.item]]
-        name = "New"
-        action-type = "key"
-        action-keys = "cmd+n"
-        """
-        let cfg = try WandConfig.parse(toml)
-        XCTAssertEqual(cfg.tome.items.count, 1)
-        XCTAssertEqual(cfg.tome.items[0].name, "New")
-    }
-
-    func testParseItemsRespectsCursorNamespace() throws {
-        // The standalone `tome --open` items file also uses
-        // `[[tome.cursor.item]]`. Legacy `[[tome.item]]` drops here too.
-        let toml = """
-        [tome]
-        layout = "list"
-
-        [[tome.item]]
-        name = "Legacy"
-        action-type = "key"
-        action-keys = "cmd+l"
-
-        [[tome.cursor.item]]
-        name = "Modern"
-        action-type = "key"
-        action-keys = "cmd+m"
-        """
-        let file = try WandConfig.parseItems(toml)
-        XCTAssertEqual(file.items.count, 1)
-        XCTAssertEqual(file.items[0].name, "Modern")
     }
 }

@@ -259,81 +259,55 @@ public struct TomeRowSpec: Sendable, Equatable {
     /// `action-keys` and render it right-aligned on `.list` rows
     /// whose action is `.key(...)`. `false` suppresses every badge
     /// globally. Default `true`. Has no effect on toolbar layouts.
-    public let shortcutBadge: Bool
+    public var shortcutBadge = true
     /// Soft rounded chip behind emoji / text-glyph icons so they sit
     /// on the same visual footprint as SF Symbol icons. No effect on
     /// SF Symbol / file-path icons. Default `true`.
-    public let iconChip: Bool
+    public var iconChip = true
     /// Title font size (points). Drives the whole row's footprint:
     /// row height and icon size scale proportionally so larger
     /// fonts get a larger panel rather than truncated text. Clamped
     /// 11..32. Default 13 matches macOS' menu font baseline (the
     /// pre-knob hardcoded size), so the historical look survives
     /// when the key is omitted.
-    public let fontSize: Int
+    public var fontSize = 13
 
-    public init(shortcutBadge: Bool = true,
-                iconChip: Bool = true,
-                fontSize: Int = 13) {
-        self.shortcutBadge = shortcutBadge
-        self.iconChip = iconChip
-        self.fontSize = fontSize
-    }
-
-    public static let `default` = TomeRowSpec()
+    public init() {}
 }
 
 /// `[tome.animation]` — temporal panel transitions (open/close).
 /// Distinct from `[tome.decoration]` (which paints once and stays).
 public struct TomeAnimationSpec: Sendable, Equatable {
-    public let open: TomeOpenAnim
-    public let close: TomeCloseAnim
+    public var open = TomeOpenAnim.off
+    public var close = TomeCloseAnim.off
 
-    public init(open: TomeOpenAnim = .off,
-                close: TomeCloseAnim = .off) {
-        self.open = open
-        self.close = close
-    }
-
-    public static let `default` = TomeAnimationSpec()
+    public init() {}
 }
 
 /// `[tome.decoration]` — static panel decoration that paints once.
 public struct TomeDecorationSpec: Sendable, Equatable {
-    public let border: TomeBorder
+    public var border = TomeBorder.off
     /// Cycle period (ms) for animated decorations — currently only the
     /// `border = "rainbow"` outline. Clamped 500..10000. Static border
     /// kinds (`off`) ignore it.
-    public let cycleMs: Int
+    public var cycleMs = 4000
     /// Stroke width (points) for the panel border. Clamped 1..10.
     /// Ignored when `border = "off"`. Default 2 matches the pre-knob
     /// hardcoded value, so existing configs stay visually identical.
-    public let borderWidth: Int
+    public var borderWidth = 2
     /// macOS window drop shadow under the panel. Default `false`:
     /// avoids a thin dark halo just outside the rim that some users
     /// read as a fringe on the border decoration. Set `true` to
     /// restore the system menu shadow look.
-    public let shadow: Bool
+    public var shadow = false
     /// Line-pets that walk the panel's rounded outline. Default
     /// `[]` (no pets). Theme-agnostic — each pet's silhouette is
     /// baked in, so they stand alongside any `[tome].theme`. When
     /// more than one is configured they chase each other in array
     /// order around the rim.
-    public let linePets: [LinePet]
+    public var linePets: [LinePet] = []
 
-    public init(border: TomeBorder = .off,
-                cycleMs: Int = 4000,
-                borderWidth: Int = 2,
-                shadow: Bool = false,
-                linePets: [LinePet] = []) {
-        self.border = border
-        self.cycleMs = cycleMs
-        self.borderWidth = borderWidth
-        self.shadow = shadow
-        self.linePets = linePets
-    }
-
-    public static let `default` = TomeDecorationSpec()
+    public init() {}
 }
 
 /// The whole `[tome]` block. `trigger` lives here (not at top level)
@@ -342,55 +316,26 @@ public struct TomeDecorationSpec: Sendable, Equatable {
 /// animations, and static decorations live in dedicated sub-blocks
 /// (`row` / `animation` / `decoration`).
 public struct TomeSpec: Sendable, Equatable {
-    public let enabled: Bool
-    public let trigger: Trigger
-    public let layout: TomeLayout
-    public let items: [TomeItem]
-    public let row: TomeRowSpec
-    public let animation: TomeAnimationSpec
-    public let decoration: TomeDecorationSpec
+    public var enabled = false
+    public var trigger = Trigger(button: .middle)
+    public var layout = TomeLayout.list
+    public var items: [TomeItem] = []
+    public var row = TomeRowSpec()
+    public var animation = TomeAnimationSpec()
+    public var decoration = TomeDecorationSpec()
     /// `[tome].theme` — canonical theme name (sill catalog + wand
     /// engine themes); the tome palette is derived via `wandTomePalette`.
-    public let theme: String
+    public var theme = wandDefaultThemeName
 
-    public init(enabled: Bool, trigger: Trigger,
-                layout: TomeLayout = .list,
-                items: [TomeItem],
-                row: TomeRowSpec = .default,
-                animation: TomeAnimationSpec = .default,
-                decoration: TomeDecorationSpec = .default,
-                theme: String = wandDefaultThemeName) {
-        self.enabled = enabled
-        self.trigger = trigger
-        self.layout = layout
-        self.items = items
-        self.row = row
-        self.animation = animation
-        self.decoration = decoration
-        self.theme = theme
-    }
-
-    public static let `default` = TomeSpec(
-        enabled: false,
-        trigger: Trigger(button: .middle, modifiers: []),
-        layout: .list,
-        items: [],
-        row: .default,
-        animation: .default,
-        decoration: .default,
-        theme: wandDefaultThemeName
-    )
+    public init() {}
 }
 
-/// Result of parsing a standalone items file (the `tome --open
-/// --items <PATH>` input). Carries both the items and the file's
-/// optional `[tome].layout` declaration so the external-trigger
-/// path can pick the right UI without consulting the main config.
+/// A standalone items file (the `tome --open --items <PATH>` input): the
+/// items and the file's own `[tome].layout`, so the external-trigger path
+/// picks the UI without consulting the main config.
 public struct TomeItemsFile: Sendable, Equatable {
-    public let layout: TomeLayout
-    public let items: [TomeItem]
-    public init(layout: TomeLayout, items: [TomeItem]) {
-        self.layout = layout
-        self.items = items
-    }
+    public var layout = TomeLayout.list
+    public var items: [TomeItem] = []
+
+    public init() {}
 }

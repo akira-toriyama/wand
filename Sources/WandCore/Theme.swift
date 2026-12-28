@@ -54,35 +54,10 @@ public func wandCanonicalThemeName(_ raw: String) -> String? {
     return canonical(t)
 }
 
-/// "Did you mean" hint for an unknown theme name — sill's `suggest(_:)`
-/// plus wand's local engine themes (a near-miss like "splatoo" should
-/// hint "splatoon", which sill can't know). `nil` when nothing is close.
-public func wandThemeNameSuggestion(_ raw: String) -> String? {
-    let t = raw.trimmingCharacters(in: .whitespaces).lowercased()
-    // Cheap local pass first: prefix/edit-adjacency against the two
-    // engine names, mirroring suggest's intent without duplicating its
-    // distance machinery.
-    if let local = wandLocalThemeNames.first(where: {
-        $0.hasPrefix(t) || t.hasPrefix($0) || levenshteinClose(t, $0)
-    }) { return local }
-    return suggest(raw)
-}
-
-/// True when `a` and `b` are within edit distance 2 for short names —
-/// just enough for the two local engine themes; sill's `suggest` covers
-/// the full catalog.
-private func levenshteinClose(_ a: String, _ b: String) -> Bool {
-    if abs(a.count - b.count) > 2 { return false }
-    // For names this short a simple common-prefix + tail check suffices:
-    let common = zip(a, b).prefix(while: { $0 == $1 }).count
-    return max(a.count, b.count) - common <= 2
-}
-
 /// Loud unwrap of sill's failable `paletteFor` for the projection
 /// functions below: every name reaching their `default` branch already
-/// passed `wandCanonicalThemeName` at config decode (unknown names were
-/// clamped to `wandDefaultThemeName` there, with the log line), so a miss
-/// here is a wand bug — crash rather than paint a wrong theme.
+/// passed `wandCanonicalThemeName` at config decode, which refuses an
+/// unknown name, so a miss here is a wand bug — crash rather than paint a wrong theme.
 private func wandSpec(_ name: String) -> ThemeSpec {
     guard let spec = paletteFor(name) else {
         preconditionFailure("wand: unknown theme name '\(name)' reached palette projection")

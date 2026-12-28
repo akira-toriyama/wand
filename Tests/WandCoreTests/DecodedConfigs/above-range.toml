@@ -1,0 +1,33 @@
+# Every number over the most it can be.
+[failsafe]
+mouse-hold-timeout-seconds = 9999
+
+[cast.recognition]
+min-stroke-px = 99999
+max-segment-ms = 99999
+cancel-reversals = 99999
+cancel-window-ms = 99999
+
+[cast.overlay]
+color-cycle-ms = 99999
+
+[cast.overlay.trail]
+width = 99999
+final-hold-ms = 99999
+
+[cast.overlay.badge]
+size = 99999
+
+[cast.overlay.cards]
+font-size = 99999
+
+[cast.fire.decal]
+duration-ms = 99999
+size = 99999
+
+[tome.row]
+font-size = 99999
+
+[tome.decoration.border]
+color-cycle-ms = 99999
+width = 99999

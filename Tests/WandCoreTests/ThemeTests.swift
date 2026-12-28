@@ -49,15 +49,11 @@ final class ThemeTests: XCTestCase {
         }
     }
 
-    func testRetiredNameRejectsWithTombstoneHint() {
-        // Derived from sill's tombstone list, NOT a copied name: whatever
-        // the catalog has retired must reject, and the did-you-mean hint
-        // must be the tombstone's `tryInstead` (sill's `suggest` short-
-        // circuits retired names there), not a Levenshtein guess.
+    func testRetiredNamesDoNotResolve() {
+        // Derived from sill's tombstone list, not a copied name.
         XCTAssertFalse(retiredThemeNames.isEmpty, "sill's tombstone list is empty")
         for tomb in retiredThemeNames {
             XCTAssertNil(wandCanonicalThemeName(tomb.name), tomb.name)
-            XCTAssertEqual(wandThemeNameSuggestion(tomb.name), tomb.tryInstead, tomb.name)
         }
     }
 
