@@ -213,7 +213,7 @@ extension WandApp {
         // Everything the daemon runs on must outlive the run loop by
         // contract, not by the optimizer's choice of where a local's last
         // use is: a released FileWatcher stops watching, and a released
-        // FailsafeMonitor drops its emergency-release key.
+        // FailsafeMonitor stops both of its layers.
         withExtendedLifetime((controller, watcher, failsafe)) {
             app.run()
         }

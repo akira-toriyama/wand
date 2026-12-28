@@ -77,8 +77,8 @@ extension WandApp {
     /// `cast --record`: interactive recorder. Installs an event tap in
     /// "recording" mode (no actions fire, every stroke including
     /// too-short ones is delivered to the print handler), refuses if the
-    /// daemon is already running (would fight over the tap). Runs until
-    /// Ctrl-C.
+    /// daemon is already running (would fight over the tap). `[failsafe]`
+    /// ends a held stroke, which then prints nothing. Runs until Ctrl-C.
     @MainActor
     static func castRecord(_: CLIKit.Invocation) -> CLIKit.Outcome {
         let liveness: Result<DaemonLink.Liveness, DaemonLink.LockFileError>
@@ -136,7 +136,15 @@ extension WandApp {
             + "trigger button (\(cfg.trigger.button.rawValue) mouse, "
             + "minStrokePx=\(cfg.recognition.minStrokePx)). Ctrl-C to exit.\n"
         ).utf8))
-        app.run()
+
+        // The recorder swallows the trigger's down as the daemon does, so
+        // a lost mouse-up would hold back every mouse move until Ctrl-C.
+        let failsafe = FailsafeMonitor(config: cfg.failsafe, cast: source)
+        failsafe.start()
+        // Released, the monitor stops: its key and its timer hold it weakly.
+        withExtendedLifetime(failsafe) {
+            app.run()
+        }
         return .code(CLIKit.ExitCode.ok)
     }
 

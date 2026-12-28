@@ -158,7 +158,7 @@ table in `CLITests` holds it. These verbs reach the UI:
 | Verb | Holds |
 |---|---|
 | `wand tome --open` | opens a tome in the running daemon; exits `3` without a daemon and `1` on an items file that yields no entry |
-| `wand cast --record` | prints each pattern, draws nothing, runs no action; refuses while the daemon runs |
+| `wand cast --record` | prints each pattern, draws nothing, runs no action; the held-button timeout and the emergency release key work as in the daemon; refuses while the daemon runs |
 | `wand daemon --reload` | the next stroke and the next tome use the new config |
 
 ## 8. Configuration keys

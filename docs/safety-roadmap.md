@@ -18,8 +18,9 @@ CLAUDE.md.
 ## Five layers of defense
 
 The full target architecture. Layers 1 and 2 ship today
-(`FailsafeMonitor`), and so does layer 4 except for one check; layers 3
-and 5 are tracked follow-ups. Don't lean on any single layer; combine
+(`FailsafeMonitor`, which the daemon and `wand cast --record` both run),
+and so does layer 4 except for one check; layers 3 and 5 are tracked
+follow-ups. Don't lean on any single layer; combine
 them so one failure mode can't cascade.
 
 1. **Button-hold timeout** — `[failsafe].mouse-hold-timeout-seconds`.
