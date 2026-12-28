@@ -1,0 +1,136 @@
+# Every key, each away from its default.
+[exclude]
+apps = ["com.apple.dt.Xcode", "com.example.*"]
+
+[failsafe]
+mouse-hold-timeout-seconds = 45
+emergency-release-key = "ESC"
+
+[cast]
+button = "side1"
+modifiers = ["cmd"]
+intensity = "wild"
+theme = "dracula"
+
+[cast.recognition]
+min-stroke-px = 24
+max-segment-ms = 1500
+cancel-reversals = 4
+cancel-window-ms = 800
+
+[cast.overlay]
+enabled = false
+blur-enabled = false
+color-cycle-ms = 3000
+
+[cast.overlay.trail]
+color = "#ff0000"
+color-no-match = "orange"
+color-outline = ""
+width = 8
+style = "rainbow-road"
+final-hold-ms = 0
+straighten-on-turn = true
+
+[cast.overlay.badge]
+enabled = false
+size = 64
+anim-enabled = false
+
+[cast.overlay.cards]
+fire = "fireworks"
+cancel = "fade"
+armed = "marching"
+line-pets = ["ghost", "chomp"]
+font-size = 18
+fires-app-icon = false
+
+[cast.overlay.no-match]
+kind = "game-over"
+
+[cast.fire.burst]
+kind = "burst"
+color = "trail"
+
+[cast.fire.decal]
+kind = "ink-splatter"
+duration-ms = 5000
+size = 120
+
+[tome]
+enabled = true
+button = "side2"
+modifiers = ["ctrl"]
+layout = "toolbar"
+theme = "splatoon"
+
+[tome.row]
+shortcut-badge = false
+icon-chip = false
+font-size = 20
+
+[tome.animation]
+open = "pop"
+close = "fade"
+
+[tome.decoration]
+shadow = true
+line-pets = ["chomp"]
+
+[tome.decoration.border]
+effect = "rainbow"
+color-cycle-ms = 6000
+width = 4
+
+[[cast.cursor.rule]]
+name = "close tab"
+pattern = "DR"
+apps = ["*chrome*", "!com.example.app"]
+icon = "SF:xmark.square"
+filter-title = "*Docs*"
+filter-shell = "true"
+action-type = "key"
+action-keys = "cmd+w"
+
+[[cast.cursor.rule]]
+pattern = "L"
+action-type = "ax"
+action-verb = "MINIMIZE"
+
+[[cast.focused.rule]]
+name = "search"
+pattern = "U"
+apps = ["com.apple.finder"]
+action-type = "url"
+action-url = "https://example.com"
+
+[[tome.cursor.item]]
+name = "New tab"
+group = ["Browser", "Tabs"]
+separator-before = true
+apps = ["*safari*"]
+header = "Tabs"
+subtitle = "in this window"
+icon = "SF:plus"
+tint = "red"
+tint-colors = ["red", "#00ff00"]
+icon-anim = "bounce"
+filter-title = "*"
+filter-shell = "true"
+state = "on"
+action-type = "shell"
+action-cmd = "open -a Safari"
+
+[[tome.cursor.item]]
+name = "Branches"
+dynamic = "git branch"
+template-action-type = "shell"
+template-action-cmd = "git switch {line}"
+template-name = "to {line}"
+template-icon = "SF:arrow.branch"
+
+[[tome.cursor.item]]
+name = "Windows"
+dynamic = "echo close"
+template-action-type = "ax"
+template-action-verb = "{line}"

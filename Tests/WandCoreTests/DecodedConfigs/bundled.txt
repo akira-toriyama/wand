@@ -1,0 +1,117 @@
+▿ WandCore.WandConfig
+  ▿ trigger: WandCore.Trigger
+    - button: WandCore.Trigger.Button.right
+    - modifiers: 0 members
+  - intensity: Palette.EffectIntensity.normal
+  - theme: "system"
+  ▿ recognition: Gesture.GestureRecognitionSpec
+    - minStrokePx: 16
+    - maxSegmentMs: 0
+    - cancelReversals: 2
+    - cancelWindowMs: 500
+  - excludeApps: 0 elements
+  ▿ rules: 4 elements
+    ▿ WandCore.Rule
+      - name: "close tab"
+      - pattern: "DR"
+      ▿ apps: 2 elements
+        - "*chrome*"
+        - "*safari*"
+      - icon: "SF:xmark.square"
+      - filterTitle: ""
+      - filterShell: ""
+      - context: WandCore.RuleContext.cursor
+      ▿ action: WandCore.Action.key
+        - key: "cmd+w"
+    ▿ WandCore.Rule
+      - name: "reopen tab"
+      - pattern: "UR"
+      ▿ apps: 2 elements
+        - "*chrome*"
+        - "*safari*"
+      - icon: "SF:arrow.uturn.left.square"
+      - filterTitle: ""
+      - filterShell: ""
+      - context: WandCore.RuleContext.cursor
+      ▿ action: WandCore.Action.key
+        - key: "cmd+shift+t"
+    ▿ WandCore.Rule
+      - name: "close window"
+      - pattern: "DRU"
+      ▿ apps: 1 element
+        - "*"
+      - icon: "SF:xmark.circle"
+      - filterTitle: ""
+      - filterShell: ""
+      - context: WandCore.RuleContext.cursor
+      ▿ action: WandCore.Action.ax
+        - ax: "close"
+    ▿ WandCore.Rule
+      - name: "minimize"
+      - pattern: "L"
+      ▿ apps: 1 element
+        - "*"
+      - icon: "SF:minus.circle"
+      - filterTitle: ""
+      - filterShell: ""
+      - context: WandCore.RuleContext.cursor
+      ▿ action: WandCore.Action.ax
+        - ax: "minimize"
+  ▿ overlay: WandCore.CastOverlaySpec
+    - enabled: true
+    - blurEnabled: true
+    - colorCycleMs: 2000
+    ▿ trail: WandCore.CastOverlayTrailSpec
+      - color: "#3b82f6"
+      - colorNoMatch: "#ef4444"
+      - colorOutline: ""
+      - width: 3
+      - style: WandCore.TrailStyle.normal
+      - finalHoldMs: 400
+      - straightenOnTurn: true
+    ▿ badge: WandCore.CastOverlayBadgeSpec
+      - enabled: true
+      - size: 56
+      - animEnabled: true
+    ▿ cards: WandCore.CastOverlayCardsSpec
+      - fire: Palette.ExitEffect.off
+      - cancel: Palette.ExitEffect.off
+      - armed: WandCore.ArmedEffect.off
+      - linePets: 0 elements
+      - fontSize: 13
+      - firesAppIcon: true
+    ▿ noMatch: WandCore.CastOverlayNoMatchSpec
+      - kind: WandCore.NoMatchBanner.off
+  ▿ fire: WandCore.CastFireSpec
+    ▿ burst: WandCore.CastFireBurstSpec
+      - kind: WandCore.TrailEndKind.off
+      - color: ""
+    ▿ decal: WandCore.CastFireDecalSpec
+      - kind: WandCore.DecalKind.off
+      - durationMs: 3000
+      - size: 60
+  ▿ tome: WandCore.TomeSpec
+    - enabled: false
+    ▿ trigger: WandCore.Trigger
+      - button: WandCore.Trigger.Button.middle
+      - modifiers: 0 members
+    - layout: WandCore.TomeLayout.list
+    - items: 0 elements
+    ▿ row: WandCore.TomeRowSpec
+      - shortcutBadge: true
+      - iconChip: true
+      - fontSize: 13
+    ▿ animation: WandCore.TomeAnimationSpec
+      - open: WandCore.TomeOpenAnim.off
+      - close: WandCore.TomeCloseAnim.off
+    ▿ decoration: WandCore.TomeDecorationSpec
+      - border: WandCore.TomeBorder.off
+      - cycleMs: 4000
+      - borderWidth: 2
+      - shadow: false
+      - linePets: 0 elements
+    - theme: "system"
+  ▿ failsafe: WandCore.FailsafeConfig
+    - mouseHoldTimeoutSec: 30
+    - emergencyReleaseKey: "esc"
+  - failsafeBlockPresent: true

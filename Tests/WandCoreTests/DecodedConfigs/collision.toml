@@ -1,0 +1,9 @@
+# The tome wants the button of the cast.
+[failsafe]
+
+[cast]
+button = "middle"
+
+[tome]
+enabled = true
+button = "middle"
