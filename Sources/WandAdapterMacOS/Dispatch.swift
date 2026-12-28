@@ -85,7 +85,7 @@ public enum Dispatch {
                      + "falling back to app activate (keystroke may "
                      + "land on the app's last-focused window)")
             NSRunningApplication(processIdentifier: target.pid)?
-                .activate(options: [.activateIgnoringOtherApps])
+                .activate()
             return
         }
         let appElement = AXUIElementCreateApplication(target.pid)

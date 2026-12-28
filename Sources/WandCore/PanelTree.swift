@@ -18,8 +18,7 @@ public indirect enum PanelNode: Sendable, Equatable {
     /// (wand#127). Keyed on the display name — two same-named items
     /// at one level share an id and keep their relative order (see
     /// `TomeOrder.apply`). `nil` = the node never participates
-    /// in reordering. The id is threaded into each `ItemRow` at
-    /// build time so rows and nodes can't drift apart.
+    /// in reordering.
     public var orderID: String? {
         switch self {
         case .item(let i):             return "item:\(i.name)"

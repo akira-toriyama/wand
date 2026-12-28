@@ -167,21 +167,32 @@ cursor-anchored spine for app-specific items.
 
 `TomePanel`
 ([`Sources/WandAdapterMacOS/TomePanel.swift`](../Sources/WandAdapterMacOS/TomePanel.swift))
-builds a tree of `NSPanel`s from `[TomeItem]` filtered by the
-cursor-anchored target. The root panel is a `NonActivatingPanel`
-(subclass of `NSPanel`, `canBecomeKey = false` + `.nonactivatingPanel`
-style mask) so it never steals keyboard focus from the underlying app
-— the user keeps typing in their editor while picking a row.
+builds a tree of panels from `[TomeItem]` filtered by the
+cursor-anchored target, one `PanelController` per level. Each window is
+sill's `makeWindowShell` with the key mode `.never`, so it never steals
+keyboard focus from the underlying app — the user keeps typing in their
+editor while picking a row. Its content is one SwiftUI view,
+`TomeLevelView`: sill's `ThemedListView` for the `list` layout, wand's own
+buttons for the two toolbars (sill's `ThemedToolBarView` takes neither an
+image nor a tooltip, and does not report the button under the pointer),
+and around them sill's backdrop, border and line-pets.
+
+What every level shares travels as one value each: `TomeLook` (the
+settings and the colors) and `TomeSession` (the target, the callbacks and
+the session's edits). A level shows its rows through
+`TomeEdits.applied(to:path:)`, when it opens and after every DnD sort and
+delete, so a child panel that opens again has the edits made before.
+
 `group = [...]` paths drive nesting: `PanelTree.build` walks each
 item's group, creating folders on first reference and appending into
-them on subsequent ones. A folder row shows a `chevron.right` SF
-Symbol; hovering it spawns an adjacent child panel via
+them on subsequent ones. A folder row shows a chevron; hovering it
+spawns an adjacent child panel via
 `PanelController.openChild`. The hand-off gap between panels is zero
 so cursor traversal works straight-right; native NSMenu's
 diagonal-cursor tolerance is not reproduced — hovering a non-folder
 row in the parent closes the child.
 
-`PanelLayout.resolveItemIcon` is the per-item icon resolver: it
+`IconResolver.resolve` is the per-item icon resolver: it
 recognises `SF:<name>` (`NSImage.systemSymbolName`, rendered with
 `.medium` weight + `.large` scale so whitespace-heavy glyphs read the
 same optical size as tight ones), `app:<bundle-id>`, file paths
@@ -201,8 +212,8 @@ the user always sees something. Expansion happens at hover time, not
 at panel-open time — the shell runs only when the user actually opens
 the submenu, and re-runs on each re-open (no caching).
 
-**Checkmark / radio state** is decoded inline in
-`PanelLayout.renderItemLabel`: `"on"` / `"off"` / `"mixed"` for
+**Checkmark / radio state** is decoded by
+`PanelLayout.stateMark`: `"on"` / `"off"` / `"mixed"` for
 static markers, `"shell:<cmd>"` for live eval at panel-open via
 `BoundedShell.run` with a tight 100 ms budget. The resolved glyph
 (`✓` / `–`) is prefixed to the row title; there is no native
