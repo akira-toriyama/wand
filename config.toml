@@ -16,9 +16,10 @@
 #
 # wand only ever READS this file. Out-of-range / unknown values are
 # clamped to safe defaults rather than rejected — a typo in a key or
-# a value can never break the daemon. A file that is not valid TOML is
-# refused whole: a running wand keeps the config it has, and wand does
-# not start on it. Validate explicitly with `wand config --validate`.
+# a value can never break the daemon. A file that is not valid TOML, or
+# that has no [failsafe] block, is refused whole: a running wand keeps
+# the config it has, and wand does not start on it. Validate explicitly
+# with `wand config --validate`.
 
 
 # -----------------------------------------------------------------
@@ -96,8 +97,8 @@ apps = []
 # wand grabs low-level mouse via CGEventTap. A bug, a crash, or a
 # swallowed event maps directly to "the user's PC is now unusable".
 # This block defines the safety nets that catch such failures. It
-# is **mandatory**: removing it makes `wand config --validate` and server
-# startup both refuse to proceed.
+# is **mandatory**: without it `wand config --validate` fails, and wand
+# neither starts on this file nor reloads it.
 #
 # Deliberate inversion of wand's clamp-to-default rule that covers
 # every other key. A silently-defaulted safety net is worse than a
@@ -109,7 +110,7 @@ apps = []
 # stuck states and external HID layers (Karabiner-Elements,
 # Logitech Options, KVMs) that drop the real up event. A cast held
 # this long ends without firing.
-# Clamped 5..300.
+# Clamped 5..300. A change to this block needs a restart.
 mouse-hold-timeout-seconds = 30
 
 # Emergency release key. Observed via NSEvent global monitor —
