@@ -133,6 +133,14 @@ struct TomeLook {
         style.highlightsDragGhost = true
         style.tiltsDragGhost = false
         style.insertionLineInset = 7
+        // A drag looks as AppKit's own does: the card is a picture of the row, held
+        // where it was grabbed.
+        style.dragGhostInset = 0
+        style.dragGhostScale = 5.0 / 6
+        style.dragGhostOpacity = 0.91
+        style.holdsDragGhostWhereGrabbed = true
+        style.liftedRowOpacity = 0.5
+        style.insertionLineStaysInPointedRow = true
         style.usesVibrantInks = isOnBlur
         style.density = .compact
         style.rowScale = scale

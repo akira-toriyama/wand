@@ -115,8 +115,10 @@ let package = Package(
         // Floor 13.3.0 — what the rows of the tome need to look as they did
         // before sill drew them: `ThemedListStyle.sizes`, `types` and
         // `usesVibrantInks`, the inks of a row, and `insertionLineInk`.
+        // The commit that added the look of a drag to `ThemedListStyle` (sill#315),
+        // until a sill release holds it.
         .package(url: "https://github.com/akira-toriyama/sill.git",
-                 .upToNextMinor(from: "13.3.0")),
+                 revision: "a3f753ef675ad5fb3a8ceb283cabe3c0e25ef4e6"),
     ],
     targets: [
         .target(
