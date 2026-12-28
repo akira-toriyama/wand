@@ -6,11 +6,6 @@
 // `tome --validate`, `daemon --resign`) do not. The handler bodies live
 // in `Commands+<domain>.swift` as extensions of this enum; this file owns
 // the grammar table and nothing else.
-//
-// `@main enum WandApp` — NOT top-level `main.swift`. The enum form lets
-// `@testable import WandApp` work without launching the daemon
-// (WandAppTests dispatches the grammar; same trap as facet/ws-tabs —
-// don't reintroduce main.swift).
 
 import AppKit
 import Foundation
