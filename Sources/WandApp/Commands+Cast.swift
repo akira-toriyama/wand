@@ -141,7 +141,7 @@ extension WandApp {
         // a lost mouse-up would hold back every mouse move until Ctrl-C.
         let failsafe = FailsafeMonitor(config: cfg.failsafe, cast: source)
         failsafe.start()
-        // Released, the monitor drops its emergency-release key.
+        // Released, the monitor stops: its key and its timer hold it weakly.
         withExtendedLifetime(failsafe) {
             app.run()
         }
