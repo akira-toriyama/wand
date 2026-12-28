@@ -118,7 +118,7 @@ let package = Package(
         // The commit that added the look of a drag to `ThemedListStyle` (sill#315),
         // until a sill release holds it.
         .package(url: "https://github.com/akira-toriyama/sill.git",
-                 revision: "a3f753ef675ad5fb3a8ceb283cabe3c0e25ef4e6"),
+                 revision: "f3be651ca398989877db5d9b8dddf26ed1ca30e5"),
     ],
     targets: [
         .target(
