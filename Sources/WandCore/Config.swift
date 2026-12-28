@@ -99,6 +99,8 @@ public struct LoadedConfig: Sendable {
             return
         }
         let raised = config.raiseLimits()
+        // Without a file the trail has a color of its own, not the theme's.
+        if load.status == .missing { config.overlay.trail.color = "#3b82f6" }
         config.inheritColors()
         let notes = config.settleTome()
         self.config = config
@@ -206,7 +208,8 @@ extension ConfigSchema.Entry {
 
     /// Refuse this row, and tell the user why.
     mutating func drop<Element>(_ reason: String, on name: String?) -> Element? {
-        report((name.map { "\"\($0)\" is" } ?? "is") + " dropped: \(reason)")
+        let named = name.flatMap { $0.isEmpty ? nil : "\"\($0)\" " } ?? ""
+        report("\(named)is dropped: \(reason)")
         return nil
     }
 }

@@ -33,6 +33,7 @@ final class FailsafeConfigTests: XCTestCase {
     func testWandRunsWithoutAFile() {
         let loaded = WandConfig.load(from: "/nonexistent/config.toml")
         XCTAssertEqual(loaded.config?.failsafe, FailsafeConfig())
+        XCTAssertEqual(loaded.config?.overlay.trail.color, "#3b82f6")
         XCTAssertTrue(loaded.isValid)
         XCTAssertEqual(loaded.messages.count, 1)
     }
