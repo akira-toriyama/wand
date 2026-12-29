@@ -4,8 +4,9 @@
 // on to the per-key config defaults and are resolved to `NSColor` at
 // draw time by the adapter, with sill's `NSColor.parseToken`. This file
 // is the seam that DERIVES those String tokens from sill's
-// authoritative `ThemeSpec` instead of hand-keeping a wand palette per theme, so "stop saying copy facet's theme" holds in code:
-// one sill catalog change reaches both wand surfaces.
+// authoritative `ThemeSpec` instead of hand-keeping a wand palette per
+// theme, so "stop saying copy facet's theme" holds in code: one sill
+// catalog change reaches both wand surfaces.
 //
 // Mirrors perch's `perchThemeSpec` bridge. The projection is maximally
 // sill-driven: every surface that has a sensible sill role derives
