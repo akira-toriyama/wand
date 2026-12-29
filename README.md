@@ -256,8 +256,9 @@ to defaults — a typo in a key or a value can never break the daemon.
 A file that is not valid TOML, or that has no `[failsafe]` block, is
 refused whole: a running daemon keeps the config it has, and `wand daemon
 --show` says why; wand does not start on such a file. `wand config
---validate` lists every key, value and row that wand does not use as written,
-and exits `1` when there is one.
+--validate` lists every unknown key, clamped value and dropped row, and exits
+`1` when there is one. It does not check the text of a color, of `action-keys`,
+of `state` or of `icon-anim`.
 
 > **`[failsafe]` is mandatory.** The bundled template ships it; the block comment in [`config.toml`](config.toml)
 > explains the knobs and why this block cannot default silently.
