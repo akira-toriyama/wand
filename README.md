@@ -44,11 +44,12 @@ will act on is unambiguous even when keyboard focus sits elsewhere.
 
 Visual knobs live in scoped sub-blocks of `[cast.overlay]`:
 the trail line itself in `[cast.overlay.trail]`, the origin
-badge in `[cast.overlay.badge]`, and the assist-card exit
-animations in `[cast.overlay.cards]`.
+badge in `[cast.overlay.badge]`, the assist cards in
+`[cast.overlay.cards]`, and an optional `GAME OVER` banner for a shape
+that can become no rule in `[cast.overlay.no-match]`.
 
-The assist cards can animate out — drop, slide, explode, vibrate,
-or burst with fireworks / confetti particles. Pick one effect for
+The assist cards can animate out — drop, rise, slide, explode, vibrate,
+fade, or burst with fireworks / confetti particles. Pick one effect for
 the moment a card becomes unreachable mid-gesture (`cancel`) and
 another for the moment a rule actually fires (`fire`), both in
 `[cast.overlay.cards]`. Default is silent. Fire-moment effects
@@ -98,31 +99,36 @@ action-cmd = "echo name"
 ```
 
 Item `icon` syntax: `"🌐"` (emoji / 1-2 char text glyph), `"SF:globe"`
-(SF Symbol — macOS 11+), `"app:com.apple.Safari"` (the running app's
-icon for that bundle id), `"~/icons/foo.png"` / `"icons/foo.png"`
-(path; relative paths resolve against `~/.config/wand/`), or
-`"/abs/path.png"`. Unrecognised values fall back to no icon and log
-once to `/tmp/wand.log`.
+(SF Symbol), `"app:com.apple.Safari"` (the icon of the installed app with
+that bundle id), `"favicon:github.com"` (the site's icon),
+`"lucide:trash-2"` (an icon of the `lucide` set; `phosphor:`, `tabler:`
+and `heroicons:` name three more sets), `"~/icons/foo.png"` /
+`"icons/foo.png"` (path; relative paths resolve against
+`~/.config/wand/`), or `"/abs/path.png"`. Favicons and set icons are
+downloaded and kept in `~/.cache/wand/`; [`config.toml`](config.toml) says
+from where. When an app, a symbol or a file does not exist, the row has no
+icon and `/tmp/wand.log` says why.
 
 Tome entries can be **reordered by drag & drop**: drag an entry and
 drop it above or below another to rearrange the panel (list layout
-only).
-The new order is **session-only** — a config reload or daemon
+only). The new order is **session-only** — a config reload or daemon
 restart discards it and the `config.toml` document order applies
 again. To make an order permanent, reorder the
 `[[tome.cursor.item]]` tables in `config.toml`.
 
-Right-click a row to open its context menu — **Delete** hides the
-row for the rest of the session (a config reload or daemon restart
-restores it; deleting every child of a folder hides the folder too).
+Right-click a row (list layout only) to open its context menu —
+**Delete** hides the row for the rest of the session (a config reload or
+daemon restart restores it; deleting every child of a folder hides the
+folder too).
 
-Each row also accepts `subtitle`, a `header` separator, and
+Each row also accepts `subtitle`, a section `header`, and
 `tint` / `tint-colors` / `icon-anim` for SF-Symbol icons — see
 [`config.toml`](config.toml) for the full per-row vocabulary. Panel-
 wide visual settings live in `[tome.row]`, `[tome.animation]`
 (`open` / `close` ∈ `off | fade | pop`), `[tome.decoration]`
-(`shadow`, `line-pets`), and `[tome.decoration.border]` (`effect`). `[tome].layout` switches the panel
-between `list`, `toolbar`, and `labeled-toolbar`.
+(`shadow`, `line-pets`), and `[tome.decoration.border]` (`effect`).
+`[tome].layout` switches the panel between `list`, `toolbar`, and
+`labeled-toolbar`.
 
 Items can also produce **dynamic submenus**. Set `dynamic` to a
 shell command and provide `template-*` fields; each stdout line
@@ -139,9 +145,9 @@ template-action-type = "shell"
 template-action-cmd  = 'cd ~/repo && git switch "{line}"'
 ```
 
-The shell is killed after 500 ms if it hangs; empty stdout / non-
-zero exit / timeout show a disabled placeholder (`(no items)` /
-`(error: exit N)` / `(timeout)`). Quote `{line}` substitutions in
+The command runs each time the pointer opens the submenu, and is killed
+after 500 ms if it hangs; empty stdout / non-zero exit / timeout show a
+disabled placeholder (`(no items)` / `(error: exit N)` / `(timeout)`). Quote `{line}` substitutions in
 shell commands — the line content is untrusted.
 
 Items can also carry a **checkmark state** via `state`:
@@ -210,9 +216,9 @@ action-type = "shell"
 action-cmd  = "afplay /System/Library/Sounds/Glass.aiff"
 ```
 
-`filter-title` is sub-microsecond (in-process glob against the
-title captured at button-down / click). `filter-shell` is ~5-20 ms
-per row (process spawn), 100 ms hard timeout — use sparingly.
+`filter-title` compares the glob with the title captured at button-down.
+`filter-shell` starts a process for each row, and a command that takes
+longer than 100 ms hides the row — use sparingly.
 
 ## Install
 
@@ -250,7 +256,9 @@ to defaults — a typo in a key or a value can never break the daemon.
 A file that is not valid TOML, or that has no `[failsafe]` block, is
 refused whole: a running daemon keeps the config it has, and `wand daemon
 --show` says why; wand does not start on such a file. `wand config
---validate` lists every mistake with its line, and exits `1` when there is one.
+--validate` lists every unknown key, clamped value and dropped row, and exits
+`1` when there is one. It does not check the text of a color, of `action-keys`,
+of `state` or of `icon-anim`.
 
 > **`[failsafe]` is mandatory.** The bundled template ships it; the block comment in [`config.toml`](config.toml)
 > explains the knobs and why this block cannot default silently.
@@ -267,19 +275,17 @@ action-type = "key"
 action-keys = "cmd+w"
 ```
 
-`icon` mirrors `[[tome.cursor.item]].icon` syntax — SF Symbols
-(`"SF:globe"`), emoji / text glyphs (`"🌐"`), installed app icons
-(`"app:com.apple.Safari"`), or a file path. Empty / omitted = no
-icon (the assist card just shows arrow + name).
+`icon` has the syntax of `[[tome.cursor.item]].icon`, above. Empty /
+omitted = no icon (the assist card just shows arrow + name).
 
 Pattern alphabet is `L U R D` (left / up / right / down) —
 **no consecutive duplicates**, because the recogniser coalesces
 same-direction motion into one segment (`LLLL…` is `L`, not `LL`).
 A rule whose pattern repeats a direction (`DRR`, `LL`, …) is
 unreachable: wand drops it, and `wand config --validate` says so. Scroll-axis
-directions are not recognised yet. Action types are `key` (a
-keystroke), `ax` (`close` / `minimize` / `zoom` / `raise`), and
-`shell` (any command), `url` (`https://`, `slack://`, `file://`,
+directions are not recognised. Action types are `key` (a
+keystroke), `ax` (`close` / `minimize` / `zoom` / `raise`),
+`shell` (any command), and `url` (`https://`, `slack://`, `file://`,
 any custom scheme an installed app advertises — via
 `NSWorkspace.shared.open`).
 
@@ -336,7 +342,7 @@ fire   = "fireworks"    # the firing card, on button-up
 
 Available kinds: `off` (default), `drop`, `rise`, `slide-left`,
 `slide-right`, `explode`, `vibrate`, `fade`, `fireworks`, `confetti`,
-and `random` (picks a different one each time a card disappears).
+and `random` (picks one of them each time a card disappears).
 Particle effects (`fireworks` / `confetti`) read most naturally on
 `fire`.
 
@@ -371,41 +377,14 @@ intensity = "wild"      # subtle | normal | bold | wild
 yabai-style `wand <domain> --<verb> [--<modifier> VALUE …]`. Four
 domains — **daemon** (lifecycle), **cast** (stroke recognition),
 **tome** (menu rows), **config** (settings). Bare `wand` runs the
-agent. `wand --help` (or `wand <domain> --help`) is the authoritative
-reference for every verb, its arguments, and the exit codes; the block
-below is the short form.
+agent. `wand --help` (or `wand <domain> --help`) is the reference for
+every verb, its arguments, and the exit codes.
 
-```sh
-wand                    # run as agent (CGEventTap loop)
-WAND_DEBUG=1 wand       # verbose log to /tmp/wand.log + stderr
-
-# daemon — lifecycle (--reload / --show / --quit need a running daemon)
-wand daemon --reload    # re-read config.toml (also automatic on save)
-wand daemon --show      # rule count, trigger, last gesture, counters
-wand daemon --quit      # terminate the running daemon
-wand daemon --resign    # re-sign the installed Wand.app + restart
-                        #   (run once after `brew install` / upgrade)
-
-# cast — stroke recognition
-wand cast --test DR [APP]   # dry-run: which rule fires for a pattern
-wand cast --record          # interactive recorder → paste-ready [[cast.cursor.rule]]
-
-# tome — external trigger
-wand tome --open --items PATH --at X Y [--selection TEXT] [--title TEXT]
-                        #   pop the tome at X Y (Cocoa coords, Y-up;
-                        #   negatives OK). --selection → $WAND_SELECTION
-                        #   for shell items; --title overrides
-                        #   $WAND_TARGET_TITLE.
-wand tome --validate --items PATH   # check a standalone items file
-
-# config — settings
-wand config --validate  # check config.toml; print every warning
-wand config --doctor    # health report (--json for JSON)
-wand config --emit-schema   # print the config.toml JSON Schema (Draft-07)
-
-wand --help, -h
-wand --version, -V
-```
+The verbs to start with are `wand config --validate`, `wand config
+--doctor` (a health report), `wand cast --record` (draw a gesture, get a
+rule to paste into the config), and `wand daemon --show` (what the running
+daemon has seen). `wand tome --open` opens a tome from another tool, such as
+a hotkey daemon, with the rows of an items file.
 
 Exit codes: `0` success, `1` the command failed (an invalid config, a
 failed `--doctor` check, an unusable items file), `2` usage error, `3`
@@ -437,11 +416,12 @@ ways out:
   [packaging/homebrew/](packaging/homebrew/) for creating it.
 
 **Cast doesn't fire on a Chrome page's content area.** The AX
-walk-to-window fails through Chrome's renderer process; wand falls
-back to `CGWindowListCopyWindowInfo`. The log line reads
-`AX: resolved … via cg-window → com.google.Chrome …` — if you see
-`via ax-walk` for the same area you're fine. If you see neither,
-the cursor was likely on the menu bar / Dock / desktop.
+walk-to-window can fail through Chrome's renderer process; wand then
+falls back to `CGWindowListCopyWindowInfo`. Stop the daemon, run
+`WAND_DEBUG=1 wand` in a terminal, and draw there again: `AX: resolved … → com.google.Chrome …` means that wand found
+the window, `via ax-walk` or `via cg-window`. `AX: no window resolvable …`
+means that it found none: the cursor was likely on the menu bar / Dock /
+desktop.
 
 **A rule with `pattern = "DRR"` or similar repeats never fires.** By
 design — the recogniser coalesces same-direction motion, so `DRR`

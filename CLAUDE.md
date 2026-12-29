@@ -2,9 +2,9 @@
 
 この repo で作業するための指針。**今日** 成り立っている制約と作業手順だけを書く。設計の経緯は
 [docs/architecture.md](docs/architecture.md)、計画中の failsafe の層は
-[docs/safety-roadmap.md](docs/safety-roadmap.md)、用語は [docs/glossary.md](docs/glossary.md)、UI を sill に
-移すときに減らしてはならない機能の一覧は [docs/capabilities.md](docs/capabilities.md) にある。
-それらの中身をここに貼り戻さない。
+[docs/safety-roadmap.md](docs/safety-roadmap.md)、用語は [docs/glossary.md](docs/glossary.md)、
+できることの一覧は [docs/capabilities.md](docs/capabilities.md) にある。それらの中身をここに貼り戻さない。
+できることは、うっかり減らさない。一覧の行を消すのは、人間が決めたときだけ。
 
 ## 用語
 
@@ -44,8 +44,8 @@ action ごとの仕組みは、[docs/architecture.md](docs/architecture.md#the-c
 ドメイン用語の「stroke」（描いた gesture）は、`minStrokePx`、`onStrokeEnd`、「stroke recognition」のような識別子や
 表現に残っている。これは概念の名前であって、プロジェクトの名前ではない。改名しない。
 
-アーキテクチャの上では、[facet](https://github.com/akira-toriyama/facet) と
-[focusfx](https://github.com/akira-toriyama/focusfx) の兄弟にあたる: Swift 6、macOS 26+、3 層の hexagonal な分割。
+アーキテクチャの上では、[facet](https://github.com/akira-toriyama/facet) の兄弟にあたる: Swift 6、macOS 26+、3 層の
+hexagonal な分割。
 
 ## ビルドと実行
 
@@ -449,7 +449,7 @@ commit の慣習の参考資料は、fleet の [CONTRIBUTING.md](https://github.
 ことになるか」と問う。なるなら、sill への PR を検討する（一般化のしすぎもしない。負債ゼロは、すべてを共有することでは
 ない）。
 
-## Roadmap board（GitHub Projects）
+## task の board
 
-issue の扱い（集約 Project「roadmap」#5、既定の lane としての Inbox、Status の流れ、`Closes #N`）は、family 全体の方針である。
-正本の文書 → https://github.com/akira-toriyama/atelier/blob/main/docs/roadmap-board.md
+wand の task は、[`akira-toriyama/projects`](https://github.com/akira-toriyama/projects) の furrow board にある。運用の規則は、
+その [CLAUDE.md](https://github.com/akira-toriyama/projects/blob/main/CLAUDE.md) である。

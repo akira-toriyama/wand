@@ -128,5 +128,5 @@ rg -n -i 'release-all|tap-watchdog|\bbolt\b|\bscry\b' Sources Tests
 ```
 
 Zero hits means the PLANNED markings are still current (last
-measured 2026-09-04; `FailsafeMonitor`'s own `installHoldWatchdog`
+measured 2026-12-29; `FailsafeMonitor`'s own `installHoldWatchdog`
 is layer 1, not layer 5).

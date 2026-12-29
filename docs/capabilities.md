@@ -1,45 +1,39 @@
-# wand capability table (the sill-migration baseline)
+# wand — capability table
 
-What wand can do **today**, written down before its UI moves onto sill, so every
-migration step has a fixed thing to be measured against. The rule it serves:
-**a migration never removes a capability.** A row of this table leaves only by an
-explicit decision of the maintainer, recorded on the row itself (what was decided,
-when, and why).
+What wand can do, surface by surface. The rule the table serves: **a change never
+removes a capability by accident.** A row leaves only by a decision of the maintainer,
+recorded in the commit that removes it. A change that replaces a surface or a part
+copies that part's rows into its acceptance list, ports the behavior into tests before
+it deletes the old implementation, and corrects any row it proves wrong in the same
+pull request.
 
-- **Measured at:** wand `main` `5bcece5`, sill pinned at `10.4.0`. `Sources`,
-  `config.toml`, `config.schema.json`, `packaging` and `package.sh` are identical to
-  release `v12.1.0`.
-- **How:** read from the source, the committed schema and the CI log. **Nothing here
-  was exercised on a Mac for this document.** A row that a task proves wrong is
-  corrected in that task's pull request.
-- **Removed by decision:** the animated trail of the `chomp` theme and the rising `+N`
-  score (2026-12-22, the maintainer's decision: they are dropped, not moved onto sill).
-  `chomp` stays as a plain color theme, a tome border effect and a line-pet.
-- **Who reads it:** each task that replaces a surface copies the rows of that surface
-  into its acceptance list, ports the behavior into tests before it deletes the old
-  implementation, and checks the rows again on the VM gate.
+- **Checked at:** wand `c4797a5`, on sill `14.2.0`.
+- **How:** §7 against `wand --help`, §8 against
+  [`config.schema.json`](../config.schema.json), the rest against the source. Three
+  profiles of [capsule](https://github.com/akira-toriyama/capsule) drive the built app
+  in a macOS virtual machine, and [§11](#11-what-the-vm-gate-covers) says what they
+  check. A row that no profile covers was read from the source only.
 
 Terms follow [glossary.md](glossary.md). Sizes are in points. `k` is the
 [intensity](glossary.md#intensity) multiplier: 0.6 / 1.0 / 1.6 / 2.5 for `subtle` /
 `normal` / `bold` / `wild`.
 
-## 1. Surfaces and what renders them today
+## 1. Surfaces and what renders them
 
-Everything that is not a SwiftUI view, a sill part, or one of sill's three AppKit
-floors (the IME edit core, the non-activating window shell, selectable rich text) has
-to move.
+Every surface is a SwiftUI view or a sill part, in a window of sill's.
+[§10](#10-appkit-in-wand) lists what wand still calls AppKit for.
 
-| Surface | What the user sees | Rendered by today | Target |
-|---|---|---|---|
-| trail | the line that follows the cursor during a cast | SwiftUI `Canvas` (`CastTrailView`), one sill `OverlayShell` per display (`CastOverlay`) | done |
-| badge | the target app's icon at the point where the stroke started | SwiftUI over a sill `ThemedBackdropView` (`CastCardView`) | done |
-| assist cards | the directions reachable from here, and the card that fires on release | SwiftUI, one sill `ThemedBackdropView` under each card (`CastCardView`) | done |
-| no-match banner | `GAME OVER` at the cursor | SwiftUI (`CastTrailView`) | done |
-| fire burst | particles at the cursor when a cast fires | sill `ParticleBurstView`, one `OverlayShell` per fire (`FireEffects`) | done |
-| fire decal | an ink splatter that stays, then fades | sill `InkSplatterView`, one `OverlayShell` per fire (`FireEffects`) | done |
-| tome panel and child panels | the tome entries, in one of three tome layouts | sill window shell with sill `ThemedListView`, or wand's SwiftUI buttons in the two toolbars | done |
-| tome decoration | border, line-pets, shadow | a SwiftUI stroke or sill `AnimatedBorderView`, sill `LinePetsView`, the window's shadow | done |
-| row context menu | `Delete` on a tome entry | sill `ThemedMenu` | done |
+| Surface | What the user sees | Rendered by |
+|---|---|---|
+| trail | the line that follows the cursor during a cast | SwiftUI `Canvas` (`CastTrailView`), one sill `OverlayShell` per display (`CastOverlay`) |
+| badge | the target app's icon at the point where the stroke started | SwiftUI over a sill `ThemedBackdropView` (`CastCardView`) |
+| assist cards | the directions reachable from here, and the card that fires on release | SwiftUI, one sill `ThemedBackdropView` under each card (`CastCardView`) |
+| no-match banner | `GAME OVER` at the cursor | SwiftUI (`CastTrailView`) |
+| fire burst | particles at the cursor when a cast fires | sill `ParticleBurstView`, one `OverlayShell` per fire (`FireEffects`) |
+| fire decal | an ink splatter that stays, then fades | sill `InkSplatterView`, one `OverlayShell` per fire (`FireEffects`) |
+| tome panel and child panels | the tome entries, in one of three tome layouts | sill window shell with sill `ThemedListView`, or wand's SwiftUI buttons in the two toolbars (`TomeLevelView`) |
+| tome decoration | border, line-pets, shadow | a SwiftUI stroke or sill `AnimatedBorderView`, sill `LinePetsView`, the window's shadow |
+| row context menu | `Delete` on a tome entry | sill `ThemedMenu` |
 
 ## 2. Cast: what is drawn during the stroke
 
@@ -98,9 +92,9 @@ Both effects run at the cursor, in click-through windows, even when the overlay 
 | `toolbar` layout: a row of 34 pt icon buttons, name on hover | without an icon, an entry or a group shows the first two letters of its name |
 | `labeled-toolbar` layout: 28 pt pills with icon and name | |
 | Hovering an entry fills it with the accent color | under `splatoon`, a random ink per entry; the theme also sets the text color, at rest and on hover |
-| Entry decorations: chevron for a group, shortcut badge for `key` actions, `✓` / `–` state mark, icon chip | chevron and badge in the `list` layout only; badge and chip have switches in `[tome.row]` |
+| Entry decorations: chevron for a group or a `dynamic` entry, shortcut badge for `key` actions, `✓` / `–` state mark, icon chip | chevron and badge in the `list` layout only; badge and chip have switches in `[tome.row]` |
 | `state = "shell:…"` runs each time the panel opens | 100 ms limit |
-| Icons: emoji or one to two letters, `SF:`, `app:`, `favicon:`, `lucide:` / `phosphor:` / `tabler:` / `heroicons:`, or an image file | 17 wide at `font-size` 13, so a narrow symbol (`key`, `trash`) is taller than that; web icons are cached on disk and fetched at startup and reload; until then a placeholder symbol shows |
+| Icons: emoji or one to two letters, `SF:`, `app:`, `favicon:`, `lucide:` / `phosphor:` / `tabler:` / `heroicons:`, or an image file | 17 wide at `font-size` 13, so a narrow symbol (`key`, `trash`) is taller than that; web icons are cached on disk for 24 hours and fetched at startup, at reload and when a tome opens; until then a placeholder symbol shows |
 | `tint`, `tint-colors` and `icon-anim` (`bounce` / `pulse`) on `SF:` icons | |
 | `group` nests entries; the child panel opens on hover, with no delay | right of a list (left at the screen edge), below a toolbar; a child panel is always a list |
 | Hovering an entry without children closes the open child panel | |
@@ -118,8 +112,8 @@ Both effects run at the cursor, in click-through windows, even when the overlay 
 
 ## 5. Input, target and action
 
-The UI migration does not touch these. They are listed so a rewrite of the call sites
-cannot drop one.
+Nothing on the screen shows most of these, so a rewrite of the call sites could drop one
+unseen.
 
 | Capability | Notes |
 |---|---|
@@ -152,8 +146,8 @@ entries.
 
 ## 7. CLI
 
-`wand --help` at `v12.1.0` is the list of verbs, modifiers and exit codes; the route
-table in `CLITests` holds it. These verbs reach the UI:
+`wand --help` is the list of verbs, modifiers and exit codes; the route table in
+`CLITests` holds it. These verbs reach the UI:
 
 | Verb | Holds |
 |---|---|
@@ -163,9 +157,8 @@ table in `CLITests` holds it. These verbs reach the UI:
 
 ## 8. Configuration keys
 
-`config.schema.json` at `v12.1.0` holds every domain and default, and
-`ConfigSchemaDriftTests` keeps it equal to the code. All of these keys keep their name,
-domain, default and effect.
+[`config.schema.json`](../config.schema.json) holds every domain and default, and
+`ConfigSchemaDriftTests` keeps it equal to the code.
 
 | Table | Keys | Section |
 |---|---|---|
@@ -204,21 +197,21 @@ other names to fixed values too, so wand does not call it.
 | from source | `package.sh` | `Wand.app` (`com.wand.wand`); `--dev` builds `Wand-dev.app` (`com.wand.wand.dev`), which runs next to the Homebrew one |
 | GitHub release | `.github/workflows/release.yml`, which runs `package.sh` | `Wand.zip` |
 
-- Both the formula and `package.sh` copy the binary and the icon only. Neither copies a
-  SwiftPM resource bundle, so a sill part that loads one works from `.build` and fails
-  in both shipped apps.
+- Both the formula and `package.sh` copy the binary, `Info.plist` and the icon. Neither
+  copies a SwiftPM resource bundle, so a sill part that loads one works from `.build` and
+  fails in both shipped apps.
 - The Accessibility grant follows the signing identity. `setup-signing-cert.sh` and
   `wand daemon --resign` keep it across rebuilds and upgrades.
 
-## 10. AppKit that stays
+## 10. AppKit in wand
 
-No view, window or layer class of wand's own is left in `Sources`. What still talks to
-AppKit beside sill's floors:
+No class in `Sources` derives from an AppKit view, window or layer. What the surfaces
+still call AppKit for:
 
-| What | Where | Why it stays |
+| What | Where | Why |
 |---|---|---|
 | `NSHostingView` in the shell's window, and its layer for the `pop` | `PanelController.swift` | sill's `makeWindowShell` takes any content view; `scaleEffect` draws each step of a `pop` on the main thread, too late in a VM |
-| global mouse-down and Esc monitors | `PanelController.swift` | sill's `ShellDismissMonitor` watches local events only |
+| global mouse-down and Esc monitors | `PanelController.swift` | sill's `ShellDismissMonitor` sees an Esc only in its own app, and a tome never has the keyboard |
 | pictures drawn into `NSImage`s | `IconResolver.swift`, `TomeEntry.swift` | a list row takes its icon and its trailing mark as `NSImage`s |
 
 ## 11. What the VM gate covers
@@ -230,12 +223,11 @@ each one checks:
 - `wand-cast`: the rule that a cast fires, the trail, the badge and the assist cards in
   their default look, the fire burst and the fire decal.
 - `wand-displays`: which of two displays shows the cast overlay.
-- `wand`: the entries of the tome and of its child panels, the row context menu down to
-  the last entry, the DnD sort in both, the `shortcut-badge` switch in a child panel, and
-  `wand tome --open`.
+- `wand`: the entries of the tome in each layout and of its child panels, the action of a
+  clicked entry, the row context menu down to the last entry, the DnD sort in both, the
+  `shortcut-badge` switch in a child panel, and `wand tome --open`.
 
 `wand-cast` and `wand` also film their surfaces in every look, for a comparison by eye.
 
 No gate covers the other looks of the cast overlay, decoration, animations, the tome and
-the fire effects on a second display, or the Homebrew build. The task that moves one of
-these surfaces adds its gate before it deletes the old implementation.
+the fire effects on a second display, or the Homebrew build.
