@@ -303,7 +303,7 @@ private struct TomeToolButton: View {
 private struct ToolIconEffect: ViewModifier {
     let effect: ListIconEffect?
     let isLit: Bool
-    @State private var plays = 0
+    @ViewState private var plays = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {

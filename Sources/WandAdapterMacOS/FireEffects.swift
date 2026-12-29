@@ -118,8 +118,8 @@ public enum FireEffects {
         shell.show(at: CGRect(x: point.x - side / 2, y: point.y - side / 2,
                               width: side, height: side).integral)
         Task {
-            // The effect's clock starts at its first frame, which comes a
-            // little after the window.
+            // The effect's clock starts when its view is made, a little before
+            // the window, so the effect is over by the time the window goes.
             try? await Task.sleep(for: .seconds(seconds + 0.2))
             shell.hide()
         }

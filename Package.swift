@@ -115,8 +115,10 @@ let package = Package(
         // Floor 13.3.0 — what the rows of the tome need to look as they did
         // before sill drew them: `ThemedListStyle.sizes`, `types` and
         // `usesVibrantInks`, the inks of a row, and `insertionLineInk`.
+        // Floor 14.2.0 — the look of a drag in `ThemedListStyle` (sill#315), and
+        // `@ViewState`, which builds without Xcode (sill#317).
         .package(url: "https://github.com/akira-toriyama/sill.git",
-                 .upToNextMinor(from: "13.3.0")),
+                 .upToNextMinor(from: "14.2.0")),
     ],
     targets: [
         .target(

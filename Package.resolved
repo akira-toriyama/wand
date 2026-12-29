@@ -1,13 +1,13 @@
 {
-  "originHash" : "874f7fdec51020a5012f9f75273c14efd662cda2b5ee3c0cd16f2c760e8d1b73",
+  "originHash" : "c968f6bb9262b373fae9d1f1190e088222dd97395978db896e1ad06f7bcd163f",
   "pins" : [
     {
       "identity" : "sill",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/akira-toriyama/sill.git",
       "state" : {
-        "revision" : "8ee7f7af0250fa6d36f38608ab143b110866ad1c",
-        "version" : "13.3.0"
+        "revision" : "a449d3eb778d3a20722cf52226f7bcf6ef57fb9d",
+        "version" : "14.2.0"
       }
     },
     {
@@ -33,8 +33,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/akira-toriyama/swift-toml-edit.git",
       "state" : {
-        "revision" : "d962169ba7bc54969a9c2539194ad1aeb5899629",
-        "version" : "3.0.2"
+        "revision" : "d4d770dc829aad10eb0706f9cc178179d5aaaa09",
+        "version" : "4.0.0"
       }
     },
     {
