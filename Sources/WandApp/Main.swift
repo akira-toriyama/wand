@@ -42,8 +42,10 @@ enum WandApp {
                     CLIKit.Verb(
                         "--reload",
                         "re-read config.toml (also on save;\n"
-                            + "[cast]/[tome] button + modifiers and\n"
-                            + "[tome].enabled need a restart)",
+                            + "these need a restart: [cast]/[tome]\n"
+                            + "button + modifiers, [tome].enabled,\n"
+                            + "[failsafe], [cast.overlay].enabled\n"
+                            + "from false to true)",
                         needsDaemon: true, run: daemonReload),
                     CLIKit.Verb(
                         "--show", "rule count, trigger, last gestures,\ncounters, last reload",
