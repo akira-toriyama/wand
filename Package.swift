@@ -48,17 +48,16 @@ let package = Package(
         // the pure `Palette` module (ThemeSpec → wand's String-token
         // CastThemePalette / TomeThemePalette bridge + EffectIntensity);
         // WandAdapterMacOS additionally takes `Effects` for the shared
-        // neon flash data, `drawLinePets` and the numbers of a particle
-        // burst, plus `PaletteKit` + `ThemeKitUI`: the row context menu is
+        // neon flash data and the numbers of a particle burst, plus
+        // `PaletteKit` + `ThemeKitUI`: the row context menu is
         // sill's `ThemedMenu` (wand#128), fed a `ResolvedPalette` derived from
         // the same `TomeLook` as the rows, the tome is its list in its
-        // window shell (`ThemeKit`), with drag values from `ListCore`, and the
+        // window shell (`ThemeKit`), with drag values from `ListCore`, the
+        // line-pets are its `LinePetsView`, and the
         // fire effects are sill views in its `OverlayShell`. PaletteKit also reads
-        // the config's color tokens (`NSColor.parseToken`). sill 0.6.0
-        // moves the pure `LinePet` vocabulary into
-        // `Palette` (so a no-AppKit Core can validate it) and adds
-        // `drawLinePets(…chaseGap:)` — both consumed by wand's line-pets
-        // dedup. Pinned to the next-minor range like the other family
+        // the config's color tokens (`NSColor.parseToken`). The `LinePet`
+        // vocabulary is in the pure `Palette`, so a no-AppKit Core can
+        // validate it. Pinned to the next-minor range like the other family
         // apps; Package.resolved locks the exact commit.
         //
         // Floor 0.9.0 = the `ConfigSchema` module — one declarative `Spec`

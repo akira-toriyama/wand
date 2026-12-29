@@ -508,7 +508,7 @@
         },
         "theme" : {
           "default" : "system",
-          "description" : "Cast HUD theme (sill catalog + `neon` / `splatoon` engine themes); `random` picks one per launch; `\"\"` = native `system`.",
+          "description" : "Cast HUD theme (sill catalog + `neon` / `splatoon` engine themes); `random` picks one each time this file is read; `\"\"` = native `system`.",
           "enum" : [
             "terminal",
             "chomp",

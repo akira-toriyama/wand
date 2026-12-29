@@ -29,9 +29,9 @@ enum IconResolver {
     }
 
     /// Resolve `spec` to a rendered `NSImage`. Returns `nil` on miss
-    /// (which collapses to no image in the caller's row); logs once so
-    /// a typo is visible in `/tmp/wand.log` without spamming every
-    /// repaint. Recognised forms:
+    /// (which collapses to no image in the caller's row), and logs it on
+    /// every call, so a typo is visible in `/tmp/wand.log`. Callers keep
+    /// the result: a repaint does not resolve again. Recognised forms:
     ///   - `""` (empty) — no icon (callers usually skip this branch)
     ///   - `"app:<bundle-id>"` — installed app icon via `AppIconCache`
     ///   - `"SF:<name>"` — SF Symbol (macOS 11+) with optional `tint`

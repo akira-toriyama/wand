@@ -1,5 +1,5 @@
 import AppKit
-import PaletteKit   // NSColor.parseToken
+import PaletteKit   // NSColor.parseToken, blendThrough
 
 /// Dynamic colour mode for the cast trail. Resolved from
 /// `[cast.overlay.trail].color` / `.color-no-match` strings — empty
@@ -60,31 +60,12 @@ public enum TrailColorMode: Equatable {
             return NSColor(hue: CGFloat(h), saturation: 0.90,
                            brightness: 1.0, alpha: 1.0)
         case .neon:
-            return Self.cycle(Inks.neon,
-                              at: time, period: cyclePeriod)
+            return blendThrough(Inks.neon, at: time / cyclePeriod)
         case .splatoon:
             let pal = Inks.splatoon
             return pal.isEmpty
                 ? .systemBlue
                 : pal[Int(strokeSeed % UInt64(pal.count))]
         }
-    }
-
-    /// Smoothly interpolate through a palette over `period` seconds.
-    /// Linear `blended(withFraction:of:)` between adjacent palette
-    /// entries — good enough for vivid neon hues (perceptual lerp
-    /// would only matter near grey).
-    private static func cycle(_ palette: [NSColor],
-                               at time: TimeInterval,
-                               period: TimeInterval) -> NSColor {
-        let n = palette.count
-        guard n > 0 else { return .systemBlue }
-        let p = (time / period).truncatingRemainder(dividingBy: 1.0)
-        let idxF = p * Double(n)
-        let i0 = Int(floor(idxF)) % n
-        let i1 = (i0 + 1) % n
-        let f = CGFloat(idxF - Double(i0))
-        return palette[i0].blended(withFraction: f, of: palette[i1])
-            ?? palette[i0]
     }
 }

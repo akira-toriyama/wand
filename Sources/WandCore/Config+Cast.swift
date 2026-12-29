@@ -68,7 +68,8 @@ extension WandConfig {
                     default: seed.theme,
                     doc: "Cast HUD theme (sill catalog + `neon` / "
                        + "`splatoon` engine themes); `random` picks one "
-                       + "per launch; `\"\"` = native `system`."),
+                       + "each time this file is read; `\"\"` = native "
+                       + "`system`."),
             ]),
 
             .init("cast.recognition",
