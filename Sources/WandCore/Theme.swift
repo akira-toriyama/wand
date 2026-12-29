@@ -34,7 +34,7 @@ public let wandDefaultThemeName = "system"
 /// `canonicalThemeNames` so a typo is still rejected.
 public let wandLocalThemeNames = ["neon", "splatoon"]
 
-/// Validate a raw `[cast].theme` / `[tome].theme` / `--theme=` value —
+/// Validate a raw `[cast].theme` / `[tome].theme` value —
 /// sill's shared `canonical(_:)` mechanism wrapped with wand's local
 /// engine themes (neon / splatoon, which sill doesn't know), returning
 /// the canonical name or `nil` for an unknown name so the caller can
