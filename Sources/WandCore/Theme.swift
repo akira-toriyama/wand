@@ -2,9 +2,9 @@
 // trail + assist cards) and the tome panel — each carry a String-token
 // palette (`CastThemePalette` / `TomeThemePalette`) whose values flow
 // on to the per-key config defaults and are resolved to `NSColor` at
-// draw time by the adapter, with sill's `NSColor.parseToken`. This file is the seam that DERIVES those String tokens
-// from sill's authoritative `ThemeSpec` instead of hand-keeping a wand
-// palette per theme, so "stop saying copy facet's theme" holds in code:
+// draw time by the adapter, with sill's `NSColor.parseToken`. This file
+// is the seam that DERIVES those String tokens from sill's
+// authoritative `ThemeSpec` instead of hand-keeping a wand palette per theme, so "stop saying copy facet's theme" holds in code:
 // one sill catalog change reaches both wand surfaces.
 //
 // Mirrors perch's `perchThemeSpec` bridge. The projection is maximally
