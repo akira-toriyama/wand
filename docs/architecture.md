@@ -18,15 +18,15 @@ by a fixture (`WandAdapterTest`) in unit tests.
 ```
 ┌─────────────────────────────────────────────────────────┐
 │  WandApp       @main, CLI argv, Controller wiring,      │
-│                IPC observer for daemon --reload / --quit│  app
+│                IPC observer for the client verbs        │  app
 └──────────────────────┬──────────────────────────────────┘
                        │
               ┌────────┴────────┐
               │   WandCore      │  pure logic:
               │                 │   - Target / Rule / Action
               │                 │   - Matcher (rule globs + excludes)
-              │                 │   - WandConfig (TOML via swift-toml-edit)
-              │                 │   - MouseSource protocol (the seam)
+              │                 │   - WandConfig (TOML via sill's ConfigFile)
+              │                 │   - MouseSource, TomeSource (the seams)
               │                 │   - geometry of the cast overlay
               │                 │  no AppKit / AX / CGEvent
               └────────┬────────┘
@@ -84,8 +84,9 @@ contract:
   window exists (cursor was over the Dock or another non-AX surface)
   does it degrade to `NSRunningApplication.activate`, and it logs
   that it did.
-- **`.ax(...)` acts directly on the window** via
-  `AXUIElementPerformAction` — no focus switch, no keystroke. Less
+- **`.ax(...)` acts directly on the window** through AX: it presses the
+  window's own close or zoom button, sets `kAXMinimized`, or performs
+  `kAXRaiseAction`. It activates no app and posts no keystroke. Less
   disruptive; prefer for close / minimize / zoom.
 - **`.shell(...)` exports the target identity** as `WAND_TARGET_*`
   env vars so the user's command can decide. The shape of those
@@ -112,7 +113,7 @@ type in TOML and grep-friendly in logs.
 - **The threshold** is `min-stroke-px` in `[cast.recognition]`.
 - **The clock** is in
   [`EventTap.swift`](../Sources/WandAdapterMacOS/EventTap.swift), which
-  applies `max-segment-ms` and `cancel-window-ms`.
+  applies `max-segment-ms`, `cancel-reversals` and `cancel-window-ms`.
 - **The sign of Y.** `Gesture` takes samples whose Y grows up:
   `dy > 0` ⇒ `.up`. `CGEvent.location` grows down, so `EventTap.swift`
   negates Y when it creates a sample.
@@ -185,8 +186,8 @@ delete, so a child panel that opens again has the edits made before.
 
 `group = [...]` paths drive nesting: `PanelTree.build` walks each
 item's group, creating folders on first reference and appending into
-them on subsequent ones. A folder row shows a chevron; hovering it
-spawns an adjacent child panel via
+them on subsequent ones. In a list, a folder row shows a chevron;
+hovering a folder spawns an adjacent child panel via
 `PanelController.openChild`. The hand-off gap between panels is zero
 so cursor traversal works straight-right; native NSMenu's
 diagonal-cursor tolerance is not reproduced — hovering a non-folder
@@ -195,10 +196,13 @@ row in the parent closes the child.
 `IconResolver.resolve` is the per-item icon resolver: it
 recognises `SF:<name>` (`NSImage.systemSymbolName`, rendered with
 `.medium` weight + `.large` scale so whitespace-heavy glyphs read the
-same optical size as tight ones), `app:<bundle-id>`, file paths
-(absolute / tilde / config-dir-relative), or falls back to drawing
-the string as a glyph (emoji / 1-2 char text). Unresolvable specs log
-once and collapse to no-icon; never throws.
+same optical size as tight ones), `app:<bundle-id>`, `favicon:<host>`
+and the four web icon sets (`lucide:` / `phosphor:` / `tabler:` /
+`heroicons:`), file paths (absolute / tilde / config-dir-relative), or
+falls back to drawing the string as a glyph (emoji / 1-2 char text). An
+app, a symbol or a file that does not exist is logged, and the row has no
+icon. A web icon is a placeholder symbol until `DiskImageCache` has
+fetched it.
 
 **Dynamic items** (`dynamic = "..."` + `TomeTemplate`) render as
 folder-style rows with a chevron. Hovering one runs the shell via
@@ -216,9 +220,8 @@ the submenu, and re-runs on each re-open (no caching).
 `PanelLayout.stateMark`: `"on"` / `"off"` / `"mixed"` for
 static markers, `"shell:<cmd>"` for live eval at panel-open via
 `BoundedShell.run` with a tight 100 ms budget. The resolved glyph
-(`✓` / `–`) is prefixed to the row title; there is no native
-`NSMenuItem.state` to lean on once we left NSMenu behind. An unknown
-spec logs and falls through to no-marker.
+(`✓` / `–`) goes in front of the row's title, and in front of the name in
+the tooltip of a `toolbar` button. An unknown value gives no glyph.
 
 ## References
 
@@ -274,8 +277,8 @@ date it was last checked against the code.
 - [CLAUDE.md](../CLAUDE.md) — the constraints to read before
   editing (Y-axis convention, side-table policy, TCC grant
   preservation, …)
-- [capabilities.md](capabilities.md) — what wand can do today, the
-  baseline its move onto sill is measured against
+- [capabilities.md](capabilities.md) — what wand can do, surface by
+  surface, and what the VM gate covers
 - [safety-roadmap.md](safety-roadmap.md) — the five failsafe
   layers, which ship and which are planned
 - [commit-convention.md](commit-convention.md) — pointer to the
