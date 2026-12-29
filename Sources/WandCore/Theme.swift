@@ -1,16 +1,15 @@
-// The sill theme bridge (atelier block-6). wand's two surfaces — the
-// cast HUD (gesture trail + assist cards) and the tome panel —
-// each carry a String-token palette (`CastThemePalette` /
-// `TomeThemePalette`) whose values flow on to the per-key config
-// defaults and are resolved to `NSColor` at draw time by the adapter,
-// with sill's `NSColor.parseToken`. This file is the seam that DERIVES those String tokens
+// The sill theme bridge. wand's two surfaces — the cast HUD (gesture
+// trail + assist cards) and the tome panel — each carry a String-token
+// palette (`CastThemePalette` / `TomeThemePalette`) whose values flow
+// on to the per-key config defaults and are resolved to `NSColor` at
+// draw time by the adapter, with sill's `NSColor.parseToken`. This file is the seam that DERIVES those String tokens
 // from sill's authoritative `ThemeSpec` instead of hand-keeping a wand
 // palette per theme, so "stop saying copy facet's theme" holds in code:
 // one sill catalog change reaches both wand surfaces.
 //
 // Mirrors perch's `perchThemeSpec` bridge. The projection is maximally
-// sill-driven (atelier Q5): every surface that has a sensible sill role
-// derives from it. Two exceptions stay wand-local because sill has no
+// sill-driven: every surface that has a sensible sill role derives
+// from it. Two exceptions stay wand-local because sill has no
 // equivalent or the surface is an ENGINE, not a static palette:
 //   * `neon` / `splatoon` — dynamic engine themes (per-frame neon cycle,
 //     per-stroke Splatoon ink). No sill *theme* exists for them; the

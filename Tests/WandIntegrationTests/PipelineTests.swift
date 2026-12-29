@@ -3,9 +3,6 @@
 // the macOS-only Dispatch. Exercises the test adapter against Core
 // exactly as docs/architecture.md advertises it, without a real
 // CGEventTap or AX permission.
-//
-// XCTest needs Xcode (CommandLineTools can't run it); this compiles
-// in `swift build --build-tests` and runs in CI on the macOS runner.
 
 import XCTest
 import CoreGraphics

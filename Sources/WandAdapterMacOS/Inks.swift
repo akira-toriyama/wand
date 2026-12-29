@@ -39,11 +39,10 @@ public enum Inks {
 
     /// Neon palette for `TrailColorMode.neon` — the shared electric
     /// hue set, DERIVED from sill's `EffectSpec.neon.flash` instead of a
-    /// hand-copied literal (atelier block-6 dedup; the old wand array
-    /// was a byte-match to facet's `[border] effect = "neon"`, which
-    /// sill now owns). One source of truth means a sill neon tweak
-    /// reaches wand's trail automatically. sill's `blendThrough` blends
-    /// them for each frame.
+    /// hand-copied literal (the old wand array was a byte-match to
+    /// facet's `[border] effect = "neon"`, which sill now owns). One
+    /// source of truth means a sill neon tweak reaches wand's trail
+    /// automatically. sill's `blendThrough` blends them for each frame.
     public static let neon: [NSColor] = EffectSpec.neon.flash.map { rgb in
         NSColor(srgbRed: CGFloat((rgb >> 16) & 0xFF) / 255,
                 green:    CGFloat((rgb >> 8) & 0xFF) / 255,

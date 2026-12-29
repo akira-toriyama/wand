@@ -123,8 +123,8 @@ public enum ArmedEffect: String, Sendable, Hashable, CaseIterable {
 }
 
 // `Intensity` (subtle/normal/bold/wild magnitude knob) was promoted to
-// sill's `Palette` module as `EffectIntensity` (atelier block-6 — wand
-// and perch hand-copied the identical 0.6/1.0/1.6/2.5 vocabulary). The
+// sill's `Palette` module as `EffectIntensity` (wand and perch
+// hand-copied the identical 0.6/1.0/1.6/2.5 vocabulary). The
 // config now stores `EffectIntensity`; its `.multiplier` returns a
 // `Double`, so adapter sites that want `CGFloat` wrap at the use site.
 
