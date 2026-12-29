@@ -1,7 +1,7 @@
 # SwiftPM
 .build/
 .swiftpm/
-# Package.resolved IS tracked since the sill dependency (atelier) — it
+# Package.resolved IS tracked since the sill dependency — it
 # locks the exact sill commit so CI / brew builds are reproducible.
 *.xcodeproj/
 *.xcworkspace/

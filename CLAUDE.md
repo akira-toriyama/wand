@@ -428,14 +428,14 @@ wand は **headless** である（`LSUIElement`、Dock のアイコンもウィ�
 ともに [docs/architecture.md → References](docs/architecture.md#references) に、それが影響した決定と並べて挙げてある。
 commit の慣習の参考資料は、fleet の [CONTRIBUTING.md](https://github.com/akira-toriyama/.github/blob/main/CONTRIBUTING.md)。
 
-## 共有ライブラリ（atelier）
+## 共有ライブラリ
 
-このアプリは、swift app family の共有ライブラリの上に載っている（計画:
-[atelier](https://github.com/akira-toriyama/atelier)）。共有ライブラリが受け持つ責務は、**ライブラリの側で拡張し、ここでは
+このアプリは、swift app family の共有ライブラリの上に載っている。共有ライブラリが受け持つ責務は、**ライブラリの側で拡張し、ここでは
 決して実装し直さない**（目指すところ: 「facet の theme を真似て」と二度と言わない）。module → target の正確な配線は、
 [Package.swift](Package.swift) が正本である。
 
-- **[sill](https://github.com/akira-toriyama/sill)** — theme と CLI の共有の土台。設計 →
+- **[sill](https://github.com/akira-toriyama/sill)** — theme と CLI の共有の土台。設計の正本は、sill の
+  [`README.md`](https://github.com/akira-toriyama/sill/blob/main/README.md) と
   [`docs/DESIGN.md`](https://github.com/akira-toriyama/sill/blob/main/docs/DESIGN.md)。wand が使うもの: `Palette` /
   `Effects`（line-pet、border） / `ThemeKit` と `ThemeKitUI`（窓、list、menu、背景、fire の効果） /
   `ListCore`（list の drag の値） / `CLIKit`（CLI の文法） / `ConfigSchema`（設定の宣言: decode、検証、taplo の schema） / `LogKit`（logger） /

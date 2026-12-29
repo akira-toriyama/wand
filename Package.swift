@@ -44,7 +44,7 @@ let package = Package(
         .library(name: "WandCore", targets: ["WandCore"]),
     ],
     dependencies: [
-        // sill — the shared theme foundation (atelier). WandCore takes
+        // sill — the shared theme foundation. WandCore takes
         // the pure `Palette` module (ThemeSpec → wand's String-token
         // CastThemePalette / TomeThemePalette bridge + EffectIntensity);
         // WandAdapterMacOS additionally takes `Effects` for the shared
@@ -66,7 +66,7 @@ let package = Package(
         // (`wand config --emit-schema`). 0.9.0 is an additive superset of
         // 0.7.x; the existing Palette / Effects usage is unaffected.
         // Floor 0.11.0 carries the `CLIKit`
-        // module — the family's shared yabai-style argv tokenizer (Phase 3):
+        // module — the family's shared yabai-style argv tokenizer:
         // WandApp's CLI dispatch declares each domain's verb arity and CLIKit
         // consumes values (incl. negative `--at` coords) without the
         // `--verb=value` form. Palette / ConfigSchema / Effects usage is

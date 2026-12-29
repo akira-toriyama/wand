@@ -1,10 +1,8 @@
-// Theme bridge — the sill seam (atelier block-6). Validates that
+// Theme bridge — the sill seam. Validates that
 // `[cast].theme` / `[tome].theme` names resolve against sill's catalog
 // (+ wand's local engine themes), that cut names clamp to the native
 // `system` default, and that the cast/tome palettes derive the expected
-// String tokens from sill's `ThemeSpec` roles. wand has no Xcode locally
-// (XCTest is CI-only), so these are written defensively and only
-// compile-checked on the dev box.
+// String tokens from sill's `ThemeSpec` roles.
 
 import XCTest
 import Palette
