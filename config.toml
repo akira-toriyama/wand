@@ -31,7 +31,7 @@
 #
 # Value conventions:
 #   * Enum fields whose "disabled" / "no animation" state is one
-#     option use `"off"` consistently (`kind`, `border`, `open`,
+#     option use `"off"` consistently (`kind`, `effect`, `open`,
 #     `close`, `fire`, `cancel`, `armed`).
 #   * String fields whose empty value means "inherit from theme /
 #     default" use `""` (the colour fields under
@@ -55,8 +55,8 @@
 #   [cast.overlay.trail]            — trail line itself
 #   [cast.overlay.badge]            — origin badge
 #   [cast.overlay.cards]            — assist-card cosmetics + effects
-#   [cast.overlay.no-match]         — reaction when the stroke ends
-#                                     on no rule
+#   [cast.overlay.no-match]         — banner while the shape can
+#                                     become no rule
 #   [cast.fire.burst]               — fire-moment particle burst
 #   [cast.fire.decal]               — post-fire ink decal
 #   [[cast.cursor.rule]]            — default: one cursor-anchored
@@ -171,7 +171,9 @@ intensity = "normal"
 #                frosted blur (the default)
 #   "terminal" — classic phosphor green-on-near-black, amber secondary
 #   "chomp"    — arcade yellow on solid black, red no-match
-#   "rainbow"  — full-spectrum animated trail + cards
+#   "rainbow"  — hot-rose trail + cards on deep violet-black (for a
+#                trail that cycles, set `[cast.overlay.trail].color`
+#                to "rainbow")
 #   "cobalt2"  — deep cobalt-blue, bright-gold accent
 #   "shades-of-purple" — purple-indigo, golden-yellow accent
 #   "tokyo-hack"       — midnight-indigo, red-orange chrome
@@ -182,9 +184,8 @@ intensity = "normal"
 #   "github-light"     — clean daytime white, link-blue (LIGHT)
 #
 # The named themes above are a CURATED SELECTION, not the whole catalog:
-# sill ships ~30 and adds to them, so an exhaustive list here would go
-# stale silently (it did — "catppuccin-latte" was listed here for weeks
-# after sill retired it). The authoritative list is the enum in
+# sill has more and adds to them, so an exhaustive list here would go
+# stale silently. The authoritative list is the enum in
 # config.schema.json, regenerated with `wand config --emit-schema`; your
 # editor completes from it, and `wand config --validate` rejects a name
 # that is not in it.
@@ -193,7 +194,7 @@ intensity = "normal"
 #   "neon"     — per-frame cycling electric neon trail on violet cards
 #   "splatoon" — per-stroke random Turf-War ink, white outline
 #
-#   "random"   — pick a concrete theme at launch
+#   "random"   — pick a concrete theme each time this file is loaded
 #
 # Themes derive from the shared sill catalog (one source across the
 # facet / perch / wand family): trail <- primary, no-match <- error,
@@ -243,9 +244,10 @@ cancel-window-ms = 500
 [cast.overlay]
 
 # Show the trail / badge / cards while a stroke is in progress. The
-# overlay is click-through and clears the instant you release the
-# button. `enabled = false → true` needs a daemon restart (the
-# window is allocated at startup).
+# overlay is click-through. It clears when you release the button;
+# after a rule fires, the trail stays for `final-hold-ms` and the
+# firing card leaves with its `fire` effect. `enabled = false → true`
+# needs a daemon restart (the window is allocated at startup).
 enabled = true
 
 # Use the macOS frosted blur (NSVisualEffectView) under the HUD
@@ -283,8 +285,8 @@ color-cycle-ms = 2000
 # system accent color), a hex string ("#rgb" / "#rrggbb" /
 # "#rrggbbaa"), or a reserved dynamic token:
 #
-#   "rainbow"   — smooth hue cycle (~3s period)
-#   "neon"      — electric palette interpolated on a ~2s cycle
+#   "rainbow"   — smooth hue cycle (period: `color-cycle-ms`)
+#   "neon"      — electric palette, interpolated in the same period
 #   "splatoon"  — pick a random hue from the Splatoon ink palette
 #                 at the start of each stroke
 #
@@ -297,7 +299,8 @@ color-no-match = "#ef4444"
 
 # Outline / underlay colour drawn behind or around the trail so the
 # main `color` reads against backgrounds that would otherwise
-# swallow it. Empty (`""`) = no outline. Same grammar as `color`.
+# swallow it. Empty (`""`) = inherit from `[cast].theme`; "system" has
+# no outline. Same grammar as `color`.
 # Style-specific rendering:
 #   normal/dashed/dotted — wider underlay stroke beneath the trail
 #   pixel / rainbow-road — 1pt outline-colour frame inset into each
@@ -308,8 +311,9 @@ color-outline = ""
 
 # Trail width. Clamped 1..40. Meaning depends on `style`:
 #   normal / dashed / dotted — stroke width in points
-#   pixel                    — thickness in fixed-size cells
+#   pixel / rainbow-road     — thickness in fixed-size cells
 #   ascii                    — thickness in fixed-size glyphs
+#   arrow                    — scale of the chevrons + their spacing
 #   paws                     — scale multiplier on paw print size +
 #                              spacing
 width = 3
@@ -338,11 +342,11 @@ width = 3
 #                    alternating left/right of the centreline
 style = "normal"
 
-# How long (ms) the trail lingers after a gesture fires. The
-# in-progress segment is first snapped onto its axis so the whole
-# path reads as a clean orthogonal polyline, held at full alpha,
-# then faded out across the window. Set to 0 for an instant clear
-# (matches the no-match behaviour). Clamped 0..2000.
+# How long (ms) the trail lingers after a gesture fires: at full alpha
+# for the first two thirds, then fading out. With `straighten-on-turn`
+# the last segment is first snapped onto its axis. Set to 0 for an
+# instant clear, which is what a stroke that fires nothing always
+# does. Clamped 0..2000.
 final-hold-ms = 400
 
 # How committed past segments render once you turn (e.g. `D → L` in
@@ -377,11 +381,11 @@ anim-enabled = true
 # stroke cue, all defaulting to `"off"`:
 #
 #   "off"          — instant disappear (default)
-#   "drop"         — falls down off-screen
-#   "rise"         — floats up off-screen
-#   "slide-left"   — slides out to the left
-#   "slide-right"  — slides out to the right
-#   "explode"      — scales up briefly then fades
+#   "drop"         — falls down while it fades
+#   "rise"         — floats up while it fades
+#   "slide-left"   — slides to the left while it fades
+#   "slide-right"  — slides to the right while it fades
+#   "explode"      — scales up while it fades
 #   "vibrate"      — shakes in place, then fades
 #   "fade"         — pure opacity fade
 #   "fireworks"    — throws particles to the right, which then fall
@@ -420,9 +424,8 @@ cancel = "off" # cards that became unreachable mid-gesture
 armed = "off"  # live cue on the firing card mid-stroke
 line-pets = [] # pets walking around the firing card
 
-# Card-text base font size in points. The arrow column rides at
-# `font-size + 1` so directional glyphs stay a hair taller than
-# rule names. The card padding is fixed in pt, so a bigger font
+# Card-text base font size in points. The next arrow is 3 pt larger and
+# bold, the arrows after it are 1 pt larger. The card padding is fixed in pt, so a bigger font
 # expands the card naturally rather than just changing typography.
 # Clamped 8..32.
 font-size = 13
@@ -437,9 +440,9 @@ font-size = 13
 # column collapses so the row stays flush against the rule icon.
 fires-app-icon = true
 
-# Card colours (border / body / text / firing-card body & text)
-# live on `[cast].theme` exclusively — pick a theme to change
-# them.
+# Card colours (border / body / text) come from `[cast].theme`
+# alone. The firing card is filled in the match colour. Text that
+# would be hard to read on its card turns black or white.
 
 
 # Banner shown at the cursor when the in-progress gesture falls off
@@ -467,7 +470,7 @@ kind = "off"
 [cast.fire.burst]
 
 #   "off"    — no burst (default)
-#   "burst"  — omnidirectional particle explosion (~0.7s)
+#   "burst"  — omnidirectional particle explosion (~0.8s)
 kind = "off"
 
 # Burst particle colour:
@@ -485,16 +488,14 @@ color = ""
 [cast.fire.decal]
 
 #   "off"           — no decal (default)
-#   "ink-splatter"  — Splatoon-style splat: 2-3 independent splat
-#                     units at random offsets. Each unit is a
-#                     classic SVG ink-splat silhouette with a
-#                     darker ink-ring underlayer + 3-6 detached
-#                     droplet specks. Each unit picks its own team
+#   "ink-splatter"  — Splatoon-style splat: 2-3 blots at random
+#                     offsets, each with a darker rim and a few
+#                     detached droplets, and each in its own team
 #                     colour from a built-in Splatoon ink palette.
 kind = "off"
 
-# How long (ms) the decal stays visible before fading out.
-# Clamped 0..10000. 0 collapses to "off" regardless of `kind` above.
+# How long (ms) the decal is there: it holds for two thirds of the
+# time, then fades out. Clamped 0..10000. 0 collapses to "off" regardless of `kind` above.
 duration-ms = 3000
 
 # Decal footprint in points (width = height). Clamped 10..500.
@@ -519,8 +520,8 @@ size = 60
 # same cursor-anchored target as cast (see "IMPORTANT —
 # cursor-anchored matching" above the rule tables below).
 #
-# Two changes that need a daemon restart (the tap is baked into the
-# event mask at install): `enabled = false ↔ true` and `button`.
+# Three changes need a daemon restart (the tap is installed with its
+# trigger at startup): `enabled = false ↔ true`, `button` and `modifiers`.
 # Surfaced in `wand daemon --show` as `pending-restart`.
 [tome]
 enabled = false   # opt-in
@@ -563,7 +564,7 @@ layout = "list"
 #   "splatoon" — Turf-War ink rotation: each row rolls its own random
 #                ink at panel-open and holds it for the panel's life
 #
-#   "random"   — pick a concrete theme at launch
+#   "random"   — pick a concrete theme each time this file is loaded
 #
 # Solid-backdrop themes REPLACE the system frosted blur. The panel rim
 # is NOT a theme axis — pick `[tome.decoration.border].effect` for an outline.
@@ -608,8 +609,7 @@ icon-chip = true
 
 # Open animation. Plays when a tome panel pops up (root panel on
 # middle-click; child panels when a folder / dynamic row is hovered
-# open). Default "off" keeps the historical instant pop. Unknown
-# values log + clamp to "off".
+# open). Unknown values log + clamp to "off".
 #
 #   "off"   — no animation (default)
 #   "fade"  — alpha 0 → 1 ease-out (~140 ms)
@@ -643,7 +643,7 @@ shadow = false
 #
 # Pet sizes scale with `[tome.row].font-size` so a larger panel gets
 # proportionally larger pets — the ghost stays readable at any
-# font-size. `outer-margin` is auto-managed to match.
+# font-size.
 line-pets = []
 
 
@@ -733,7 +733,7 @@ width = 2
 # isn't enough. Evaluated via `/bin/sh -c` with a 100 ms budget;
 # exit 0 = keep the row. Receives the same `WAND_TARGET_*` env vars
 # the action shell does, plus inherited env. Use sparingly — every
-# shell-gated row adds 5-20 ms of menu-open latency.
+# shell-gated row starts a process before the menu opens.
 #
 #   filter-shell = "test $(date +%H) -ge 17"   # only after 5pm
 #   filter-shell = "scripts/is_github_pr.sh"   # external predicate
@@ -758,8 +758,8 @@ width = 2
 # warning at startup — it's powerful but the trade-off (any
 # frontmost app receives the action) is on you.
 #
-# Action shapes (decomposed across dotted-style keys — the minimal
-# TOML parser doesn't support inline tables):
+# Action shapes (one key for the type and one for its value; there is
+# no `action = { … }` form):
 #
 #   action-type = "key"    + action-keys = "cmd+w"
 #   action-type = "ax"     + action-verb = "close" | "minimize" |
@@ -787,18 +787,17 @@ width = 2
 # Recognised syntax:
 #
 #   icon = "🌐"                  — emoji / 1-2 character text glyph
-#   icon = "SF:globe"            — SF Symbol (macOS 11+; catalog:
-#                                  open Symbols.app)
+#   icon = "SF:globe"            — SF Symbol (catalog: Apple's
+#                                  SF Symbols app)
 #   icon = "app:com.apple.Safari"— installed app icon (any app
 #                                  LaunchServices knows about)
 #   icon = "favicon:github.com"  — website favicon (Google s2 CDN).
 #                                  Cached on disk for 24 h under
 #                                  ~/.cache/wand/favicons/<host>.png.
 #                                  First sight of a host shows the
-#                                  SF:globe placeholder while the
-#                                  fetch lands (~500 ms); subsequent
-#                                  panel opens hit the cache and
-#                                  render instantly. Privacy note:
+#                                  SF:globe placeholder until the
+#                                  fetch lands; later panel opens
+#                                  read the cache. Privacy note:
 #                                  the request goes to Google's
 #                                  s2 endpoint, so the host you
 #                                  reference is visible to Google.
@@ -807,9 +806,8 @@ width = 2
 #                                  jsDelivr's npm CDN on first
 #                                  sight, cached under
 #                                  ~/.cache/wand/icon-sets/lucide/.
-#                                  Auto-tints with the row's label
-#                                  colour (template image), so it
-#                                  adapts to light/dark mode.
+#                                  Drawn in the colour that a
+#                                  plain SF Symbol has there.
 #   icon = "phosphor:<name>"     — Phosphor Icons (regular weight,
 #                                  e.g. `phosphor:rocket`). Same
 #                                  CDN-cache flow as `lucide:`.
@@ -819,7 +817,8 @@ width = 2
 #   icon = "icons/foo.png"       — relative to ~/.config/wand/
 #   icon = "/abs/path.png"       — absolute path
 #
-# Unrecognised values fall back to no icon (logged to /tmp/wand.log).
+# When an app, a symbol or a file does not exist, there is no icon, and
+# /tmp/wand.log says why.
 
 
 # -----------------------------------------------------------------
@@ -903,7 +902,6 @@ action-verb = "minimize"
 # # explain what an opaque `shell` action does, or to disambiguate two
 # # identically-named items. Empty subtitle keeps the single-line row
 # # height. Only renders in list layout (toolbar variants ignore it).
-# # `{line}` substitution works on dynamic-item templates too.
 # [[tome.cursor.item]]
 # name = "Translate"
 # subtitle = "Translate the selection to Japanese"
@@ -935,8 +933,8 @@ action-verb = "minimize"
 # action-type = "shell"
 # action-cmd  = "osascript -e 'tell application \"Finder\" to delete (selection as alias list)'"
 #
-# # Multi-colour palette — `tint-colors = [...]` applies SF Symbol's
-# # hierarchical / multicolor palette. Wins over a single `tint`.
+# # Multi-colour palette — `tint-colors = [...]` gives each layer of the
+# # SF Symbol its own colour. Wins over a single `tint`.
 # [[tome.cursor.item]]
 # name = "Battery Low"
 # icon = "SF:battery.25.fill"
@@ -944,8 +942,8 @@ action-verb = "minimize"
 # action-type = "shell"
 # action-cmd  = "open 'x-apple.systempreferences:com.apple.preference.battery'"
 #
-# # Icon animation (macOS 14+) — `icon-anim` fires an SF Symbol effect
-# # on the icon when the row is hovered. Supported: "bounce" / "pulse".
+# # Icon animation — `icon-anim` plays once on an SF Symbol icon when the
+# # pointer comes onto the row. Supported: "bounce" / "pulse".
 # [[tome.cursor.item]]
 # name = "Notifications"
 # icon = "SF:bell.fill"
@@ -962,7 +960,7 @@ action-verb = "minimize"
 # action-type = "shell"
 # action-cmd = "echo name"
 #
-# # Inline section header — `header = "..."` draws a small-caps band
+# # Inline section header — `header = "..."` draws a title in capitals
 # # above any item whose `header` value differs from the previous
 # # one's. Items with empty `header` inherit the current section.
 # [[tome.cursor.item]]
@@ -972,10 +970,11 @@ action-verb = "minimize"
 # action-type = "key"
 # action-keys = "cmd+c"
 #
-# # Dynamic items — the parent is a submenu populated at every menu
-# # open by running `dynamic` (shell) and emitting one child per
-# # stdout line. `{line}` in any `template-*` field is substituted
-# # with the line content. Killed after 500ms if the shell hangs.
+# # Dynamic items — the parent is a submenu. Each time the pointer opens
+# # it, `dynamic` (shell) runs and gives one child per stdout line.
+# # `{line}` in `template-name`, `template-icon` and the template's
+# # action is substituted with the line content. Killed after 500ms if
+# # the shell hangs.
 # #
 # # SECURITY: `{line}` carries untrusted text. When the line ends up
 # # in a shell command, quote it: 'git switch "{line}"', not
@@ -989,8 +988,8 @@ action-verb = "minimize"
 # template-action-type = "shell"
 # template-action-cmd  = 'cd ~/repo && git switch "{line}"'
 #
-# # Checkmark / radio state — `state` decorates a row with macOS's
-# # native ✓ / dash indicator. Static values: "on" / "off" / "mixed".
+# # Checkmark / radio state — `state` puts a ✓ or a – in front of the
+# # row's name. Static values: "on" / "off" / "mixed".
 # # Dynamic: "shell:<cmd>" → evaluated at menu-open, exit 0 → ✓.
 # # 100ms timeout (state should be a cheap check).
 # [[tome.cursor.item]]

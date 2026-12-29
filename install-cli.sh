@@ -1,9 +1,8 @@
 #!/bin/zsh
-# Put a `wand` command on your PATH. With --reload / --quit /
-# --validate / --record / --help it acts as a thin client: posts a
-# distributed notification to the running daemon (or runs the
-# standalone command) and exits. The daemon itself is launched via
-# run.sh or `open Wand.app`.
+# Put a `wand` command on your PATH. `wand <domain> --<verb>` talks to
+# the running daemon, or runs a standalone command, and exits
+# (`wand --help`). The daemon itself is launched via run.sh or
+# `open Wand.app`.
 set -e
 cd "$(dirname "$0")"
 BIN="$PWD/Wand.app/Contents/MacOS/wand"
