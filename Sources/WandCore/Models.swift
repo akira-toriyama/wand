@@ -51,7 +51,7 @@ public struct Rule: Sendable, Equatable {
     /// Same syntax as `TomeItem.icon` — `SF:<name>`, an emoji /
     /// text glyph, an absolute / tilde / config-relative file path, or
     /// `app:<bundle-id>`. Empty = no icon (the card collapses its icon
-    /// column). Unresolvable specs log once and fall through to no icon.
+    /// column). Unresolvable specs are logged and fall through to no icon.
     public let icon: String
     /// Optional title-glob filter — evaluated on top of `apps` at
     /// match time. Empty = no filter. See `Matcher.passesFilter`.
@@ -139,7 +139,7 @@ public enum TrailEndKind: String, Sendable, Hashable, CaseIterable {
 
 // `LinePet` (the `chomp` / `ghost` pets walking a surface outline) lives in
 // sill's `Palette` since 0.6.0 — pure (no-AppKit) so Core can validate it,
-// and the drawing (`Effects.drawLinePets`) is shared family-wide. Imported
+// and the drawing (`ThemeKitUI.LinePetsView`) is shared family-wide. Imported
 // from `Palette`, not redefined here (was a wand-local duplicate).
 
 /// Tome panel border decoration. Default `.off` (no border).

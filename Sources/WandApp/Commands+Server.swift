@@ -167,9 +167,9 @@ extension WandApp {
         }
 
         // Push `[cast.overlay]` changes to the live overlay so edits take
-        // effect without a restart. `applyConfig` covers every
-        // overlay knob; the `[cast]` trigger keys and the `[cast.recognition]` timing
-        // knobs still need a restart (Controller.reload logs them).
+        // effect without a restart. `applyConfig` covers every overlay knob
+        // but `enabled` turned on when there is no overlay to tell;
+        // `Controller.pendingRestart` names what waits for a restart.
         // The favicon prewarm rides on the same callback so the
         // moment a user adds `icon = "favicon:..."` to their config
         // and saves, the host(s) start downloading in the background
